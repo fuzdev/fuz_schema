@@ -1,5 +1,5 @@
 [workspace]
-resolver = "2"
+resolver = "3"
 members = ["crates/fuz_schema", "crates/fuz_schema_wasm"]
 
 [workspace.package]
