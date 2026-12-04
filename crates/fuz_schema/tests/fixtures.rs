@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 use fuz_schema::{
     Json, JsonError, JsonErrorKind, MAX_DEPTH, MAX_ISSUES, MAX_NESTING, PathSegment, Received,
     Schema, SchemaBuildErrorKind, SchemaBuilder, SchemaIssue, SchemaIssueKind, SchemaKind,
-    SchemaNode,
+    SchemaNode, UNICODE_VERSION,
 };
 use serde::de::IgnoredAny;
 use serde_json::{Value, json};
@@ -651,16 +651,11 @@ fn the_constants_of_both_sides_are_the_same() {
         );
         assert_eq!(SchemaKind::from_name(&kind), None, "{kind}");
     }
-    // a `to_lower_case` maps by the tables of one version of Unicode on both sides
-    let (major, minor, patch) = char::UNICODE_VERSION;
-    let unicode = if patch == 0 {
-        format!("{major}.{minor}")
-    } else {
-        format!("{major}.{minor}.{patch}")
-    };
+    // a `to_lower_case` maps by the tables of one version of Unicode on both
+    // sides: the crate follows the runtime's, which its toolchain can be past
     assert_eq!(
         contract.get("unicode_version").and_then(Value::as_str),
-        Some(unicode.as_str()),
+        Some(UNICODE_VERSION),
         "the TypeScript side's runtime lowercases by another version of Unicode than the crate"
     );
     let keys = strings(contract, "object_prototype_keys", "contract.json").unwrap();

@@ -25,14 +25,80 @@ pub fn utf16_len(text: &str) -> usize {
         .sum()
 }
 
+/// The version of Unicode `to_lower_case` maps by.
+///
+/// It is the one the TypeScript side's runtime has, as the Node the library is
+/// checked on names it in `process.versions.unicode`, which can be older than
+/// the toolchain's.
+pub const UNICODE_VERSION: &str = "17.0";
+
+/// The characters the toolchain's Unicode lowercases, or counts as cased or
+/// case-ignorable, that `UNICODE_VERSION` hasn't assigned. Empty once the two
+/// versions are one.
+const UNASSIGNED_IN_UNICODE_VERSION: &[(char, char)] = &[
+    ('\u{558}', '\u{558}'),
+    ('\u{58B}', '\u{58C}'),
+    ('\u{5C8}', '\u{5C9}'),
+    ('\u{B53}', '\u{B54}'),
+    ('\u{1ADE}', '\u{1ADF}'),
+    ('\u{1AEC}', '\u{1AF0}'),
+    ('\u{208F}', '\u{208F}'),
+    ('\u{209D}', '\u{209F}'),
+    ('\u{A7DD}', '\u{A7DD}'),
+    ('\u{A7E2}', '\u{A7E2}'),
+    ('\u{AB6C}', '\u{AB6D}'),
+    ('\u{107BB}', '\u{107BF}'),
+    ('\u{10EC9}', '\u{10ECF}'),
+    ('\u{10EF0}', '\u{10EF9}'),
+    ('\u{11DF0}', '\u{11DF0}'),
+    ('\u{1D127}', '\u{1D128}'),
+    ('\u{1D25B}', '\u{1D25C}'),
+    ('\u{1D6A6}', '\u{1D6A6}'),
+    ('\u{1DF1F}', '\u{1DF24}'),
+    ('\u{1DF2B}', '\u{1DF7F}'),
+    ('\u{1DF90}', '\u{1DF96}'),
+    ('\u{1DFCD}', '\u{1DFFF}'),
+];
+
+/// Whether `UNICODE_VERSION` leaves `c` unassigned where the toolchain's
+/// Unicode maps or classes it.
+fn is_unassigned_in_unicode_version(c: char) -> bool {
+    UNASSIGNED_IN_UNICODE_VERSION
+        .binary_search_by(|&(first, last)| {
+            if last < c {
+                std::cmp::Ordering::Less
+            } else if first > c {
+                std::cmp::Ordering::Greater
+            } else {
+                std::cmp::Ordering::Equal
+            }
+        })
+        .is_ok()
+}
+
 /// `String.prototype.toLowerCase`: Unicode's full lowercase mappings, in no
 /// locale, with a capital sigma that ends a word made final, as `str`'s
-/// `to_lowercase` has them. The two read Unicode's tables of their own
-/// versions, which agree on every code point for the toolchain and the Node
-/// the library is checked on, and a text holds no lone surrogate, which the
-/// parser refuses.
+/// `to_lowercase` has them, by the tables of `UNICODE_VERSION`. A character
+/// that version leaves unassigned stays as it is and is neither cased nor
+/// case-ignorable, so the text around it is lowercased in runs, each with no
+/// context from beyond the character, which is how a sigma beside it reads
+/// in that version. A text holds no lone surrogate, which the parser refuses.
 pub fn to_lower_case(text: &str) -> String {
-    text.to_lowercase()
+    if text.is_ascii() || !text.chars().any(is_unassigned_in_unicode_version) {
+        return text.to_lowercase();
+    }
+    let mut lower = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some((index, unassigned)) = rest
+        .char_indices()
+        .find(|&(_, c)| is_unassigned_in_unicode_version(c))
+    {
+        lower.push_str(&rest[..index].to_lowercase());
+        lower.push(unassigned);
+        rest = &rest[index + unassigned.len_utf8()..];
+    }
+    lower.push_str(&rest.to_lowercase());
+    lower
 }
 
 /// A length as the number JavaScript compares it as.
@@ -284,6 +350,47 @@ mod tests {
             assert_eq!(to_lower_case(text), lower, "{text:?}");
         }
         assert_eq!(utf16_len(&to_lower_case("\u{130}")), 2);
+    }
+
+    #[test]
+    fn to_lower_case_leaves_what_its_unicode_version_lacks() {
+        // what `toLowerCase` gives each in a Node of Unicode 17.0, where these
+        // are unassigned: a capital the toolchain's Unicode 18.0 lowercases, and
+        // a cased letter and a case-ignorable mark beside a sigma
+        let cases = [
+            ("\u{A7DD}", "\u{A7DD}"),
+            ("A\u{A7DD}B", "a\u{A7DD}b"),
+            ("\u{391}\u{3A3}\u{1DF40}", "\u{3B1}\u{3C2}\u{1DF40}"),
+            ("\u{391}\u{1DF40}\u{3A3}", "\u{3B1}\u{1DF40}\u{3C3}"),
+            ("\u{391}\u{558}\u{3A3}", "\u{3B1}\u{558}\u{3C3}"),
+            (
+                "\u{391}\u{3A3}\u{558}\u{391}",
+                "\u{3B1}\u{3C2}\u{558}\u{3B1}",
+            ),
+        ];
+        for (text, lower) in cases {
+            assert_eq!(to_lower_case(text), lower, "{text:?}");
+        }
+    }
+
+    #[test]
+    fn the_unassigned_ranges_are_ordered_and_go_with_the_toolchain() {
+        assert!(
+            UNASSIGNED_IN_UNICODE_VERSION
+                .windows(2)
+                .all(|pair| pair[0].1 < pair[1].0)
+                && UNASSIGNED_IN_UNICODE_VERSION
+                    .iter()
+                    .all(|(first, last)| first <= last)
+        );
+        // the ranges are what the toolchain's Unicode added after
+        // `UNICODE_VERSION`, so they go when the two are one
+        let (major, minor, _) = char::UNICODE_VERSION;
+        if format!("{major}.{minor}") == UNICODE_VERSION {
+            assert!(UNASSIGNED_IN_UNICODE_VERSION.is_empty());
+        } else {
+            assert!(!UNASSIGNED_IN_UNICODE_VERSION.is_empty());
+        }
     }
 
     #[test]

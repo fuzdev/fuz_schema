@@ -80,6 +80,7 @@ mod walk;
 pub use builder::SchemaBuilder;
 pub use error::{JsonError, JsonErrorKind, SchemaBuildError, SchemaBuildErrorKind};
 pub use issue::{MAX_ISSUES, PathSegment, Received, SchemaIssue, SchemaIssueKind};
+pub use js::UNICODE_VERSION;
 pub use json::{Json, JsonObject, MAX_DEPTH};
 pub use schema::{
     MAX_NESTING, NodeId, Schema, SchemaEntries, SchemaKind, SchemaLiteral, SchemaNode, VariantDef,
