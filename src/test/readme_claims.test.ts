@@ -10,6 +10,7 @@ import {
 	README_CLAIMS_EVERY_OTHER,
 	README_CLAIMS_COLDSTART_FORMS,
 	README_CLAIMS_GENERATORS,
+	README_CLAIMS_GUARD_ONLY_FASTER_ON_SOME,
 	README_CLAIMS_INTERPRETERS,
 	README_CLAIMS_RECURSIVE_SCENARIO,
 	README_CLAIMS_OPEN,
@@ -169,6 +170,10 @@ const FLIPS: Array<[starts: string, change: (results: BenchmarkResults, lib: str
 	['**As a guard,**', (results, lib) => scale_times(results, 'guard', lib, 0.5)],
 	// one row is enough, and so is a gap that is inside the two spreads together
 	['**On invalid input:**', (results, lib) => level_a_row(results, 'invalid', lib)],
+	[
+		'**On invalid input with its issues read,**',
+		(results, lib) => level_a_row(results, 'issues', lib)
+	],
 	// about equal made three times apart
 	['**Against Valita:**', (results, lib) => scale_times(results, 'invalid', lib, 3)],
 	// a library said to allocate more on every row made to allocate nothing on one
@@ -225,6 +230,11 @@ const FLIPS: Array<[starts: string, change: (results: BenchmarkResults, lib: str
 		'**Compiled against Sury:**',
 		(results, lib) => scale_times(results, 'guard', lib, 3, README_CLAIMS_COMPILED_SUBJECT)
 	],
+	// about equal on valid input made three times apart
+	[
+		'**Compiled against ArkType and precompiled ArkType:**',
+		(results, lib) => scale_times(results, 'valid', lib, 3, README_CLAIMS_COMPILED_SUBJECT)
+	],
 	[
 		'**Compiled allocation:**',
 		(results, lib) => (to_measured(results, 'allocations').rows[1]!.libs[lib]!.valid_bytes = 0)
@@ -255,8 +265,12 @@ const FLIPS: Array<[starts: string, change: (results: BenchmarkResults, lib: str
 			row.libs[lib]!.invalid_bytes = row.libs[README_CLAIMS_SUBJECT]!.invalid_bytes * 2;
 		}
 	],
-	['**Zod and Valita**', (results, lib) => scale_times(results, 'guard', lib, 3)],
+	['**Zod**', (results, lib) => scale_times(results, 'guard', lib, 3)],
 	['**TypeBox,**', (results, lib) => scale_times(results, 'invalid', lib, 3)],
+	[
+		'**ArkType and precompiled ArkType,**',
+		(results, lib) => scale_times(results, 'invalid', lib, 3)
+	],
 	[
 		"**TypeBox's check allocates**",
 		// said to allocate fewer somewhere, made to allocate more on every row
@@ -269,6 +283,18 @@ const FLIPS: Array<[starts: string, change: (results: BenchmarkResults, lib: str
 	[
 		'**TypeBox against the compiled mode**',
 		(results, lib) => scale_times(results, 'invalid', lib, 3, README_CLAIMS_COMPILED_SUBJECT)
+	],
+	[
+		'**ArkType and precompiled ArkType against the compiled mode**',
+		(results, lib) => scale_times(results, 'invalid', lib, 3, README_CLAIMS_COMPILED_SUBJECT)
+	],
+	[
+		'**Precompiled ArkType,**',
+		// said to hold less, made to hold more than the mode
+		(results, lib) => {
+			const held = to_measured(results, 'heap').rows[1]!.libs;
+			held[lib]!.total_bytes = held[README_CLAIMS_COMPILED_SUBJECT]!.total_bytes * 2;
+		}
 	]
 ];
 
@@ -285,7 +311,9 @@ const LIB_NAMES_IN_PROSE: Array<[RegExp, Array<string> | typeof README_CLAIMS_EV
 	[/Valibot/, ['valibot']],
 	[/Valita/, ['valita']],
 	[/TypeBox/, ['typebox']],
-	[/Sury/, ['sury']]
+	[/Sury/, ['sury']],
+	[/[Pp]recompiled ArkType/, ['arktype_aot']],
+	[/ArkType/, ['arktype']]
 ];
 
 // the libraries a sentence names, read from its words alone
@@ -334,6 +362,10 @@ describe('the claims', () => {
 			'zod_mini'
 		]);
 		assert.deepStrictEqual(find_named_libs("than plain Zod's"), ['zod']);
+		assert.deepStrictEqual(find_named_libs('Precompiled ArkType, and ArkType'), [
+			'arktype_aot',
+			'arktype'
+		]);
 	});
 
 	// every claim against every library it names, each on a fixture of its own: more than a
@@ -371,7 +403,7 @@ describe('the claims', () => {
 			for (const mode of modes) assert.notInclude(others, mode, claim.sentence);
 			// a sentence that opens on the mode is of it, and so is what the mode costs
 			if (
-				/^\*\*(Compiled|What compiling costs|TypeBox against the compiled mode)/.test(
+				/^\*\*(Compiled|What compiling costs|Precompiled ArkType)|against the compiled mode\*\*/.test(
 					claim.sentence
 				)
 			) {
@@ -694,9 +726,17 @@ describe('the claims', () => {
 	});
 
 	test('a library said to be faster on some scenario fails the claim when it is faster on none', () => {
-		const claim = README_CLAIMS.find((c) => c.sentence.startsWith('**Zod and Valita**'))!;
+		const claim = README_CLAIMS.find((c) => c.sentence.startsWith('**Zod**'))!;
+		assert.deepStrictEqual(README_CLAIMS_GUARD_ONLY_FASTER_ON_SOME, ['valita']);
 		for (const input of ['valid', 'guard'] as const) {
 			for (const lib of to_claim_others(claim, load_fixture())) {
+				// Valita is said to be faster on some scenario as a guard alone
+				if (input === 'valid' && README_CLAIMS_GUARD_ONLY_FASTER_ON_SOME.includes(lib)) {
+					const results = load_fixture();
+					scale_times(results, input, lib, 3);
+					assert.strictEqual(check_readme_claim(claim, results), null, lib);
+					continue;
+				}
 				const results = load_fixture();
 				scale_times(results, input, lib, 3);
 				const failure = check_readme_claim(claim, results, to_claim_others(claim, results));
@@ -863,12 +903,13 @@ describe('the claims', () => {
 			'**Compiled allocation:**',
 			'**Compiled type-checking cost:**',
 			'**Valita**',
-			"**TypeBox's check allocates**"
+			"**TypeBox's check allocates**",
+			'**Precompiled ArkType,**'
 		];
 		assert.lengthOf(problems, README_CLAIMS.length - untimed.length);
 		for (const problem of problems) {
 			assert.match(problem, /the file has no \w+ parse times/);
-			assert.ok(!untimed.some((starts) => problem.includes(starts)), problem);
+			assert.ok(!untimed.some((starts) => problem.includes(`"${starts}`)), problem);
 		}
 	});
 });

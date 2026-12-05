@@ -1067,17 +1067,17 @@
 							"interned": false
 						},
 						"arktype": {
-							"valid_bytes": 2,
+							"valid_bytes": 1,
 							"invalid_bytes": 10,
 							"create_bytes": 18000,
 							"create_ns": 2700,
 							"interned": false
 						},
 						"arktype_aot": {
-							"valid_bytes": 2,
+							"valid_bytes": 1,
 							"invalid_bytes": 9,
-							"create_bytes": 1200,
-							"create_ns": 180,
+							"create_bytes": 360,
+							"create_ns": 54,
 							"interned": false
 						}
 					}
@@ -1149,17 +1149,17 @@
 							"interned": false
 						},
 						"arktype": {
-							"valid_bytes": 10,
+							"valid_bytes": 6,
 							"invalid_bytes": 50,
 							"create_bytes": 48000,
 							"create_ns": 7200,
 							"interned": false
 						},
 						"arktype_aot": {
-							"valid_bytes": 9,
+							"valid_bytes": 6,
 							"invalid_bytes": 45,
-							"create_bytes": 3200,
-							"create_ns": 480,
+							"create_bytes": 960,
+							"create_ns": 144,
 							"interned": false
 						}
 					}
@@ -1231,17 +1231,17 @@
 							"interned": false
 						},
 						"arktype": {
-							"valid_bytes": 918,
+							"valid_bytes": 567,
 							"invalid_bytes": 4500,
 							"create_bytes": 57000,
 							"create_ns": 8550,
 							"interned": false
 						},
 						"arktype_aot": {
-							"valid_bytes": 837,
+							"valid_bytes": 513,
 							"invalid_bytes": 4050,
-							"create_bytes": 3800,
-							"create_ns": 570,
+							"create_bytes": 1140,
+							"create_ns": 171,
 							"interned": false
 						}
 					}
@@ -1313,17 +1313,17 @@
 							"interned": false
 						},
 						"arktype": {
-							"valid_bytes": 153,
+							"valid_bytes": 95,
 							"invalid_bytes": 750,
 							"create_bytes": 102000,
 							"create_ns": 15300,
 							"interned": false
 						},
 						"arktype_aot": {
-							"valid_bytes": 140,
+							"valid_bytes": 86,
 							"invalid_bytes": 675,
-							"create_bytes": 6800,
-							"create_ns": 1020,
+							"create_bytes": 2040,
+							"create_ns": 306,
 							"interned": false
 						}
 					}
@@ -1395,17 +1395,17 @@
 							"interned": false
 						},
 						"arktype": {
-							"valid_bytes": 184,
+							"valid_bytes": 113,
 							"invalid_bytes": 900,
 							"create_bytes": 132000,
 							"create_ns": 19800,
 							"interned": false
 						},
 						"arktype_aot": {
-							"valid_bytes": 167,
+							"valid_bytes": 103,
 							"invalid_bytes": 810,
-							"create_bytes": 8800,
-							"create_ns": 1320,
+							"create_bytes": 2640,
+							"create_ns": 396,
 							"interned": false
 						}
 					}
@@ -1509,11 +1509,11 @@
 							"interned": false
 						},
 						"arktype_aot": {
-							"heap_bytes": 96000,
-							"code_bytes": 32000,
+							"heap_bytes": 28800,
+							"code_bytes": 9600,
 							"external_bytes": 0,
-							"total_bytes": 128000,
-							"further_schema_bytes": 2880,
+							"total_bytes": 38400,
+							"further_schema_bytes": 864,
 							"interned": false
 						}
 					}
@@ -1602,11 +1602,11 @@
 							"interned": false
 						},
 						"arktype_aot": {
-							"heap_bytes": 204000,
-							"code_bytes": 68000,
+							"heap_bytes": 61200,
+							"code_bytes": 20400,
 							"external_bytes": 0,
-							"total_bytes": 272000,
-							"further_schema_bytes": 6120,
+							"total_bytes": 81600,
+							"further_schema_bytes": 1836,
 							"interned": false
 						}
 					}
@@ -1934,21 +1934,21 @@
 									"band_ms": 0.05
 								},
 								"first_parse": {
-									"work_ms": 1,
+									"work_ms": 0.96,
 									"band_ms": 0.05
 								},
 								"parse_10": {
-									"work_ms": 1.05,
+									"work_ms": 1.01,
 									"band_ms": 0.05
 								},
 								"parse_100": {
-									"work_ms": 1.18,
+									"work_ms": 1.14,
 									"band_ms": 0.05
 								}
 							},
-							"later_ms": 0.22,
-							"later_band_ms": 0.022,
-							"added_ms": 1,
+							"later_ms": 0.15,
+							"later_band_ms": 0.015,
+							"added_ms": 0.96,
 							"added_rss_kb": 2907,
 							"rss_band_kb": 120
 						}
@@ -2559,21 +2559,21 @@
 									"band_ms": 0.05
 								},
 								"first_parse": {
-									"work_ms": 3.21,
+									"work_ms": 2.49,
 									"band_ms": 0.05
 								},
 								"parse_10": {
-									"work_ms": 3.26,
+									"work_ms": 2.54,
 									"band_ms": 0.05
 								},
 								"parse_100": {
-									"work_ms": 3.39,
+									"work_ms": 2.67,
 									"band_ms": 0.05
 								}
 							},
-							"later_ms": 0.22,
-							"later_band_ms": 0.022,
-							"added_ms": 3.21,
+							"later_ms": 0.15,
+							"later_band_ms": 0.015,
+							"added_ms": 2.49,
 							"added_rss_kb": 2907,
 							"rss_band_kb": 120
 						}
@@ -2966,17 +2966,17 @@
 							"spread": 0.03
 						},
 						"arktype": {
-							"ns": 6.8,
-							"batch_ns": 6.46,
-							"min_ns": 6.6,
-							"max_ns": 7,
+							"ns": 4.2,
+							"batch_ns": 3.99,
+							"min_ns": 4.07,
+							"max_ns": 4.33,
 							"spread": 0.03
 						},
 						"arktype_aot": {
-							"ns": 6.2,
-							"batch_ns": 5.89,
-							"min_ns": 6.01,
-							"max_ns": 6.39,
+							"ns": 3.8,
+							"batch_ns": 3.61,
+							"min_ns": 3.69,
+							"max_ns": 3.91,
 							"spread": 0.03
 						}
 					}
@@ -3215,17 +3215,17 @@
 							"spread": 0.03
 						},
 						"arktype": {
-							"ns": 120,
-							"batch_ns": 114,
-							"min_ns": 116.4,
-							"max_ns": 123.6,
+							"ns": 36,
+							"batch_ns": 34.2,
+							"min_ns": 34.92,
+							"max_ns": 37.08,
 							"spread": 0.03
 						},
 						"arktype_aot": {
-							"ns": 112,
-							"batch_ns": 106.4,
-							"min_ns": 108.64,
-							"max_ns": 115.36,
+							"ns": 20,
+							"batch_ns": 19,
+							"min_ns": 19.4,
+							"max_ns": 20.6,
 							"spread": 0.03
 						}
 					}
@@ -3298,17 +3298,17 @@
 							"spread": 0.03
 						},
 						"arktype": {
-							"ns": 34,
-							"batch_ns": 32.3,
-							"min_ns": 32.98,
-							"max_ns": 35.02,
+							"ns": 21,
+							"batch_ns": 19.95,
+							"min_ns": 20.37,
+							"max_ns": 21.63,
 							"spread": 0.03
 						},
 						"arktype_aot": {
-							"ns": 31,
-							"batch_ns": 29.45,
-							"min_ns": 30.07,
-							"max_ns": 31.93,
+							"ns": 19,
+							"batch_ns": 18.05,
+							"min_ns": 18.43,
+							"max_ns": 19.57,
 							"spread": 0.03
 						}
 					}
@@ -3547,17 +3547,17 @@
 							"spread": 0.03
 						},
 						"arktype": {
-							"ns": 600,
-							"batch_ns": 570,
-							"min_ns": 582,
-							"max_ns": 618,
+							"ns": 180,
+							"batch_ns": 171,
+							"min_ns": 174.6,
+							"max_ns": 185.4,
 							"spread": 0.03
 						},
 						"arktype_aot": {
-							"ns": 560,
-							"batch_ns": 532,
-							"min_ns": 543.2,
-							"max_ns": 576.8,
+							"ns": 100,
+							"batch_ns": 95,
+							"min_ns": 97,
+							"max_ns": 103,
 							"spread": 0.03
 						}
 					}
@@ -3630,17 +3630,17 @@
 							"spread": 0.03
 						},
 						"arktype": {
-							"ns": 3060,
-							"batch_ns": 2907,
-							"min_ns": 2968.2,
-							"max_ns": 3151.8,
+							"ns": 1890,
+							"batch_ns": 1795.5,
+							"min_ns": 1833.3,
+							"max_ns": 1946.7,
 							"spread": 0.03
 						},
 						"arktype_aot": {
-							"ns": 2790,
-							"batch_ns": 2650.5,
-							"min_ns": 2706.3,
-							"max_ns": 2873.7,
+							"ns": 1710,
+							"batch_ns": 1624.5,
+							"min_ns": 1658.7,
+							"max_ns": 1761.3,
 							"spread": 0.03
 						}
 					}
@@ -3879,17 +3879,17 @@
 							"spread": 0.03
 						},
 						"arktype": {
-							"ns": 54000,
-							"batch_ns": 51300,
-							"min_ns": 52380,
-							"max_ns": 55620,
+							"ns": 16200,
+							"batch_ns": 15390,
+							"min_ns": 15714,
+							"max_ns": 16686,
 							"spread": 0.03
 						},
 						"arktype_aot": {
-							"ns": 50400,
-							"batch_ns": 47880,
-							"min_ns": 48888,
-							"max_ns": 51912,
+							"ns": 9000,
+							"batch_ns": 8550,
+							"min_ns": 8730,
+							"max_ns": 9270,
 							"spread": 0.03
 						}
 					}
@@ -3959,17 +3959,17 @@
 							"spread": 0.03
 						},
 						"arktype": {
-							"ns": 510,
-							"batch_ns": 484.5,
-							"min_ns": 494.7,
-							"max_ns": 525.3,
+							"ns": 315,
+							"batch_ns": 299.25,
+							"min_ns": 305.55,
+							"max_ns": 324.45,
 							"spread": 0.03
 						},
 						"arktype_aot": {
-							"ns": 465,
-							"batch_ns": 441.75,
-							"min_ns": 451.05,
-							"max_ns": 478.95,
+							"ns": 285,
+							"batch_ns": 270.75,
+							"min_ns": 276.45,
+							"max_ns": 293.55,
 							"spread": 0.03
 						}
 					}
@@ -4199,17 +4199,17 @@
 							"spread": 0.03
 						},
 						"arktype": {
-							"ns": 9000,
-							"batch_ns": 8550,
-							"min_ns": 8730,
-							"max_ns": 9270,
+							"ns": 2700,
+							"batch_ns": 2565,
+							"min_ns": 2619,
+							"max_ns": 2781,
 							"spread": 0.03
 						},
 						"arktype_aot": {
-							"ns": 8400,
-							"batch_ns": 7980,
-							"min_ns": 8148,
-							"max_ns": 8652,
+							"ns": 1500,
+							"batch_ns": 1425,
+							"min_ns": 1455,
+							"max_ns": 1545,
 							"spread": 0.03
 						}
 					}
@@ -4282,17 +4282,17 @@
 							"spread": 0.03
 						},
 						"arktype": {
-							"ns": 612,
-							"batch_ns": 581.4,
-							"min_ns": 593.64,
-							"max_ns": 630.36,
+							"ns": 378,
+							"batch_ns": 359.1,
+							"min_ns": 366.66,
+							"max_ns": 389.34,
 							"spread": 0.03
 						},
 						"arktype_aot": {
-							"ns": 558,
-							"batch_ns": 530.1,
-							"min_ns": 541.26,
-							"max_ns": 574.74,
+							"ns": 342,
+							"batch_ns": 324.9,
+							"min_ns": 331.74,
+							"max_ns": 352.26,
 							"spread": 0.03
 						}
 					}
@@ -4531,17 +4531,17 @@
 							"spread": 0.03
 						},
 						"arktype": {
-							"ns": 10800,
-							"batch_ns": 10260,
-							"min_ns": 10476,
-							"max_ns": 11124,
+							"ns": 3240,
+							"batch_ns": 3078,
+							"min_ns": 3142.8,
+							"max_ns": 3337.2,
 							"spread": 0.03
 						},
 						"arktype_aot": {
-							"ns": 10080,
-							"batch_ns": 9576,
-							"min_ns": 9777.6,
-							"max_ns": 10382.4,
+							"ns": 1800,
+							"batch_ns": 1710,
+							"min_ns": 1746,
+							"max_ns": 1854,
 							"spread": 0.03
 						}
 					}

@@ -534,10 +534,10 @@ describe('this library in its compiled mode is a column of its own, and reads as
 			'fuz_schema compiled is fuz_schema in another mode, and not another library.'
 		);
 		// each chart has its bar, the label not followed by a note's colon or the intro's
-		// sentence, and the chart of invalid input names it once more, as level with the
-		// library as it is imported, which no ratio marks. No chart marks the maintainer's
-		// libraries
-		assert.lengthOf(home.match(/fuz_schema compiled(?!:| is )/g)!, charts.length + 1);
+		// sentence, and the two charts of invalid input, with its issues read and without,
+		// name it once more each, as level with the library as it is imported, which no
+		// ratio marks. No chart marks the maintainer's libraries
+		assert.lengthOf(home.match(/fuz_schema compiled(?!:| is )/g)!, charts.length + 2);
 		assert.match(
 			home,
 			/Level with each other, their readings overlapping, in whatever order they are drawn: fuz_schema and fuz_schema compiled/

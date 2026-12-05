@@ -67,9 +67,10 @@ const VALID: Factors = {
 	valita: 1.3,
 	// level with this library compiled as a mean, the two bands inside each other
 	sury: 0.17,
-	// ArkType generates code in either mode, and is taken to be behind the others that do
-	arktype: 0.34,
-	arktype_aot: 0.31
+	// ArkType generates code in either mode, and is about equal to this library compiled
+	// in both as a mean
+	arktype: 0.21,
+	arktype_aot: 0.19
 };
 // this library compiled is level with the interpreter: each row inside its two spreads.
 // Valita is the faster of the libraries that interpret, and of the ones that generate
@@ -107,7 +108,8 @@ const GUARD: Factors = {
 };
 // the invalid input again with the issues read: what a library that builds them in
 // its parse takes on `INVALID`, and more for one that works them out when they are read,
-// as Valita and ArkType do, and for TypeBox, whose check builds none
+// as Valita and ArkType do, and for TypeBox, whose check builds none. Precompiled
+// ArkType stays ahead of this library with its issues read
 const ISSUES: Factors = {
 	fuz_schema: 1.5,
 	fuz_schema_compiled: 1.55,
@@ -118,8 +120,8 @@ const ISSUES: Factors = {
 	typebox: 4,
 	valita: 2.6,
 	sury: 2,
-	arktype: 6,
-	arktype_aot: 5.6
+	arktype: 1.8,
+	arktype_aot: 1
 };
 // a cold start's parses run code the engine has not optimized yet, where the compiled
 // mode's lead over the interpreter is less, as the published run has it
@@ -128,7 +130,8 @@ const COLD_VALID: Factors = {
 	fuz_schema_compiled: 0.8,
 	sury: 1.2,
 	arktype: 1.6,
-	arktype_aot: 1.3
+	// quicker to a first parse than this library compiled, whose compiles it does not pay
+	arktype_aot: 0.9
 };
 const SIZE: Factors = {
 	fuz_schema: 1,
@@ -157,7 +160,8 @@ const HELD: Factors = {
 	valita: 1.3,
 	sury: 6,
 	arktype: 60,
-	arktype_aot: 4
+	// less than this library compiled, which carries its compiler, and more than as imported
+	arktype_aot: 1.2
 };
 const TYPES: Factors = {
 	fuz_schema: 1,
