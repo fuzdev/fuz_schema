@@ -316,6 +316,34 @@ The lookup and the position from one `Map` made with the schema.
   ruling on what each schema may hold.
 - **Measured**: before v0.5.7, on Node 26.13.
 
+### A primitive entry checked in the loop
+
+The object loops and `array` testing a `string`, `number`, or `boolean`
+themselves, told by the schema's identity, in place of calling its `run`, as
+Valita's caller does by a tag on each of its matchers.
+
+- **Gave**: objects of primitive entries 0.83 to 0.93x in the matrix,
+  `object/6_keys` 0.855x, `scale/strip_20_of_20_keys` 0.829x,
+  `real/events_100` 0.864x, and `real/user` 0.895x, all confirmed, and the
+  `object` group 0.939x on valid input. The realistic identity path 1.5%
+  faster in the matrix, inside its A/A of ±1.6%, and 3.6% faster alone, past
+  its A/A of ±0.7%.
+- **Cost**: +98 gzip on the core and +90 on all the scenarios together, with
+  `object_copy`, `pipe`, and `union` over the backstop. The entries that are
+  no primitive pay the tests: the `each` group 1.048x on valid input, the
+  `array` group 1.064x, `array/100_first_defaulted` 1.121x, and the realistic
+  copy path 1.8% slower in the matrix and 3.3% alone, past its A/A of ±1.0%.
+  The realistic valid path 0.4% faster in the matrix, inside its A/A of
+  ±1.5%.
+- **Why**: rule 4 asks about 20% on the realistic valid path for those core
+  bytes, and what objects of primitives gain the piped and wrapped entries
+  give back.
+- **Reopens**: a form that costs an entry that is no primitive nothing, in
+  time and in bytes. Three more were timed outside the grader and were no
+  better: `string` alone, the test by the `run` in place of the schema, and
+  the loop chosen when the schema is made.
+- **Measured**: after v0.6.1, on Node 26.13.
+
 ### A copy that leaves out a key whose value is `undefined`
 
 The shared loop's copy leaving out a key whose output is `undefined`, in
