@@ -26,6 +26,11 @@
  * what the function `compile_parse` returns gives for a match, so its figures
  * are the interpreter's and what the compile's types add.
  *
+ * **A built library's types are its source library's.** `arktype_aot` is
+ * ArkType with each definition precompiled as the program is built, which
+ * leaves a definition's type as it was written, so its two files are
+ * ArkType's and its figures ArkType's again.
+ *
  * Usage:
  *   gro run src/benchmarks/types.ts
  *   gro run src/benchmarks/types.ts --lib fuz_schema --lib valibot --runs 5
@@ -47,6 +52,7 @@ import {
 	write_benchmark_data
 } from './args.ts';
 import type { TypeCost } from './results_schema.ts';
+import { to_source_lib } from './built_libs.ts';
 import { BUILT_LIB_MODULES, to_built_declarations_path } from './child.ts';
 import { LIB_NAMES } from './lib_names.ts';
 import { COMPARED_LIB_PACKAGES, format_benchmark_header } from './machine.ts';
@@ -136,7 +142,9 @@ const to_checked_module = (path: string): string => {
 
 // a file that reads a library's inferred types as a consumer does
 const to_reads_file = (lib: string): string => {
-	const schemas = to_checked_module(resolve(BENCHMARKS_DIR, 'libs/schemas', `${lib}.ts`));
+	const schemas = to_checked_module(
+		resolve(BENCHMARKS_DIR, 'libs/schemas', `${to_source_lib(lib)}.ts`)
+	);
 
 	const path = resolve(dir, `${lib}.reads.ts`);
 	writeFileSync(
@@ -223,7 +231,7 @@ console.log(
 			lib,
 			...(measured_modules[lib] = measure(
 				lib,
-				to_checked_module(resolve(BENCHMARKS_DIR, 'libs', `${lib}.ts`))
+				to_checked_module(resolve(BENCHMARKS_DIR, 'libs', `${to_source_lib(lib)}.ts`))
 			))
 		])
 	])
@@ -241,7 +249,7 @@ console.log(
 			const reads = measure(`${lib}.reads`, to_reads_file(lib));
 			const alone = measure(
 				`${lib}.schemas`,
-				to_checked_module(resolve(BENCHMARKS_DIR, 'libs/schemas', `${lib}.ts`))
+				to_checked_module(resolve(BENCHMARKS_DIR, 'libs/schemas', `${to_source_lib(lib)}.ts`))
 			);
 			measured_reads[lib] = { reads, alone };
 			return [lib, reads[0]!, String(Number(reads[0]) - Number(alone[0])), ...reads.slice(1)];

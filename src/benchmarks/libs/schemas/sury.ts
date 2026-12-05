@@ -34,6 +34,15 @@ export const to_output = (schema: S.Schema) => {
 	};
 };
 
+/** How many issues a parse of a value reports, each in the list the library gives: none for one that matches. */
+export const to_issues = (schema: S.Schema) => {
+	const parse = S.parseAsResult(schema);
+	return (value: unknown): number => {
+		const result = parse(value);
+		return result.success ? 0 : result.issues.length;
+	};
+};
+
 export const schema_string = () => S.string;
 
 export const schema_object_flat = () =>

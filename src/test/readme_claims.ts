@@ -15,8 +15,9 @@
  * The claims are like for like. A library either interprets a schema or
  * generates code for one, and this one does either: as it is imported it is
  * set against the libraries that interpret, `README_CLAIMS_INTERPRETERS`, and
- * with each schema compiled against those that generate code,
- * `README_CLAIMS_GENERATORS`. A claim whose `subject` is
+ * with each schema compiled against those that generate code, of which a
+ * claim is made of the ones `README_CLAIMS_NAMED_GENERATORS` lists. A claim
+ * whose `subject` is
  * `README_CLAIMS_COMPILED_SUBJECT` is of the compiled mode, and any other of
  * the library as it is imported. Neither mode is set against the other. Three
  * claims of the library as it is imported hold against every library, whatever
@@ -109,7 +110,25 @@ export const README_CLAIMS_INTERPRETERS: ReadonlyArray<string> = [
 ];
 
 /** The libraries that generate code for a schema, which this library's compiled mode is set against. */
-export const README_CLAIMS_GENERATORS: ReadonlyArray<string> = ['zod_compiled', 'typebox', 'sury'];
+export const README_CLAIMS_GENERATORS: ReadonlyArray<string> = [
+	'zod_compiled',
+	'typebox',
+	'sury',
+	'arktype',
+	'arktype_aot'
+];
+
+/**
+ * The generators the README's claims name, which a claim of the compiled mode
+ * or across the tiers is of. `README_CLAIMS_GENERATORS` is every library of
+ * the tier, for the check that each library of a roster is in one: a library
+ * in it and not here is measured and in no claim.
+ */
+export const README_CLAIMS_NAMED_GENERATORS: ReadonlyArray<string> = [
+	'zod_compiled',
+	'typebox',
+	'sury'
+];
 
 const SUBJECT = README_CLAIMS_SUBJECT;
 
@@ -781,7 +800,7 @@ export const README_CLAIMS: ReadonlyArray<ReadmeClaim> = [
 		sentence:
 			"**Compiled size, cold start, and memory:** a smaller bundle than compiled Zod's, TypeBox's, or Sury's, a quicker cold start, bundled or importing the package, to a first parse and to a hundredth, and less memory held, on every scenario measured.",
 		subject: COMPILED,
-		others: README_CLAIMS_GENERATORS,
+		others: README_CLAIMS_NAMED_GENERATORS,
 		check: (
 			results: BenchmarkResults,
 			others: ReadonlyArray<string>,
@@ -873,7 +892,7 @@ export const README_CLAIMS: ReadonlyArray<ReadmeClaim> = [
 	{
 		sentence:
 			'**Across the tiers:** compiled Zod, TypeBox, and Sury each check valid input and answer a guard faster than this library as it is imported, as a geometric mean over the scenarios each has a figure of.',
-		others: README_CLAIMS_GENERATORS,
+		others: README_CLAIMS_NAMED_GENERATORS,
 		check: (results, others, subject) =>
 			first_failure(
 				others.flatMap((other) => [

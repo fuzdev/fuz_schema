@@ -8,9 +8,10 @@
 		format_matrix_value,
 		matrix_row_baseline,
 		matrix_row_entry,
+		matrix_row_scale,
 		matrix_row_value,
-		matrix_rows_max,
 		to_matrix_ratios,
+		to_off_scale,
 		type MatrixColumn,
 		type MatrixEntry,
 		type MatrixGroup,
@@ -61,6 +62,8 @@
 	} = $props();
 
 	const column_ids = $derived(columns.map((column) => column.id));
+	// the columns a row's bars are scaled without, whose own bars stop at the cell's width
+	const off_scale = $derived(to_off_scale(columns, about));
 
 	// the cell the pointer is over: its row's ratios are taken against its column, and
 	// every other row keeps its own best
@@ -165,7 +168,7 @@
 					{#if group_open || row.kind === 'summary'}
 						{@const anchor = to_anchor(row)}
 						{@const ratios = to_matrix_ratios(row, column_ids, anchor)}
-						{@const max = bars ? matrix_rows_max([row], column_ids) : 0}
+						{@const max = bars ? matrix_row_scale(row, column_ids, off_scale) : 0}
 						<tr class={{ summary: row.kind === 'summary' }} data-row={row.key}>
 							<th scope="row">
 								{row.label}
@@ -215,9 +218,11 @@
 												<!-- repeats the number for the eye, so it is hidden from assistive tech -->
 												<span class="bar" aria-hidden="true">
 													{#if (matrix_row_value(row, column.id) ?? 0) > 0}
+														<!-- past the scale of the row's other bars, it is full and torn at its end -->
 														<span
-															class="bar-fill"
-															style:width="{(matrix_row_value(row, column.id)! / max) * 100}%"
+															class={['bar-fill', { cut: matrix_row_value(row, column.id)! > max }]}
+															style:width="{Math.min(matrix_row_value(row, column.id)! / max, 1) *
+																100}%"
 															style:background={column.color}
 														></span>
 													{/if}
@@ -236,6 +241,15 @@
 		{/each}
 	</table>
 </div>
+{#if bars && off_scale.length}
+	<p>
+		<small>
+			A row's bars are drawn to the scale of the other libraries where
+			{off_scale.map((id) => columns.find((column) => column.id === id)!.label).join(', ')} is past
+			them: its bar is then cut short, and its number is whole.
+		</small>
+	</p>
+{/if}
 <BenchmarksNotes {columns} {about} />
 
 <style>
@@ -288,5 +302,20 @@
 		height: 100%;
 		min-width: 2px;
 		border-radius: var(--border_radius_xs);
+	}
+	/* a bar past the scale of the rest, as a chart draws one */
+	.bar-fill.cut {
+		border-radius: var(--border_radius_xs) 0 0 var(--border_radius_xs);
+		mask-image: linear-gradient(
+			to right,
+			#000 calc(100% - 0.8rem),
+			transparent calc(100% - 0.8rem),
+			transparent calc(100% - 0.6rem),
+			#000 calc(100% - 0.6rem),
+			#000 calc(100% - 0.4rem),
+			transparent calc(100% - 0.4rem),
+			transparent calc(100% - 0.2rem),
+			#000 calc(100% - 0.2rem)
+		);
 	}
 </style>

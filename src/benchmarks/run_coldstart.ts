@@ -21,7 +21,7 @@ import {
 	to_count_arg,
 	write_benchmark_data
 } from './args.ts';
-import { ENTRY_FORMS, type EntryForm } from './child.ts';
+import { ENTRY_FORMS, NO_UNBUNDLED_ENTRY, has_entry_form, type EntryForm } from './child.ts';
 import {
 	COLDSTART_STAGES,
 	plan_coldstart,
@@ -117,6 +117,9 @@ for (const scenario of args.scenario) {
 					'peak MB'
 				],
 				...args.lib.map((lib) => {
+					if (!has_entry_form(lib, form)) {
+						return [lib, ...COLDSTART_STAGES.map(() => '-'), '-', '-', '-'];
+					}
 					const stages = COLDSTART_STAGES.map((stage) =>
 						summarize_coldstart(group.find((p) => p.target === lib && p.stage === stage)!, bare)
 					);
@@ -181,7 +184,14 @@ if (args.data !== undefined) {
 					{
 						scenario,
 						form,
-						libs: Object.fromEntries(args.lib.map((lib) => [lib, to_figures(lib)]))
+						libs: Object.fromEntries(
+							args.lib.map((lib) => [
+								lib,
+								has_entry_form(lib, form)
+									? to_figures(lib)
+									: { none: 'no_equivalent' as const, why: NO_UNBUNDLED_ENTRY }
+							])
+						)
 					}
 				];
 			})

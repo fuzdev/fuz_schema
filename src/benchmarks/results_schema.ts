@@ -206,15 +206,23 @@ export type BenchmarkTiming = s.Infer<typeof BenchmarkTiming>;
 
 const TimingCell = to_cell(BenchmarkTiming);
 
-/** `npm run benchmark`: parse time per scenario, on its valid input, its invalid one, and as a guard. */
+/**
+ * `npm run benchmark`: parse time per scenario, on its valid input, its
+ * invalid one, as a guard, and on the invalid one with the issues read.
+ */
 export const RunData = s.object({
 	...timing_plan_shape,
 	call: CallFloor,
 	rows: s.array(
 		s.object({
 			scenario: NonEmptyString,
-			/** `guard` is each library's guard on the valid input, which returns no output. */
-			input: s.one_of(['valid', 'invalid', 'guard']),
+			/**
+			 * `guard` is each library's guard on the valid input, which returns no
+			 * output, and `issues` its parse of the invalid input with the list of
+			 * issues read, where `invalid` reads only whether the parse failed. A
+			 * run from before the `issues` rows has none.
+			 */
+			input: s.one_of(['valid', 'invalid', 'guard', 'issues']),
 			libs: s.record(TimingCell)
 		})
 	)
@@ -454,7 +462,8 @@ export const ColdstartData = s.object({
 		s.object({
 			scenario: NonEmptyString,
 			form: s.one_of(['bundled', 'unbundled']),
-			libs: s.record(ColdstartFigures)
+			/** A library with no entry of the form has a cell that says so, in place of its figures. */
+			libs: s.record(to_cell(ColdstartFigures))
 		})
 	)
 });
@@ -594,7 +603,7 @@ export type BenchmarkMachineState = s.Infer<typeof BenchmarkMachineState>;
 /**
  * What a figure is of, by which a note about a library says which figures it
  * qualifies: the bytes of a bundle, a parse of valid input, a parse of invalid
- * input, a guard, a cold start, what a parse allocates, building a schema,
+ * input, a guard, a parse of invalid input with its issues read, a cold start, what a parse allocates, building a schema,
  * what stays held, and what the types cost the compiler.
  */
 export const BENCHMARK_FIGURE_KINDS = [
@@ -602,6 +611,7 @@ export const BENCHMARK_FIGURE_KINDS = [
 	'valid',
 	'invalid',
 	'guard',
+	'issues',
 	'coldstart',
 	'allocation',
 	'creation',
@@ -650,7 +660,15 @@ export const BenchmarkLib = s.object({
 	/** What of the package was measured, where that is not the package as it is imported. */
 	note: s.nullable(NonEmptyString),
 	/** What qualifies its figures of some kinds, each said where a figure of that kind is drawn. */
-	notes: s.array(BenchmarkLibNote)
+	notes: s.array(BenchmarkLibNote),
+	/**
+	 * The kinds of figure a chart is scaled without it for: where its figure is
+	 * so far past every other library's that bars to its scale would flatten
+	 * theirs, its bar is drawn cut short, beside its number and its ratio, and
+	 * the chart says so. A table's numbers are whole either way. A file from
+	 * before the field has none.
+	 */
+	off_scale: s.with_default_fn(s.array(s.one_of(BENCHMARK_FIGURE_KINDS)), () => [])
 });
 export type BenchmarkLib = s.Infer<typeof BenchmarkLib>;
 

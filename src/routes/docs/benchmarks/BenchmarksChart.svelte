@@ -3,6 +3,7 @@
 	import {
 		to_matrix_bars,
 		to_matrix_level_pairs,
+		to_off_scale,
 		to_ranked_columns,
 		type MatrixColumn,
 		type MatrixRow
@@ -46,7 +47,10 @@
 			columns.map((column) => column.id)
 		)
 	);
-	const bars = $derived(to_matrix_bars(row, ranked, hovered));
+	// the columns the bars are scaled without, each drawn cut where it is past the rest
+	const off_scale = $derived(to_off_scale(columns, about));
+	const bars = $derived(to_matrix_bars(row, ranked, hovered, off_scale));
+	const cut = $derived(bars.filter((bar) => bar.cut));
 	const level = $derived(bars.some((bar) => bar.ratio?.level === 'spread'));
 	// the pairs level with each other and not with the baseline, which no ratio marks
 	const level_pairs = $derived(
@@ -95,7 +99,7 @@
 					<div class="bar-track" aria-hidden="true">
 						{#if bar.fraction > 0}
 							<div
-								class="bar-fill"
+								class={['bar-fill', { cut: bar.cut }]}
 								style:width="{bar.fraction * 100}%"
 								style:background={column.color}
 							></div>
@@ -133,6 +137,9 @@
 				{level_pairs
 					.map((pair) => pair.map((id) => columns_by_id.get(id)!.label).join(' and '))
 					.join('; ')}
+			{/if}{#if cut.length}
+				. Cut short, as a bar to the others' scale would run off the chart:
+				{cut.map((bar) => columns_by_id.get(bar.column)!.label).join(', ')}
 			{/if}
 		</small>
 	</p>
@@ -190,6 +197,21 @@
 		height: 100%;
 		min-width: 2px;
 		border-radius: var(--border_radius_xs);
+	}
+	/* a bar past the scale of the rest: full, and torn at its end */
+	.bar-fill.cut {
+		border-radius: var(--border_radius_xs) 0 0 var(--border_radius_xs);
+		mask-image: linear-gradient(
+			to right,
+			#000 calc(100% - 1.2rem),
+			transparent calc(100% - 1.2rem),
+			transparent calc(100% - 0.9rem),
+			#000 calc(100% - 0.9rem),
+			#000 calc(100% - 0.6rem),
+			transparent calc(100% - 0.6rem),
+			transparent calc(100% - 0.3rem),
+			#000 calc(100% - 0.3rem)
+		);
 	}
 	.bar-value {
 		grid-column: value;

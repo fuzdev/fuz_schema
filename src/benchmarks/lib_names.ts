@@ -3,8 +3,10 @@
  * basename of a module in `libs/`. `libs.ts` holds the modules themselves, and
  * `src/test/benchmarks.test.ts` holds its `LIBS` to this list. A name can be a
  * library in another mode, after the library it is of: `fuz_schema_compiled`
- * is this library with each schema compiled, and `zod_compiled` Zod with each
- * root through `z.compile`.
+ * is this library with each schema compiled, `zod_compiled` Zod with each
+ * root through `z.compile`, and `arktype_aot` ArkType with each definition
+ * precompiled by `@ark/aot`, which has no module in `libs/`: `built_libs.ts`
+ * builds its modules from ArkType's.
  *
  * This module imports nothing, so a script that only names the libraries, to
  * start a process for each or to check one by `tsc`, loads none of them.
@@ -21,7 +23,9 @@ export const LIB_NAMES = [
 	'zod_mini',
 	'typebox',
 	'valita',
-	'sury'
+	'sury',
+	'arktype',
+	'arktype_aot'
 ] as const;
 
 /** The name of a library under comparison, and of its module in `libs/`. */
@@ -34,10 +38,10 @@ export type LibName = (typeof LIB_NAMES)[number];
  * the creation figures of `allocations.ts` and the retained heap per further
  * schema of `run_heap.ts`, reads far lower for one of them than an app's
  * distinct definitions cost it, where it hands the schema back: those cells
- * are marked with `INTERNED_MARK`. None of the libraries compared is one, and
- * `src/test/benchmarks.test.ts` fails when one comes to be.
+ * are marked with `INTERNED_MARK`. `src/test/benchmarks.test.ts` fails when
+ * another library comes to be one.
  */
-export const INTERNING_LIBS: ReadonlyArray<LibName> = [];
+export const INTERNING_LIBS: ReadonlyArray<LibName> = ['arktype', 'arktype_aot'];
 
 /** What marks a figure of a library in `INTERNING_LIBS` that its keeping flatters. */
 export const INTERNED_MARK = '†';

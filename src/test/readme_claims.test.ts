@@ -25,7 +25,7 @@ import {
 	to_run_call_floor
 } from '#routes/docs/benchmarks/benchmark_sections.ts';
 import type { BenchmarkResults } from '../benchmarks/results_schema.ts';
-import { load_fixture, to_measured } from './results_test_helpers.ts';
+import { load_fixture, to_coldstart_figures, to_measured } from './results_test_helpers.ts';
 
 /** A README whose Measurements section makes these claims, wrapped as a person would. */
 const to_readme = (sentences: ReadonlyArray<string>): string =>
@@ -157,7 +157,7 @@ const FLIPS: Array<[starts: string, change: (results: BenchmarkResults, lib: str
 		'**Cold start:**',
 		(results, lib) => {
 			const row = to_measured(results, 'coldstart').rows.find((r) => r.form === 'bundled')!;
-			row.libs[lib]!.stages.first_parse.work_ms = 0.01;
+			to_coldstart_figures(row.libs[lib]).stages.first_parse.work_ms = 0.01;
 		}
 	],
 	[
@@ -501,7 +501,8 @@ describe('the claims', () => {
 			const results = load_fixture();
 			const row = to_measured(results, 'coldstart').rows.find((r) => r.form === form)!;
 			// the compiled mode made the sooner on one row
-			row.libs[README_CLAIMS_COMPILED_SUBJECT]!.stages.parse_100.work_ms = 0.01;
+			to_coldstart_figures(row.libs[README_CLAIMS_COMPILED_SUBJECT]).stages.parse_100.work_ms =
+				0.01;
 			assert.include(check_readme_claim(claim, results), 'valita is not faster', form);
 		}
 	});
@@ -550,9 +551,9 @@ describe('the claims', () => {
 		to_measured(bundle, 'bundle').rows[2]!.libs.sury!.gzip = 1;
 		assert.include(check_readme_claim(claim, bundle, ['sury']), "sury's");
 		const cold = load_fixture();
-		to_measured(cold, 'coldstart').rows.find(
-			(r) => r.form === 'unbundled'
-		)!.libs.typebox!.stages.parse_100.work_ms = 0.01;
+		to_coldstart_figures(
+			to_measured(cold, 'coldstart').rows.find((r) => r.form === 'unbundled')!.libs.typebox
+		).stages.parse_100.work_ms = 0.01;
 		assert.include(check_readme_claim(claim, cold, ['typebox']), 'typebox');
 		// and this library as it is imported, the lighter of the two, is not asked about
 		assert.strictEqual(
@@ -636,14 +637,17 @@ describe('the claims', () => {
 		const claim = README_CLAIMS.find((c) => c.sentence.startsWith('**Cold start:**'))!;
 		const results = load_fixture();
 		const row = to_measured(results, 'coldstart').rows.find((r) => r.form === 'bundled')!;
-		const ours = row.libs[README_CLAIMS_SUBJECT]!.stages.first_parse;
+		const ours = to_coldstart_figures(row.libs[README_CLAIMS_SUBJECT]).stages.first_parse;
 		// slower by less than half of each band
-		row.libs.typebox!.stages.first_parse = { work_ms: ours.work_ms + 0.2, band_ms: 0.5 };
+		to_coldstart_figures(row.libs.typebox).stages.first_parse = {
+			work_ms: ours.work_ms + 0.2,
+			band_ms: 0.5
+		};
 		const failure = check_readme_claim(claim, results, ['typebox']);
 		assert.isString(failure);
 		assert.include(failure, 'inside what the two range over');
 		// and with a band that narrow again, it is
-		row.libs.typebox!.stages.first_parse.band_ms = 0.05;
+		to_coldstart_figures(row.libs.typebox).stages.first_parse.band_ms = 0.05;
 		assert.strictEqual(check_readme_claim(claim, results, ['typebox']), null);
 	});
 
@@ -732,7 +736,7 @@ describe('the claims', () => {
 		const cold = README_CLAIMS.find((c) => c.sentence.startsWith('**Cold start:**'))!;
 		const results = load_fixture();
 		const row = to_measured(results, 'coldstart').rows.find((r) => r.form === 'bundled')!;
-		row.libs.valibot!.stages.parse_100.work_ms = 0.01;
+		to_coldstart_figures(row.libs.valibot).stages.parse_100.work_ms = 0.01;
 		assert.include(check_readme_claim(cold, results, ['valibot']), 'valibot');
 		const types = README_CLAIMS.find((c) => c.sentence.startsWith('**Type-checking cost:**'))!;
 		const typed = load_fixture();
@@ -816,7 +820,7 @@ describe('the claims', () => {
 			// a library ahead in one form alone fails it
 			const results = load_fixture();
 			const row = to_measured(results, 'coldstart').rows.find((r) => r.form === form)!;
-			row.libs.valibot!.stages.first_parse.work_ms = 0.01;
+			to_coldstart_figures(row.libs.valibot).stages.first_parse.work_ms = 0.01;
 			assert.include(check_readme_claim(claim, results, ['valibot']), 'valibot', form);
 			// and so does a file that measured only the other
 			const one = load_fixture();

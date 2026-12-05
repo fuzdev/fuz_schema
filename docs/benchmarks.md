@@ -1,15 +1,17 @@
 # Benchmarks
 
 Everything is in `src/benchmarks/`. The comparison libraries are Valibot, Zod,
-Zod with each root compiled (`zod_compiled`), Zod Mini, TypeBox, Valita, and
-Sury.
+Zod with each root compiled (`zod_compiled`), Zod Mini, TypeBox, Valita,
+Sury, ArkType, and ArkType with each definition precompiled by `@ark/aot`
+(`arktype_aot`), which has no module of its own: it is [built](#a-built-library)
+from ArkType's.
 This library is entered twice, as it is imported (`fuz_schema`) and with each
 schema compiled (`fuz_schema_compiled`), which is the same library in another
 mode and no other, see [this library compiled](#this-library-compiled).
 
 | Command | Measures |
 |---|---|
-| `npm run benchmark` | parse time per scenario, valid and invalid, and each library's guard, a library to a process |
+| `npm run benchmark` | parse time per scenario, valid and invalid, each library's guard, and its parse of the invalid input with the issues read, a library to a process |
 | `npm run benchmark:bundle` | bundle size per scenario, minified and gzipped, then this library's export by export |
 | `npm run benchmark:allocations` | heap bytes per parse and per schema built, and the time to build one, two processes a library |
 | `npm run benchmark:coldstart` | a fresh process: import, build, first parse, peak memory |
@@ -359,7 +361,10 @@ and so has the survey.
   [Grading](#grading). Each scenario has a third table, each library's guard
   on the valid input, timed in a process of the library's guards beside the
   one of its parses, see [comparing like with like](#comparing-like-with-like).
-  `--no-guard` leaves it out.
+  `--no-guard` leaves it out. A fourth, `issues`, is each library's parse of
+  the invalid input with its list of issues read to its length, in a third
+  process, where the `invalid` table reads only whether the parse failed.
+  `--no-issues` leaves it out.
 - **Bundle size**: an entry that imports one scenario's factory and calls it,
   bundled and minified by Rolldown, then gzipped. See
   [below](#the-whole-library) for this library's own table. The scenario table
@@ -776,7 +781,7 @@ Each was checked against the installed library's source:
   `type_json` is. Timed in `zod_compiled`'s process, that root is neither
   library's figure: Zod's runtime parser, in a process of compiled schemas,
   reads its valid parse well above the `zod` column, mostly in collection, so
-  `npm run benchmark`'s three tables print `-` for it there, and the survey
+  `npm run benchmark`'s tables print `-` for it there, and the survey
   and the harvest do the same for theirs. The page's mean of a parse time
   counts the row all the same, with the `zod` column's time standing in for
   it, as Zod's parser is what runs there, and says so under the mean: left
@@ -793,8 +798,8 @@ Each was checked against the installed library's source:
 - **Zod Mini's objects never compile**: `zod/mini` makes them with
   `$ZodObject`, which has no generated parser.
 - **TypeBox's rows are a `Check`** of its compiled validator, which stops at
-  the first failure and builds no issues and no output, in every table: its
-  parse is a guard. Its objects allow keys they don't name unless made
+  the first failure and builds no issues and no output, in every table but
+  `issues`: its parse is a guard. Its objects allow keys they don't name unless made
   strict, so on the scenarios of a `strip_object` (`object_flat`,
   `object_copy`, `pipe`) its check never reads the input's other keys, where
   this library's parse enumerates them to know whether to copy, and copies
@@ -815,6 +820,36 @@ Each was checked against the installed library's source:
   of the schema, `strict` by default: its scenarios that drop one parse with
   `{mode: 'strip'}`. It has no guard of its own, so its guard rows are its
   parse.
+- **A row of invalid input reads only whether the parse failed**, and a
+  library that works its issues out when they are read has built none by
+  then. Valita's failed parse holds a tree of the failures, whose leaves were
+  made with the schema, and builds the list, each issue with its path, when
+  `issues` is read. ArkType's call returns errors it works out by a second
+  walk when they are read. So their rows of invalid input are near a guard's
+  cost, which is what a caller that only branches on the result pays. The
+  `issues` rows are the same parse with the issues counted, so every library
+  has worked out each failure and where it is: each is held to as many issues
+  as this one reports (`src/test/benchmarks.test.ts`), but TypeBox, which
+  reports one for each option of a union that matches none. TypeBox's row
+  there is `Errors` after a `Check` that fails, the one place it builds any.
+  The count is of the failures and not of their text, which the libraries
+  write at different times: Zod and Valibot write an issue's message in the
+  parse, so both of their rows hold it; this library and Valita write none
+  unless asked; and ArkType's `count` works its errors out without their
+  text, which reading `issues` or `summary` writes, at several times the cost
+  of its count. So the rows are level on finding the failures, and a caller
+  that prints them pays for the text on top in the libraries that left it.
+  This library's row of invalid input is `parse`, which builds its issues
+  whether or not they are read: `is` builds none and stops at the first
+  failure, and is timed on the valid input alone, in the guard rows.
+- **ArkType's rows are generated code in either mode.** As it is imported a
+  `type` compiles its definition with `new Function` when it is made, and its
+  bundles carry its parser of definitions and that compiler. `arktype_aot` is
+  the same definitions through `@ark/aot`'s bundler plugin, which writes each
+  validator as the program is built: its bundles hold the validators and
+  ArkType's runtime, and nothing compiles as it runs. A call of a type is its
+  parse and `allows` its guard. A type that drops unknown keys returns a new
+  object whether or not there is one to drop.
 - **Sury's rows are generated code**: `parseAsResult` and, for a guard,
   `isInput`, each made with `new Function` when the scenario's schema is
   built, so its bundles carry its compiler and its cold start and creation
@@ -826,11 +861,12 @@ Each was checked against the installed library's source:
   when the same definition is built again, would read far lower than an app's
   distinct definitions cost it in retained heap's figure per further schema
   and in the creation figures of `benchmark:allocations`, which build each
-  schema from the scenario's one definition. None of the libraries compared
-  does: `INTERNING_LIBS` in `lib_names.ts` is empty, and
-  `src/test/benchmarks.test.ts` fails when a builder comes to hand back the
-  schema it built before (`is_scenario_schema_kept`). A cell of one is marked
-  `†`.
+  schema from the scenario's one definition. ArkType does, for a `type` and
+  not for a `scope`, and precompiled its validators are made once as their
+  module loads: `INTERNING_LIBS` in `lib_names.ts` names both, and
+  `src/test/benchmarks.test.ts` fails when another builder comes to hand back
+  the schema it built before (`is_scenario_schema_kept`). A cell of one is
+  marked `†`.
 - **A library that makes code pays each compile.** V8 keeps what it compiled
   of a `new Function`'s text and hands it back for the same text, so where a
   figure builds a scenario's schema from its one definition again and again, a
@@ -853,6 +889,46 @@ Each was checked against the installed library's source:
   the valid input, `is` here and in Valibot, `z.validate` in Zod, TypeBox's
   `Check`. Valibot's `is`, and Zod's `z.validate` on a
   schema with no compiled path, still run the parser, which copies.
+
+### A built library
+
+`arktype_aot` is a mode a build step makes, so it has no module in `libs/`:
+`built_libs.ts` builds its two from ArkType's, `libs/arktype.ts` and
+`libs/schemas/arktype.ts`, with rolldown and `@ark/aot`'s plugin, as the
+production bundle an app that precompiles ships, ArkType's runtime inlined.
+The plugin refuses to leave the package external. The modules are written
+under `node_modules/.cache`, never committed, and built again when the source
+module, the version of a package that builds it, or the build itself changed.
+
+- **A script that imports a library by name is given the built modules**, by
+  `to_lib_module_path`: parse time, allocation, and whether a schema is kept.
+  A script that starts processes builds first, so a process that measures
+  holds nothing of the bundler. Importing `libs.ts` builds too, where the
+  modules are stale.
+- **A bundle of one scenario is built from the source** with the plugin, not
+  from the built module, so it holds that scenario's validators and what of
+  the runtime they reach.
+- **It has no form that imports its package.** Cold start measures it bundled
+  alone, and its `unbundled` cells say it has no such entry
+  (`has_entry_form` in `child.ts`).
+- **Its types are ArkType's**: the build step replaces a definition and
+  leaves its type as it was written, so the type benchmark reads ArkType's two
+  modules for it: the same instantiations, and a check time measured again.
+- **`ark emit`, its form without a bundler, is not measured.** It writes one
+  module of a source module's validators that imports `arktype/runtime`.
+
+### A chart scaled without a library
+
+A library whose figure of some kind is far past every other's flattens a bar
+chart drawn to its scale. `off_scale` in a library's entry of
+`RESULTS_LIB_INFO` names the kinds of figure a chart is scaled without it
+for. Its bar is then drawn cut short, beside its number and its ratio, which
+are whole, and the chart says which bars are cut. A table's numbers are never
+changed, and its bars follow the same scale. ArkType as it is imported is the
+one such library: on Node 26.13 its bundle of every scenario was three times
+TypeBox's, the next largest, its memory held over twice TypeBox's, and its
+bundled cold start to a first parse over twice compiled Zod's. Precompiled it
+is on every chart's scale.
 
 ## wasm
 
@@ -903,7 +979,8 @@ and never a table.
 - A scenario: a name in `ScenarioName`, an entry in `SCENARIOS`, a
   `scenario_<name>` export in every module under `libs/`, and a
   `schema_<name>` export in every module under `libs/schemas/`.
-- A library: a module in `libs/`, its schemas module in `libs/schemas/`, an
+- A library: a module in `libs/`, its schemas module in `libs/schemas/`, with
+  its `to_guard`, its `to_issues`, and its `to_output` where it returns one, an
   entry in `LIBS`, its name in
   `LIB_NAMES` (`lib_names.ts`), which the process and type benchmarks read and
   `src/test/benchmarks.test.ts` holds `LIBS` to, and its entry in
@@ -911,7 +988,9 @@ and never a table.
   that is not like another library's. A library in another mode, as
   `zod_compiled` and `fuz_schema_compiled` are, follows its library in
   `LIB_NAMES`, takes a label that begins with its library's, and has its
-  factories held to its library's text.
+  factories held to its library's text. A mode a build step makes is an entry
+  of `BUILT_LIBS` (`built_libs.ts`) in place of the two modules, see
+  [a built library](#a-built-library).
 - A survey shape: an entry in `SURVEY_SHAPES`, with a builder for each
   library or a reason one has none, a reason where this library compiled has
   no form of what its builder calls, and for every input its verdict and what

@@ -11,7 +11,8 @@
  * one scenario, what a web page loads. `unbundled` is the library module
  * with its types stripped, importing its package from `node_modules`, so Node
  * resolves and loads every file the package reaches, as a server without a
- * bundler does. This repo's library is then its built `dist/schema.js`, what
+ * bundler does. A built library has no such form, as its build step inlines
+ * the package: `has_entry_form` says so, and it is measured bundled alone. This repo's library is then its built `dist/schema.js`, what
  * the package publishes, with `dist/compile.js` beside it for the module that
  * compiles, and a version given as a variant is its `schema.ts` with the types
  * stripped, there being no build of it.
@@ -25,6 +26,7 @@ import { stripTypeScriptTypes } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { is_built_lib, to_lib_module_path } from './built_libs.ts';
 import { build_scenario_bundle } from './bundle_size.ts';
 
 /**
@@ -38,6 +40,14 @@ export const CHILD_DIR = fileURLToPath(
 
 export const ENTRY_FORMS = ['bundled', 'unbundled'] as const;
 export type EntryForm = (typeof ENTRY_FORMS)[number];
+
+/** Why a built library has no `unbundled` entry, as a results file's cell says it. */
+export const NO_UNBUNDLED_ENTRY =
+	'its build step inlines the package, so it has no entry that imports one';
+
+/** Whether a library has an entry of a form: every one but a built library's `unbundled`. */
+export const has_entry_form = (lib: string, form: EntryForm): boolean =>
+	form === 'bundled' || !is_built_lib(lib);
 
 const CHILD_TIMEOUT_MS = 60_000;
 
@@ -167,10 +177,11 @@ export const prepare_entry = async (
 		);
 		return path;
 	}
+	if (!has_entry_form(lib, form)) {
+		throw new Error(`${lib} has no ${form} entry: ${NO_UNBUNDLED_ENTRY}`);
+	}
 	const path = join(CHILD_DIR, 'unbundled', `${name}.mjs`);
-	let source = strip_types(
-		variant?.lib_path ?? fileURLToPath(new URL(`./libs/${lib}.ts`, import.meta.url))
-	);
+	let source = strip_types(variant?.lib_path ?? to_lib_module_path(lib, 'scenarios'));
 	// this repo's own library is its build, and a variant, which has none, its stripped source
 	for (const [specifier, module] of Object.entries(BUILT_LIB_MODULES)) {
 		if (!source.includes(specifier)) continue;

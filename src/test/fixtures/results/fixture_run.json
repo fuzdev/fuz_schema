@@ -66,7 +66,8 @@
 						],
 						"text": "A strict or identity parse of valid input returns the input itself, where Valibot and Zod return a copy."
 					}
-				]
+				],
+				"off_scale": []
 			},
 			{
 				"id": "fuz_schema_compiled",
@@ -86,6 +87,7 @@
 					{
 						"about": [
 							"invalid",
+							"issues",
 							"allocation"
 						],
 						"text": "Compiled code builds no issue: an invalid input is handed to `parse`, so a figure is the interpreter's parse after the compiled code has run to its first failure."
@@ -111,7 +113,8 @@
 						],
 						"text": "Its module calls `compile_parse` on each schema, and its reads are of what a compiled parse gives: the interpreter's types and what the compile's add."
 					}
-				]
+				],
+				"off_scale": []
 			},
 			{
 				"id": "valibot",
@@ -127,7 +130,8 @@
 						],
 						"text": "Its guard, `is`, runs the parser, which copies what it reads, and drops the copy."
 					}
-				]
+				],
+				"off_scale": []
 			},
 			{
 				"id": "zod",
@@ -151,7 +155,8 @@
 						],
 						"text": "Its guard, `z.validate`, runs the parser where a schema has no compiled path, which copies what it reads, and drops the copy."
 					}
-				]
+				],
+				"off_scale": []
 			},
 			{
 				"id": "zod_compiled",
@@ -170,7 +175,8 @@
 					},
 					{
 						"about": [
-							"invalid"
+							"invalid",
+							"issues"
 						],
 						"text": "Each root through `z.compile`, which hands an invalid input to Zod's regular parser. A root it hands back uncompiled has no timed figure."
 					},
@@ -183,7 +189,8 @@
 						],
 						"text": "It carries the compiler `z.compile` needs, and compiles while the schema is built."
 					}
-				]
+				],
+				"off_scale": []
 			},
 			{
 				"id": "zod_mini",
@@ -206,7 +213,8 @@
 						],
 						"text": "Its guard, `z.validate`, runs the parser where a schema has no compiled path, which copies what it reads, and drops the copy."
 					}
-				]
+				],
+				"off_scale": []
 			},
 			{
 				"id": "typebox",
@@ -224,8 +232,15 @@
 							"allocation"
 						],
 						"text": "Every row is a `Check` of its compiled validator, which stops at the first failure and builds no issues and no output."
+					},
+					{
+						"about": [
+							"issues"
+						],
+						"text": "Its row is `Errors` after a `Check` that fails, the one place it builds any, and it reports one error for each option of a union that matches none."
 					}
-				]
+				],
+				"off_scale": []
 			},
 			{
 				"id": "valita",
@@ -247,8 +262,16 @@
 							"guard"
 						],
 						"text": "It has no guard of its own: its row is its parse."
+					},
+					{
+						"about": [
+							"invalid",
+							"issues"
+						],
+						"text": "A parse that fails builds its list of issues when the list is read, so a figure that reads only whether it failed holds none of it."
 					}
-				]
+				],
+				"off_scale": []
 			},
 			{
 				"id": "sury",
@@ -262,7 +285,8 @@
 						"about": [
 							"valid",
 							"invalid",
-							"guard"
+							"guard",
+							"issues"
 						],
 						"text": "Each row is an operation it generates with `new Function`, `parseAsResult` for a parse and `isInput` for a guard, compiled as the schema is built."
 					},
@@ -282,12 +306,123 @@
 						],
 						"text": "It carries its compiler, and compiles while the schema is built."
 					}
+				],
+				"off_scale": []
+			},
+			{
+				"id": "arktype",
+				"label": "ArkType",
+				"package": "arktype",
+				"version": "0.0.9",
+				"by_maintainer": false,
+				"note": null,
+				"notes": [
+					{
+						"about": [
+							"valid",
+							"invalid",
+							"guard",
+							"issues"
+						],
+						"text": "Each row is code it generates with `new Function` as the type is built, a call of the type for a parse and `allows` for a guard."
+					},
+					{
+						"about": [
+							"invalid",
+							"issues"
+						],
+						"text": "A call that fails returns errors it works out when they are read, so a figure that reads only whether it failed holds none of them."
+					},
+					{
+						"about": [
+							"valid",
+							"allocation"
+						],
+						"text": "A parse of a type that drops unknown keys returns a new object, whether or not the input has a key to drop."
+					},
+					{
+						"about": [
+							"bundle",
+							"coldstart",
+							"creation",
+							"heap"
+						],
+						"text": "It carries its parser of definitions and its compiler, and compiles while the type is built."
+					},
+					{
+						"about": [
+							"creation",
+							"heap"
+						],
+						"text": "It keeps one schema of a definition and hands it back when the same definition is built again, which a figure marked `†` is of."
+					}
+				],
+				"off_scale": [
+					"bundle",
+					"coldstart",
+					"heap"
 				]
+			},
+			{
+				"id": "arktype_aot",
+				"label": "ArkType precompiled",
+				"package": "arktype",
+				"version": "0.0.10",
+				"by_maintainer": false,
+				"note": "ArkType with each definition precompiled by `@ark/aot` as the program is built, its ahead-of-time mode.",
+				"notes": [
+					{
+						"about": [
+							"valid",
+							"invalid",
+							"guard",
+							"issues"
+						],
+						"text": "Each row is a validator `@ark/aot` wrote as the module was bundled, a call of it for a parse and `allows` for a guard: nothing is compiled as the program runs."
+					},
+					{
+						"about": [
+							"invalid",
+							"issues"
+						],
+						"text": "A call that fails returns errors it works out when they are read, so a figure that reads only whether it failed holds none of them."
+					},
+					{
+						"about": [
+							"valid",
+							"allocation"
+						],
+						"text": "A parse of a type that drops unknown keys returns a new object, whether or not the input has a key to drop."
+					},
+					{
+						"about": [
+							"bundle",
+							"coldstart",
+							"heap"
+						],
+						"text": "Its bundle holds the validators and ArkType's runtime, without its parser of definitions or its compiler. It has no entry that imports its package, as its build step inlines it: it is measured bundled alone."
+					},
+					{
+						"about": [
+							"creation",
+							"heap"
+						],
+						"text": "Its validators are made once as their module loads, and building a schema again hands the one made back, which a figure marked `†` is of."
+					},
+					{
+						"about": [
+							"types"
+						],
+						"text": "Its types are ArkType's: the build step replaces a definition and leaves its type as it was written."
+					}
+				],
+				"off_scale": []
 			}
 		],
 		"tools": {
 			"rolldown": "0.0.0",
-			"typescript": "0.0.0"
+			"typescript": "0.0.0",
+			"@ark/aot": "0.0.0"
 		}
 	},
 	"bundle": {
@@ -345,6 +480,16 @@
 							"minified": 16380,
 							"gzip": 6300,
 							"brotli": 5670
+						},
+						"arktype": {
+							"minified": 124540,
+							"gzip": 47900,
+							"brotli": 43110
+						},
+						"arktype_aot": {
+							"minified": 4940,
+							"gzip": 1900,
+							"brotli": 1710
 						}
 					}
 				},
@@ -395,6 +540,16 @@
 							"minified": 17680,
 							"gzip": 6800,
 							"brotli": 6120
+						},
+						"arktype": {
+							"minified": 125840,
+							"gzip": 48400,
+							"brotli": 43560
+						},
+						"arktype_aot": {
+							"minified": 6240,
+							"gzip": 2400,
+							"brotli": 2160
 						}
 					}
 				},
@@ -445,6 +600,16 @@
 							"minified": 18070,
 							"gzip": 6950,
 							"brotli": 6255
+						},
+						"arktype": {
+							"minified": 126230,
+							"gzip": 48550,
+							"brotli": 43695
+						},
+						"arktype_aot": {
+							"minified": 6630,
+							"gzip": 2550,
+							"brotli": 2295
 						}
 					}
 				},
@@ -495,6 +660,16 @@
 							"minified": 20020,
 							"gzip": 7700,
 							"brotli": 6930
+						},
+						"arktype": {
+							"minified": 128180,
+							"gzip": 49300,
+							"brotli": 44370
+						},
+						"arktype_aot": {
+							"minified": 8580,
+							"gzip": 3300,
+							"brotli": 2970
 						}
 					}
 				},
@@ -545,6 +720,16 @@
 							"minified": 21320,
 							"gzip": 8200,
 							"brotli": 7380
+						},
+						"arktype": {
+							"minified": 129480,
+							"gzip": 49800,
+							"brotli": 44820
+						},
+						"arktype_aot": {
+							"minified": 9880,
+							"gzip": 3800,
+							"brotli": 3420
 						}
 					}
 				}
@@ -594,6 +779,16 @@
 					"minified": 23400,
 					"gzip": 9000,
 					"brotli": 8100
+				},
+				"arktype": {
+					"minified": 131560,
+					"gzip": 50600,
+					"brotli": 45540
+				},
+				"arktype_aot": {
+					"minified": 11960,
+					"gzip": 4600,
+					"brotli": 4140
 				}
 			},
 			"library": {
@@ -698,6 +893,18 @@
 					"types": 10352,
 					"memory_kb": 135400,
 					"check_s": 0.31
+				},
+				"arktype": {
+					"instantiations": 42000,
+					"types": 14085,
+					"memory_kb": 141000,
+					"check_s": 0.42
+				},
+				"arktype_aot": {
+					"instantiations": 42000,
+					"types": 14085,
+					"memory_kb": 141000,
+					"check_s": 0.42
 				}
 			},
 			"reads": [
@@ -767,6 +974,20 @@
 					"memory_kb": 133200,
 					"check_s": 0.26,
 					"reads_add": 318
+				},
+				"arktype": {
+					"instantiations": 36000,
+					"types": 12085,
+					"memory_kb": 138000,
+					"check_s": 0.36,
+					"reads_add": 233
+				},
+				"arktype_aot": {
+					"instantiations": 36000,
+					"types": 12085,
+					"memory_kb": 138000,
+					"check_s": 0.36,
+					"reads_add": 233
 				}
 			}
 		}
@@ -844,6 +1065,20 @@
 							"create_bytes": 1800,
 							"create_ns": 270,
 							"interned": false
+						},
+						"arktype": {
+							"valid_bytes": 2,
+							"invalid_bytes": 10,
+							"create_bytes": 18000,
+							"create_ns": 2700,
+							"interned": false
+						},
+						"arktype_aot": {
+							"valid_bytes": 2,
+							"invalid_bytes": 9,
+							"create_bytes": 1200,
+							"create_ns": 180,
+							"interned": false
 						}
 					}
 				},
@@ -911,6 +1146,20 @@
 							"invalid_bytes": 200,
 							"create_bytes": 4800,
 							"create_ns": 720,
+							"interned": false
+						},
+						"arktype": {
+							"valid_bytes": 10,
+							"invalid_bytes": 50,
+							"create_bytes": 48000,
+							"create_ns": 7200,
+							"interned": false
+						},
+						"arktype_aot": {
+							"valid_bytes": 9,
+							"invalid_bytes": 45,
+							"create_bytes": 3200,
+							"create_ns": 480,
 							"interned": false
 						}
 					}
@@ -980,6 +1229,20 @@
 							"create_bytes": 5700,
 							"create_ns": 855,
 							"interned": false
+						},
+						"arktype": {
+							"valid_bytes": 918,
+							"invalid_bytes": 4500,
+							"create_bytes": 57000,
+							"create_ns": 8550,
+							"interned": false
+						},
+						"arktype_aot": {
+							"valid_bytes": 837,
+							"invalid_bytes": 4050,
+							"create_bytes": 3800,
+							"create_ns": 570,
+							"interned": false
 						}
 					}
 				},
@@ -1048,6 +1311,20 @@
 							"create_bytes": 10200,
 							"create_ns": 1530,
 							"interned": false
+						},
+						"arktype": {
+							"valid_bytes": 153,
+							"invalid_bytes": 750,
+							"create_bytes": 102000,
+							"create_ns": 15300,
+							"interned": false
+						},
+						"arktype_aot": {
+							"valid_bytes": 140,
+							"invalid_bytes": 675,
+							"create_bytes": 6800,
+							"create_ns": 1020,
+							"interned": false
 						}
 					}
 				},
@@ -1115,6 +1392,20 @@
 							"invalid_bytes": 3600,
 							"create_bytes": 13200,
 							"create_ns": 1980,
+							"interned": false
+						},
+						"arktype": {
+							"valid_bytes": 184,
+							"invalid_bytes": 900,
+							"create_bytes": 132000,
+							"create_ns": 19800,
+							"interned": false
+						},
+						"arktype_aot": {
+							"valid_bytes": 167,
+							"invalid_bytes": 810,
+							"create_bytes": 8800,
+							"create_ns": 1320,
 							"interned": false
 						}
 					}
@@ -1208,6 +1499,22 @@
 							"total_bytes": 192000,
 							"further_schema_bytes": 4320,
 							"interned": false
+						},
+						"arktype": {
+							"heap_bytes": 1440000,
+							"code_bytes": 480000,
+							"external_bytes": 0,
+							"total_bytes": 1920000,
+							"further_schema_bytes": 43200,
+							"interned": false
+						},
+						"arktype_aot": {
+							"heap_bytes": 96000,
+							"code_bytes": 32000,
+							"external_bytes": 0,
+							"total_bytes": 128000,
+							"further_schema_bytes": 2880,
+							"interned": false
 						}
 					}
 				},
@@ -1284,6 +1591,22 @@
 							"external_bytes": 0,
 							"total_bytes": 408000,
 							"further_schema_bytes": 9180,
+							"interned": false
+						},
+						"arktype": {
+							"heap_bytes": 3060000,
+							"code_bytes": 1020000,
+							"external_bytes": 0,
+							"total_bytes": 4080000,
+							"further_schema_bytes": 91800,
+							"interned": false
+						},
+						"arktype_aot": {
+							"heap_bytes": 204000,
+							"code_bytes": 68000,
+							"external_bytes": 0,
+							"total_bytes": 272000,
+							"further_schema_bytes": 6120,
 							"interned": false
 						}
 					}
@@ -1570,6 +1893,64 @@
 							"added_ms": 2.09,
 							"added_rss_kb": 5200,
 							"rss_band_kb": 120
+						},
+						"arktype": {
+							"stages": {
+								"import": {
+									"work_ms": 12.3,
+									"band_ms": 0.05
+								},
+								"create": {
+									"work_ms": 12.37,
+									"band_ms": 0.05
+								},
+								"first_parse": {
+									"work_ms": 12.53,
+									"band_ms": 0.05
+								},
+								"parse_10": {
+									"work_ms": 12.58,
+									"band_ms": 0.05
+								},
+								"parse_100": {
+									"work_ms": 12.71,
+									"band_ms": 0.05
+								}
+							},
+							"later_ms": 0.27,
+							"later_band_ms": 0.027,
+							"added_ms": 12.53,
+							"added_rss_kb": 14241,
+							"rss_band_kb": 120
+						},
+						"arktype_aot": {
+							"stages": {
+								"import": {
+									"work_ms": 0.8,
+									"band_ms": 0.05
+								},
+								"create": {
+									"work_ms": 0.87,
+									"band_ms": 0.05
+								},
+								"first_parse": {
+									"work_ms": 1,
+									"band_ms": 0.05
+								},
+								"parse_10": {
+									"work_ms": 1.05,
+									"band_ms": 0.05
+								},
+								"parse_100": {
+									"work_ms": 1.18,
+									"band_ms": 0.05
+								}
+							},
+							"later_ms": 0.22,
+							"later_band_ms": 0.022,
+							"added_ms": 1,
+							"added_rss_kb": 2907,
+							"rss_band_kb": 120
 						}
 					}
 				},
@@ -1837,6 +2218,39 @@
 							"added_ms": 7.32,
 							"added_rss_kb": 5200,
 							"rss_band_kb": 120
+						},
+						"arktype": {
+							"stages": {
+								"import": {
+									"work_ms": 46.13,
+									"band_ms": 0.05
+								},
+								"create": {
+									"work_ms": 46.2,
+									"band_ms": 0.05
+								},
+								"first_parse": {
+									"work_ms": 46.36,
+									"band_ms": 0.05
+								},
+								"parse_10": {
+									"work_ms": 46.41,
+									"band_ms": 0.05
+								},
+								"parse_100": {
+									"work_ms": 46.54,
+									"band_ms": 0.05
+								}
+							},
+							"later_ms": 0.27,
+							"later_band_ms": 0.027,
+							"added_ms": 46.36,
+							"added_rss_kb": 14241,
+							"rss_band_kb": 120
+						},
+						"arktype_aot": {
+							"none": "no_equivalent",
+							"why": "its build step inlines the package, so it has no entry that imports one"
 						}
 					}
 				},
@@ -2103,6 +2517,64 @@
 							"later_band_ms": 0.02,
 							"added_ms": 4.13,
 							"added_rss_kb": 5200,
+							"rss_band_kb": 120
+						},
+						"arktype": {
+							"stages": {
+								"import": {
+									"work_ms": 12.3,
+									"band_ms": 0.05
+								},
+								"create": {
+									"work_ms": 12.37,
+									"band_ms": 0.05
+								},
+								"first_parse": {
+									"work_ms": 15.25,
+									"band_ms": 0.05
+								},
+								"parse_10": {
+									"work_ms": 15.3,
+									"band_ms": 0.05
+								},
+								"parse_100": {
+									"work_ms": 15.43,
+									"band_ms": 0.05
+								}
+							},
+							"later_ms": 0.27,
+							"later_band_ms": 0.027,
+							"added_ms": 15.25,
+							"added_rss_kb": 14241,
+							"rss_band_kb": 120
+						},
+						"arktype_aot": {
+							"stages": {
+								"import": {
+									"work_ms": 0.8,
+									"band_ms": 0.05
+								},
+								"create": {
+									"work_ms": 0.87,
+									"band_ms": 0.05
+								},
+								"first_parse": {
+									"work_ms": 3.21,
+									"band_ms": 0.05
+								},
+								"parse_10": {
+									"work_ms": 3.26,
+									"band_ms": 0.05
+								},
+								"parse_100": {
+									"work_ms": 3.39,
+									"band_ms": 0.05
+								}
+							},
+							"later_ms": 0.22,
+							"later_band_ms": 0.022,
+							"added_ms": 3.21,
+							"added_rss_kb": 2907,
 							"rss_band_kb": 120
 						}
 					}
@@ -2371,6 +2843,39 @@
 							"added_ms": 9.36,
 							"added_rss_kb": 5200,
 							"rss_band_kb": 120
+						},
+						"arktype": {
+							"stages": {
+								"import": {
+									"work_ms": 46.13,
+									"band_ms": 0.05
+								},
+								"create": {
+									"work_ms": 46.2,
+									"band_ms": 0.05
+								},
+								"first_parse": {
+									"work_ms": 49.08,
+									"band_ms": 0.05
+								},
+								"parse_10": {
+									"work_ms": 49.13,
+									"band_ms": 0.05
+								},
+								"parse_100": {
+									"work_ms": 49.26,
+									"band_ms": 0.05
+								}
+							},
+							"later_ms": 0.27,
+							"later_band_ms": 0.027,
+							"added_ms": 49.08,
+							"added_rss_kb": 14241,
+							"rss_band_kb": 120
+						},
+						"arktype_aot": {
+							"none": "no_equivalent",
+							"why": "its build step inlines the package, so it has no entry that imports one"
 						}
 					}
 				}
@@ -2459,6 +2964,20 @@
 							"min_ns": 3.3,
 							"max_ns": 3.5,
 							"spread": 0.03
+						},
+						"arktype": {
+							"ns": 6.8,
+							"batch_ns": 6.46,
+							"min_ns": 6.6,
+							"max_ns": 7,
+							"spread": 0.03
+						},
+						"arktype_aot": {
+							"ns": 6.2,
+							"batch_ns": 5.89,
+							"min_ns": 6.01,
+							"max_ns": 6.39,
+							"spread": 0.03
 						}
 					}
 				},
@@ -2527,6 +3046,20 @@
 							"batch_ns": 38,
 							"min_ns": 38.8,
 							"max_ns": 41.2,
+							"spread": 0.03
+						},
+						"arktype": {
+							"ns": 10,
+							"batch_ns": 9.5,
+							"min_ns": 9.7,
+							"max_ns": 10.3,
+							"spread": 0.03
+						},
+						"arktype_aot": {
+							"ns": 9,
+							"batch_ns": 8.55,
+							"min_ns": 8.73,
+							"max_ns": 9.27,
 							"spread": 0.03
 						}
 					}
@@ -2597,6 +3130,103 @@
 							"min_ns": 6.4,
 							"max_ns": 6.8,
 							"spread": 0.03
+						},
+						"arktype": {
+							"ns": 8.4,
+							"batch_ns": 7.98,
+							"min_ns": 8.15,
+							"max_ns": 8.65,
+							"spread": 0.03
+						},
+						"arktype_aot": {
+							"ns": 7.6,
+							"batch_ns": 7.22,
+							"min_ns": 7.37,
+							"max_ns": 7.83,
+							"spread": 0.03
+						}
+					}
+				},
+				{
+					"scenario": "string",
+					"input": "issues",
+					"libs": {
+						"fuz_schema": {
+							"ns": 30,
+							"batch_ns": 28.5,
+							"min_ns": 29.1,
+							"max_ns": 30.9,
+							"spread": 0.03
+						},
+						"fuz_schema_compiled": {
+							"ns": 31,
+							"batch_ns": 29.45,
+							"min_ns": 30.07,
+							"max_ns": 31.93,
+							"spread": 0.03
+						},
+						"valibot": {
+							"ns": 100,
+							"batch_ns": 95,
+							"min_ns": 97,
+							"max_ns": 103,
+							"spread": 0.03
+						},
+						"zod": {
+							"ns": 560,
+							"batch_ns": 532,
+							"min_ns": 543.2,
+							"max_ns": 576.8,
+							"spread": 0.03
+						},
+						"zod_compiled": {
+							"ns": 200,
+							"batch_ns": 190,
+							"min_ns": 194,
+							"max_ns": 206,
+							"spread": 0.03
+						},
+						"zod_mini": {
+							"ns": 320,
+							"batch_ns": 304,
+							"min_ns": 310.4,
+							"max_ns": 329.6,
+							"spread": 0.03
+						},
+						"typebox": {
+							"ns": 80,
+							"batch_ns": 76,
+							"min_ns": 77.6,
+							"max_ns": 82.4,
+							"spread": 0.03
+						},
+						"valita": {
+							"ns": 52,
+							"batch_ns": 49.4,
+							"min_ns": 50.44,
+							"max_ns": 53.56,
+							"spread": 0.03
+						},
+						"sury": {
+							"ns": 40,
+							"batch_ns": 38,
+							"min_ns": 38.8,
+							"max_ns": 41.2,
+							"spread": 0.03
+						},
+						"arktype": {
+							"ns": 120,
+							"batch_ns": 114,
+							"min_ns": 116.4,
+							"max_ns": 123.6,
+							"spread": 0.03
+						},
+						"arktype_aot": {
+							"ns": 112,
+							"batch_ns": 106.4,
+							"min_ns": 108.64,
+							"max_ns": 115.36,
+							"spread": 0.03
 						}
 					}
 				},
@@ -2665,6 +3295,20 @@
 							"batch_ns": 16.15,
 							"min_ns": 16.49,
 							"max_ns": 17.51,
+							"spread": 0.03
+						},
+						"arktype": {
+							"ns": 34,
+							"batch_ns": 32.3,
+							"min_ns": 32.98,
+							"max_ns": 35.02,
+							"spread": 0.03
+						},
+						"arktype_aot": {
+							"ns": 31,
+							"batch_ns": 29.45,
+							"min_ns": 30.07,
+							"max_ns": 31.93,
 							"spread": 0.03
 						}
 					}
@@ -2735,6 +3379,20 @@
 							"min_ns": 194,
 							"max_ns": 206,
 							"spread": 0.03
+						},
+						"arktype": {
+							"ns": 50,
+							"batch_ns": 47.5,
+							"min_ns": 48.5,
+							"max_ns": 51.5,
+							"spread": 0.03
+						},
+						"arktype_aot": {
+							"ns": 45,
+							"batch_ns": 42.75,
+							"min_ns": 43.65,
+							"max_ns": 46.35,
+							"spread": 0.03
 						}
 					}
 				},
@@ -2803,6 +3461,103 @@
 							"batch_ns": 31.35,
 							"min_ns": 32.01,
 							"max_ns": 33.99,
+							"spread": 0.03
+						},
+						"arktype": {
+							"ns": 42,
+							"batch_ns": 39.9,
+							"min_ns": 40.74,
+							"max_ns": 43.26,
+							"spread": 0.03
+						},
+						"arktype_aot": {
+							"ns": 38,
+							"batch_ns": 36.1,
+							"min_ns": 36.86,
+							"max_ns": 39.14,
+							"spread": 0.03
+						}
+					}
+				},
+				{
+					"scenario": "object_flat",
+					"input": "issues",
+					"libs": {
+						"fuz_schema": {
+							"ns": 150,
+							"batch_ns": 142.5,
+							"min_ns": 145.5,
+							"max_ns": 154.5,
+							"spread": 0.03
+						},
+						"fuz_schema_compiled": {
+							"ns": 155,
+							"batch_ns": 147.25,
+							"min_ns": 150.35,
+							"max_ns": 159.65,
+							"spread": 0.03
+						},
+						"valibot": {
+							"ns": 500,
+							"batch_ns": 475,
+							"min_ns": 485,
+							"max_ns": 515,
+							"spread": 0.03
+						},
+						"zod": {
+							"ns": 2800,
+							"batch_ns": 2660,
+							"min_ns": 2716,
+							"max_ns": 2884,
+							"spread": 0.03
+						},
+						"zod_compiled": {
+							"ns": 1000,
+							"batch_ns": 950,
+							"min_ns": 970,
+							"max_ns": 1030,
+							"spread": 0.03
+						},
+						"zod_mini": {
+							"ns": 1600,
+							"batch_ns": 1520,
+							"min_ns": 1552,
+							"max_ns": 1648,
+							"spread": 0.03
+						},
+						"typebox": {
+							"ns": 400,
+							"batch_ns": 380,
+							"min_ns": 388,
+							"max_ns": 412,
+							"spread": 0.03
+						},
+						"valita": {
+							"ns": 260,
+							"batch_ns": 247,
+							"min_ns": 252.2,
+							"max_ns": 267.8,
+							"spread": 0.03
+						},
+						"sury": {
+							"ns": 200,
+							"batch_ns": 190,
+							"min_ns": 194,
+							"max_ns": 206,
+							"spread": 0.03
+						},
+						"arktype": {
+							"ns": 600,
+							"batch_ns": 570,
+							"min_ns": 582,
+							"max_ns": 618,
+							"spread": 0.03
+						},
+						"arktype_aot": {
+							"ns": 560,
+							"batch_ns": 532,
+							"min_ns": 543.2,
+							"max_ns": 576.8,
 							"spread": 0.03
 						}
 					}
@@ -2873,6 +3628,20 @@
 							"min_ns": 1484.1,
 							"max_ns": 1575.9,
 							"spread": 0.03
+						},
+						"arktype": {
+							"ns": 3060,
+							"batch_ns": 2907,
+							"min_ns": 2968.2,
+							"max_ns": 3151.8,
+							"spread": 0.03
+						},
+						"arktype_aot": {
+							"ns": 2790,
+							"batch_ns": 2650.5,
+							"min_ns": 2706.3,
+							"max_ns": 2873.7,
+							"spread": 0.03
 						}
 					}
 				},
@@ -2941,6 +3710,20 @@
 							"batch_ns": 17100,
 							"min_ns": 17460,
 							"max_ns": 18540,
+							"spread": 0.03
+						},
+						"arktype": {
+							"ns": 4500,
+							"batch_ns": 4275,
+							"min_ns": 4365,
+							"max_ns": 4635,
+							"spread": 0.03
+						},
+						"arktype_aot": {
+							"ns": 4050,
+							"batch_ns": 3847.5,
+							"min_ns": 3928.5,
+							"max_ns": 4171.5,
 							"spread": 0.03
 						}
 					}
@@ -3011,6 +3794,103 @@
 							"min_ns": 2880.9,
 							"max_ns": 3059.1,
 							"spread": 0.03
+						},
+						"arktype": {
+							"ns": 3780,
+							"batch_ns": 3591,
+							"min_ns": 3666.6,
+							"max_ns": 3893.4,
+							"spread": 0.03
+						},
+						"arktype_aot": {
+							"ns": 3420,
+							"batch_ns": 3249,
+							"min_ns": 3317.4,
+							"max_ns": 3522.6,
+							"spread": 0.03
+						}
+					}
+				},
+				{
+					"scenario": "list",
+					"input": "issues",
+					"libs": {
+						"fuz_schema": {
+							"ns": 13500,
+							"batch_ns": 12825,
+							"min_ns": 13095,
+							"max_ns": 13905,
+							"spread": 0.03
+						},
+						"fuz_schema_compiled": {
+							"ns": 13950,
+							"batch_ns": 13252.5,
+							"min_ns": 13531.5,
+							"max_ns": 14368.5,
+							"spread": 0.03
+						},
+						"valibot": {
+							"ns": 45000,
+							"batch_ns": 42750,
+							"min_ns": 43650,
+							"max_ns": 46350,
+							"spread": 0.03
+						},
+						"zod": {
+							"ns": 252000,
+							"batch_ns": 239400,
+							"min_ns": 244440,
+							"max_ns": 259560,
+							"spread": 0.03
+						},
+						"zod_compiled": {
+							"ns": 90000,
+							"batch_ns": 85500,
+							"min_ns": 87300,
+							"max_ns": 92700,
+							"spread": 0.03
+						},
+						"zod_mini": {
+							"ns": 144000,
+							"batch_ns": 136800,
+							"min_ns": 139680,
+							"max_ns": 148320,
+							"spread": 0.03
+						},
+						"typebox": {
+							"ns": 36000,
+							"batch_ns": 34200,
+							"min_ns": 34920,
+							"max_ns": 37080,
+							"spread": 0.03
+						},
+						"valita": {
+							"ns": 23400,
+							"batch_ns": 22230,
+							"min_ns": 22698,
+							"max_ns": 24102,
+							"spread": 0.03
+						},
+						"sury": {
+							"ns": 18000,
+							"batch_ns": 17100,
+							"min_ns": 17460,
+							"max_ns": 18540,
+							"spread": 0.03
+						},
+						"arktype": {
+							"ns": 54000,
+							"batch_ns": 51300,
+							"min_ns": 52380,
+							"max_ns": 55620,
+							"spread": 0.03
+						},
+						"arktype_aot": {
+							"ns": 50400,
+							"batch_ns": 47880,
+							"min_ns": 48888,
+							"max_ns": 51912,
+							"spread": 0.03
 						}
 					}
 				},
@@ -3076,6 +3956,20 @@
 							"batch_ns": 242.25,
 							"min_ns": 247.35,
 							"max_ns": 262.65,
+							"spread": 0.03
+						},
+						"arktype": {
+							"ns": 510,
+							"batch_ns": 484.5,
+							"min_ns": 494.7,
+							"max_ns": 525.3,
+							"spread": 0.03
+						},
+						"arktype_aot": {
+							"ns": 465,
+							"batch_ns": 441.75,
+							"min_ns": 451.05,
+							"max_ns": 478.95,
 							"spread": 0.03
 						}
 					}
@@ -3143,6 +4037,20 @@
 							"min_ns": 2910,
 							"max_ns": 3090,
 							"spread": 0.03
+						},
+						"arktype": {
+							"ns": 750,
+							"batch_ns": 712.5,
+							"min_ns": 727.5,
+							"max_ns": 772.5,
+							"spread": 0.03
+						},
+						"arktype_aot": {
+							"ns": 675,
+							"batch_ns": 641.25,
+							"min_ns": 654.75,
+							"max_ns": 695.25,
+							"spread": 0.03
 						}
 					}
 				},
@@ -3208,6 +4116,100 @@
 							"batch_ns": 470.25,
 							"min_ns": 480.15,
 							"max_ns": 509.85,
+							"spread": 0.03
+						},
+						"arktype": {
+							"ns": 630,
+							"batch_ns": 598.5,
+							"min_ns": 611.1,
+							"max_ns": 648.9,
+							"spread": 0.03
+						},
+						"arktype_aot": {
+							"ns": 570,
+							"batch_ns": 541.5,
+							"min_ns": 552.9,
+							"max_ns": 587.1,
+							"spread": 0.03
+						}
+					}
+				},
+				{
+					"scenario": "type_json",
+					"input": "issues",
+					"libs": {
+						"fuz_schema": {
+							"ns": 2250,
+							"batch_ns": 2137.5,
+							"min_ns": 2182.5,
+							"max_ns": 2317.5,
+							"spread": 0.03
+						},
+						"fuz_schema_compiled": {
+							"ns": 2325,
+							"batch_ns": 2208.75,
+							"min_ns": 2255.25,
+							"max_ns": 2394.75,
+							"spread": 0.03
+						},
+						"valibot": {
+							"ns": 7500,
+							"batch_ns": 7125,
+							"min_ns": 7275,
+							"max_ns": 7725,
+							"spread": 0.03
+						},
+						"zod": {
+							"ns": 42000,
+							"batch_ns": 39900,
+							"min_ns": 40740,
+							"max_ns": 43260,
+							"spread": 0.03
+						},
+						"zod_compiled": {
+							"none": "uncompiled",
+							"why": "`z.compile` hands the root back uncompiled"
+						},
+						"zod_mini": {
+							"ns": 24000,
+							"batch_ns": 22800,
+							"min_ns": 23280,
+							"max_ns": 24720,
+							"spread": 0.03
+						},
+						"typebox": {
+							"ns": 6000,
+							"batch_ns": 5700,
+							"min_ns": 5820,
+							"max_ns": 6180,
+							"spread": 0.03
+						},
+						"valita": {
+							"ns": 3900,
+							"batch_ns": 3705,
+							"min_ns": 3783,
+							"max_ns": 4017,
+							"spread": 0.03
+						},
+						"sury": {
+							"ns": 3000,
+							"batch_ns": 2850,
+							"min_ns": 2910,
+							"max_ns": 3090,
+							"spread": 0.03
+						},
+						"arktype": {
+							"ns": 9000,
+							"batch_ns": 8550,
+							"min_ns": 8730,
+							"max_ns": 9270,
+							"spread": 0.03
+						},
+						"arktype_aot": {
+							"ns": 8400,
+							"batch_ns": 7980,
+							"min_ns": 8148,
+							"max_ns": 8652,
 							"spread": 0.03
 						}
 					}
@@ -3278,6 +4280,20 @@
 							"min_ns": 296.82,
 							"max_ns": 315.18,
 							"spread": 0.03
+						},
+						"arktype": {
+							"ns": 612,
+							"batch_ns": 581.4,
+							"min_ns": 593.64,
+							"max_ns": 630.36,
+							"spread": 0.03
+						},
+						"arktype_aot": {
+							"ns": 558,
+							"batch_ns": 530.1,
+							"min_ns": 541.26,
+							"max_ns": 574.74,
+							"spread": 0.03
 						}
 					}
 				},
@@ -3347,6 +4363,20 @@
 							"min_ns": 3492,
 							"max_ns": 3708,
 							"spread": 0.03
+						},
+						"arktype": {
+							"ns": 900,
+							"batch_ns": 855,
+							"min_ns": 873,
+							"max_ns": 927,
+							"spread": 0.03
+						},
+						"arktype_aot": {
+							"ns": 810,
+							"batch_ns": 769.5,
+							"min_ns": 785.7,
+							"max_ns": 834.3,
+							"spread": 0.03
 						}
 					}
 				},
@@ -3415,6 +4445,103 @@
 							"batch_ns": 564.3,
 							"min_ns": 576.18,
 							"max_ns": 611.82,
+							"spread": 0.03
+						},
+						"arktype": {
+							"ns": 756,
+							"batch_ns": 718.2,
+							"min_ns": 733.32,
+							"max_ns": 778.68,
+							"spread": 0.03
+						},
+						"arktype_aot": {
+							"ns": 684,
+							"batch_ns": 649.8,
+							"min_ns": 663.48,
+							"max_ns": 704.52,
+							"spread": 0.03
+						}
+					}
+				},
+				{
+					"scenario": "app",
+					"input": "issues",
+					"libs": {
+						"fuz_schema": {
+							"ns": 2700,
+							"batch_ns": 2565,
+							"min_ns": 2619,
+							"max_ns": 2781,
+							"spread": 0.03
+						},
+						"fuz_schema_compiled": {
+							"ns": 2790,
+							"batch_ns": 2650.5,
+							"min_ns": 2706.3,
+							"max_ns": 2873.7,
+							"spread": 0.03
+						},
+						"valibot": {
+							"ns": 9000,
+							"batch_ns": 8550,
+							"min_ns": 8730,
+							"max_ns": 9270,
+							"spread": 0.03
+						},
+						"zod": {
+							"ns": 50400,
+							"batch_ns": 47880,
+							"min_ns": 48888,
+							"max_ns": 51912,
+							"spread": 0.03
+						},
+						"zod_compiled": {
+							"ns": 18000,
+							"batch_ns": 17100,
+							"min_ns": 17460,
+							"max_ns": 18540,
+							"spread": 0.03
+						},
+						"zod_mini": {
+							"ns": 28800,
+							"batch_ns": 27360,
+							"min_ns": 27936,
+							"max_ns": 29664,
+							"spread": 0.03
+						},
+						"typebox": {
+							"ns": 7200,
+							"batch_ns": 6840,
+							"min_ns": 6984,
+							"max_ns": 7416,
+							"spread": 0.03
+						},
+						"valita": {
+							"ns": 4680,
+							"batch_ns": 4446,
+							"min_ns": 4539.6,
+							"max_ns": 4820.4,
+							"spread": 0.03
+						},
+						"sury": {
+							"ns": 3600,
+							"batch_ns": 3420,
+							"min_ns": 3492,
+							"max_ns": 3708,
+							"spread": 0.03
+						},
+						"arktype": {
+							"ns": 10800,
+							"batch_ns": 10260,
+							"min_ns": 10476,
+							"max_ns": 11124,
+							"spread": 0.03
+						},
+						"arktype_aot": {
+							"ns": 10080,
+							"batch_ns": 9576,
+							"min_ns": 9777.6,
+							"max_ns": 10382.4,
 							"spread": 0.03
 						}
 					}

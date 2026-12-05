@@ -105,10 +105,13 @@ dev server.
   `schema_exports_test_helpers.ts`, the exports that are or make a schema,
   which `schema.emit.test.ts` reads too
 - `src/test/benchmarks.test.ts`, `survey.test.ts`, `cases.test.ts`,
-  `program.test.ts` - every library's verdict and output on what a benchmark
-  times, the builders of `libs/schemas/` held to their factories' text, and
-  the compiled modes' compiles, see `docs/benchmarks.md`; every case of the
-  matrix on the path it names; and the program of the grader's `apart` regime
+  `program.test.ts` - every library's verdict, output, and count of issues
+  on what a benchmark times, the builders of `libs/schemas/` held to their
+  factories' text, and the compiled modes' compiles, see `docs/benchmarks.md`;
+  every case of the matrix on the path it names; and the program of the
+  grader's `apart` regime
+- `src/test/built_libs.test.ts` - the libraries whose modules are built, and
+  when one is built again
 - `src/test/docinfo.test.ts`, `src/test/harvest.test.ts` - a harvested set's
   two forms agree on its data, with `harvest_test_helpers.ts`
 - `src/test/schema_json.test.ts`, `json_schema.test.ts`,
@@ -197,7 +200,12 @@ dev server.
   - `scenarios.ts`, `libs/`, `libs.ts`, `lib_names.ts` - the scenarios, one
     module per library, and the libraries' names, which import none of them
   - `libs/schemas/`, `scenario_schemas.ts` - the scenarios again as builders,
-    with each library's guard and parse, which no bundle reaches
+    with each library's guard, parse, and count of issues, which no bundle
+    reaches
+  - `built_libs.ts` - the libraries a build step makes of another's modules,
+    as `arktype_aot` is of ArkType's by `@ark/aot`, built under
+    `node_modules/.cache` where stale, and where any library's module is,
+    which a script that imports one by name asks
   - `zod_compile.ts` - `compile_zod_root`, whether `z.compile` compiles a root
   - `run.ts`, `bundle.ts`, `allocations.ts`, `types.ts`, `wasm.ts`,
     `harvest.ts`, `survey.ts` with `survey_shapes.ts` - the scripts of the

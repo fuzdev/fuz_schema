@@ -51,6 +51,7 @@ import {
 	format_interned_figure,
 	type LibName
 } from './lib_names.ts';
+import { build_libs, to_lib_module_url } from './built_libs.ts';
 import { SCENARIOS, type ScenarioModule } from './scenarios.ts';
 import { is_scenario_schema_kept, type ScenarioSchemaModule } from './scenario_schemas.ts';
 import { COMPARED_LIB_PACKAGES, format_benchmark_header } from './machine.ts';
@@ -102,7 +103,7 @@ interface AllocationRow {
 // every scenario asked for, in this process's one library, every figure read
 // whichever part the process is for
 const measure_lib = async (lib: LibName): Promise<Array<AllocationRow>> => {
-	const module: ScenarioModule = await import(`./libs/${lib}.ts`);
+	const module: ScenarioModule = await import(to_lib_module_url(lib, 'scenarios'));
 	const rows: Array<AllocationRow> = [];
 	// the factories measured, a row each, timed once every row's bytes are read
 	const factories: Array<() => unknown> = [];
@@ -135,7 +136,7 @@ const measure_lib = async (lib: LibName): Promise<Array<AllocationRow>> => {
 	// asked of the library's builders once nothing more is measured, and only of
 	// a library that may keep a definition's schema, as building one is no row's
 	if (INTERNING_LIBS.includes(lib)) {
-		const schemas: ScenarioSchemaModule = await import(`./libs/schemas/${lib}.ts`);
+		const schemas: ScenarioSchemaModule = await import(to_lib_module_url(lib, 'schemas'));
 		for (const [i, scenario] of scenarios.entries()) {
 			rows[i]!.kept = is_scenario_schema_kept(schemas, scenario);
 		}
@@ -158,6 +159,8 @@ if (args.child) {
 	console.log(format_benchmark_header(COMPARED_LIB_PACKAGES));
 	// imported here, as the processes it starts measure in this module and load none of it
 	const { start_child, to_child_env } = await import('./child.ts');
+	// a built library's modules, before the processes that import them
+	await build_libs();
 	const script = fileURLToPath(import.meta.url);
 	const scenario_args = scenarios.flatMap((scenario) => ['--scenario', scenario.name]);
 	const measured: Array<AllocationRow> = [];

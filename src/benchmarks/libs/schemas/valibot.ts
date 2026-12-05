@@ -36,6 +36,14 @@ export const to_output =
 		return result.success ? { ok: true, value: result.output } : { ok: false };
 	};
 
+/** How many issues a parse of a value reports, each in the list the library gives: none for one that matches. */
+export const to_issues =
+	(schema: v.GenericSchema) =>
+	(value: unknown): number => {
+		const result = v.safeParse(schema, value);
+		return result.success ? 0 : result.issues.length;
+	};
+
 export const schema_string = () => v.string();
 
 export const schema_object_flat = () =>

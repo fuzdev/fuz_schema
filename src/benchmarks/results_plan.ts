@@ -69,21 +69,21 @@ export const RESULTS_STEPS: ReadonlyArray<ResultsStep> = [
 		script: 'benchmark:bundle',
 		smoke_args: [],
 		needs: null,
-		estimate_s: { full: 10, smoke: 10 }
+		estimate_s: { full: 15, smoke: 15 }
 	},
 	{
 		id: 'types',
 		script: 'benchmark:types',
 		smoke_args: ['--runs', '1'],
 		needs: 'dist',
-		estimate_s: { full: 75, smoke: 30 }
+		estimate_s: { full: 90, smoke: 35 }
 	},
 	{
 		id: 'allocations',
 		script: 'benchmark:allocations',
 		smoke_args: [],
 		needs: null,
-		estimate_s: { full: 110, smoke: 110 }
+		estimate_s: { full: 280, smoke: 280 }
 	},
 	{
 		id: 'heap',
@@ -97,21 +97,21 @@ export const RESULTS_STEPS: ReadonlyArray<ResultsStep> = [
 		script: 'benchmark:coldstart',
 		smoke_args: ['--samples', '2', '--discard', '1'],
 		needs: 'dist',
-		estimate_s: { full: 300, smoke: 50 }
+		estimate_s: { full: 370, smoke: 55 }
 	},
 	{
 		id: 'run',
 		script: 'benchmark',
 		smoke_args: ['--passes', '1', '--duration', '50'],
 		needs: null,
-		estimate_s: { full: 240, smoke: 40 }
+		estimate_s: { full: 440, smoke: 80 }
 	},
 	{
 		id: 'survey',
 		script: 'benchmark:survey',
 		smoke_args: ['--passes', '1', '--duration', '20'],
 		needs: null,
-		estimate_s: { full: 230, smoke: 60 }
+		estimate_s: { full: 230, smoke: 75 }
 	},
 	{
 		id: 'harvest',
@@ -141,12 +141,21 @@ export const RESULTS_DATA_FLAG = '--data';
  * every chart and table of such a figure and under no other. Each is what
  * `docs/benchmarks.md` says under "Comparing like with like".
  *
+ * `off_scale` names the kinds of figure a chart is scaled without the library
+ * for, and is left out where there are none: ArkType as it is imported has
+ * over twice the bundle, the cold start, and the memory held of the library
+ * with the next most of each.
+ *
  * A library in another mode is an entry of its own, labeled with the
  * library's label first and marked as the library is: `fuz_schema_compiled` is
  * this library, the maintainer's, and its note says it is no other.
  */
 export const RESULTS_LIB_INFO: Readonly<
-	Record<LibName, Pick<BenchmarkLib, 'label' | 'package' | 'by_maintainer' | 'note' | 'notes'>>
+	Record<
+		LibName,
+		Pick<BenchmarkLib, 'label' | 'package' | 'by_maintainer' | 'note' | 'notes'> &
+			Partial<Pick<BenchmarkLib, 'off_scale'>>
+	>
 > = {
 	fuz_schema: {
 		label: 'fuz_schema',
@@ -171,7 +180,7 @@ export const RESULTS_LIB_INFO: Readonly<
 				text: 'Each schema through `compile_parse`, whose compiled code builds what `parse` returns for a valid input: the input itself where nothing changed.'
 			},
 			{
-				about: ['invalid', 'allocation'],
+				about: ['invalid', 'issues', 'allocation'],
 				text: "Compiled code builds no issue: an invalid input is handed to `parse`, so a figure is the interpreter's parse after the compiled code has run to its first failure."
 			},
 			{
@@ -227,7 +236,7 @@ export const RESULTS_LIB_INFO: Readonly<
 				text: 'Each root through `z.compile`, which generates its parser and its validator ahead of time. A root it hands back uncompiled has no timed figure.'
 			},
 			{
-				about: ['invalid'],
+				about: ['invalid', 'issues'],
 				text: "Each root through `z.compile`, which hands an invalid input to Zod's regular parser. A root it hands back uncompiled has no timed figure."
 			},
 			{
@@ -261,6 +270,10 @@ export const RESULTS_LIB_INFO: Readonly<
 			{
 				about: ['valid', 'invalid', 'guard', 'allocation'],
 				text: 'Every row is a `Check` of its compiled validator, which stops at the first failure and builds no issues and no output.'
+			},
+			{
+				about: ['issues'],
+				text: 'Its row is `Errors` after a `Check` that fails, the one place it builds any, and it reports one error for each option of a union that matches none.'
 			}
 		]
 	},
@@ -277,6 +290,10 @@ export const RESULTS_LIB_INFO: Readonly<
 			{
 				about: ['guard'],
 				text: 'It has no guard of its own: its row is its parse.'
+			},
+			{
+				about: ['invalid', 'issues'],
+				text: 'A parse that fails builds its list of issues when the list is read, so a figure that reads only whether it failed holds none of it.'
 			}
 		]
 	},
@@ -287,7 +304,7 @@ export const RESULTS_LIB_INFO: Readonly<
 		note: null,
 		notes: [
 			{
-				about: ['valid', 'invalid', 'guard'],
+				about: ['valid', 'invalid', 'guard', 'issues'],
 				text: 'Each row is an operation it generates with `new Function`, `parseAsResult` for a parse and `isInput` for a guard, compiled as the schema is built.'
 			},
 			{
@@ -299,11 +316,72 @@ export const RESULTS_LIB_INFO: Readonly<
 				text: 'It carries its compiler, and compiles while the schema is built.'
 			}
 		]
+	},
+	arktype: {
+		label: 'ArkType',
+		package: 'arktype',
+		by_maintainer: false,
+		note: null,
+		off_scale: ['bundle', 'coldstart', 'heap'],
+		notes: [
+			{
+				about: ['valid', 'invalid', 'guard', 'issues'],
+				text: 'Each row is code it generates with `new Function` as the type is built, a call of the type for a parse and `allows` for a guard.'
+			},
+			{
+				about: ['invalid', 'issues'],
+				text: 'A call that fails returns errors it works out when they are read, so a figure that reads only whether it failed holds none of them.'
+			},
+			{
+				about: ['valid', 'allocation'],
+				text: 'A parse of a type that drops unknown keys returns a new object, whether or not the input has a key to drop.'
+			},
+			{
+				about: ['bundle', 'coldstart', 'creation', 'heap'],
+				text: 'It carries its parser of definitions and its compiler, and compiles while the type is built.'
+			},
+			{
+				about: ['creation', 'heap'],
+				text: 'It keeps one schema of a definition and hands it back when the same definition is built again, which a figure marked `†` is of.'
+			}
+		]
+	},
+	arktype_aot: {
+		label: 'ArkType precompiled',
+		package: 'arktype',
+		by_maintainer: false,
+		note: 'ArkType with each definition precompiled by `@ark/aot` as the program is built, its ahead-of-time mode.',
+		notes: [
+			{
+				about: ['valid', 'invalid', 'guard', 'issues'],
+				text: 'Each row is a validator `@ark/aot` wrote as the module was bundled, a call of it for a parse and `allows` for a guard: nothing is compiled as the program runs.'
+			},
+			{
+				about: ['invalid', 'issues'],
+				text: 'A call that fails returns errors it works out when they are read, so a figure that reads only whether it failed holds none of them.'
+			},
+			{
+				about: ['valid', 'allocation'],
+				text: 'A parse of a type that drops unknown keys returns a new object, whether or not the input has a key to drop.'
+			},
+			{
+				about: ['bundle', 'coldstart', 'heap'],
+				text: "Its bundle holds the validators and ArkType's runtime, without its parser of definitions or its compiler. It has no entry that imports its package, as its build step inlines it: it is measured bundled alone."
+			},
+			{
+				about: ['creation', 'heap'],
+				text: 'Its validators are made once as their module loads, and building a schema again hands the one made back, which a figure marked `†` is of.'
+			},
+			{
+				about: ['types'],
+				text: "Its types are ArkType's: the build step replaces a definition and leaves its type as it was written."
+			}
+		]
 	}
 };
 
 /** The tools a script measures with, whose installed versions a run records. */
-export const RESULTS_TOOL_PACKAGES: ReadonlyArray<string> = ['rolldown', 'typescript'];
+export const RESULTS_TOOL_PACKAGES: ReadonlyArray<string> = ['rolldown', 'typescript', '@ark/aot'];
 
 /**
  * The roster a run records: every library of `LIB_NAMES`, in that order, each
@@ -316,7 +394,12 @@ export const to_results_libs = (
 ): Array<BenchmarkLib> =>
 	LIB_NAMES.map((id) => {
 		const info = RESULTS_LIB_INFO[id];
-		return { id, ...info, version: versions[info.package] ?? 'missing' };
+		return {
+			id,
+			...info,
+			off_scale: info.off_scale ?? [],
+			version: versions[info.package] ?? 'missing'
+		};
 	});
 
 /** The args `results_run.ts` takes, by name, besides `--help`. */

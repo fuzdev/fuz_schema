@@ -38,6 +38,18 @@ export const to_output = (schema: s.AnySchema) => {
 	};
 };
 
+/**
+ * How many issues the parse `compile_parse` makes of the schema reports, each
+ * in the list it gives, which is the interpreter's: none for a value that matches.
+ */
+export const to_issues = (schema: s.AnySchema) => {
+	const parse = compile_parse(schema);
+	return (value: unknown): number => {
+		const result = parse(value);
+		return result.ok ? 0 : result.issues.length;
+	};
+};
+
 export const schema_string = () => fuz_schema.schema_string();
 
 export const schema_object_flat = () => fuz_schema.schema_object_flat();

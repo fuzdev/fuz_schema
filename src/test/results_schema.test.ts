@@ -47,6 +47,33 @@ describe('the fixture run', () => {
 		assert.deepStrictEqual(parsed, load_fixture());
 	});
 
+	test("a roster written before a library could be off a chart's scale reads as none being", () => {
+		const older = JSON.parse(fixture_text);
+		for (const lib of older.meta.libs) delete lib.off_scale;
+		const parsed = parse_benchmark_results(older);
+		assert.deepEqual(
+			parsed.meta.libs.map((lib) => lib.off_scale),
+			parsed.meta.libs.map(() => [])
+		);
+		// and the fixture has one that is
+		assert.deepEqual(
+			load_fixture().meta.libs
+				.filter((lib) => lib.off_scale.length)
+				.map((lib) => [lib.id, lib.off_scale]),
+			[['arktype', ['bundle', 'coldstart', 'heap']]]
+		);
+	});
+
+	test('a run written before the rows of issues read has none, and still parses', () => {
+		const older = JSON.parse(fixture_text);
+		older.run.data.rows = older.run.data.rows.filter(
+			(row: { input: string }) => row.input !== 'issues'
+		);
+		const parsed = parse_benchmark_results(older);
+		assert.ok(parsed.run.status === 'measured');
+		assert.ok(!parsed.run.data.rows.some((row) => row.input === 'issues'));
+	});
+
 	test('measures every section, and says it is invented wherever it names itself', () => {
 		const results = load_fixture();
 		for (const id of BENCHMARK_IDS) assert.strictEqual(results[id].status, 'measured', id);

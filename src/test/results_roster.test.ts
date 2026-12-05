@@ -34,6 +34,7 @@ import BenchmarksTable from '#routes/docs/benchmarks/BenchmarksTable.svelte';
 import { LIB_NAMES } from '../benchmarks/lib_names.ts';
 import { RESULTS_LIB_INFO } from '../benchmarks/results_plan.ts';
 import {
+	is_benchmark_missing,
 	parse_benchmark_results,
 	serialize_benchmark_results,
 	type BenchmarkResults
@@ -53,6 +54,7 @@ import {
 	load_fixture,
 	load_fixture_without_compiled,
 	remove_lib,
+	to_coldstart_figures,
 	to_measured
 } from './results_test_helpers.ts';
 
@@ -330,8 +332,14 @@ describe("each kind of file bears the README's claims", () => {
 				'**Cold start:**',
 				(results, lib) => {
 					for (const row of to_measured(results, 'coldstart').rows) {
-						const ours = row.libs[README_CLAIMS_SUBJECT]!.stages.parse_100;
-						row.libs[lib]!.stages.parse_100 = { ...ours, work_ms: ours.work_ms * 0.5 };
+						// a library with no entry of the row's form has no figure there to change
+						const cell = row.libs[lib];
+						if (!cell || is_benchmark_missing(cell)) continue;
+						const ours = to_coldstart_figures(row.libs[README_CLAIMS_SUBJECT]).stages.parse_100;
+						cell.stages.parse_100 = {
+							...ours,
+							work_ms: ours.work_ms * 0.5
+						};
 					}
 				}
 			],

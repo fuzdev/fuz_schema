@@ -1667,8 +1667,14 @@ export const INFORMATIONAL: Record<string, Partial<Record<InformationalLibName, 
 		arktype: 'ok "ffffffff-ffff-ffff-ffff-ffffffffffff"',
 		typebox: 'ok "ffffffff-ffff-ffff-ffff-ffffffffffff"'
 	},
-	'uuid, max uppercase': { arktype: 'fail', typebox: 'ok "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF"' },
-	'uuid, max mixed case': { arktype: 'fail', typebox: 'ok "ffffffff-FFFF-ffff-FFFF-ffffffffffff"' },
+	'uuid, max uppercase': {
+		arktype: 'ok "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF"',
+		typebox: 'ok "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF"'
+	},
+	'uuid, max mixed case': {
+		arktype: 'ok "ffffffff-FFFF-ffff-FFFF-ffffffffffff"',
+		typebox: 'ok "ffffffff-FFFF-ffff-FFFF-ffffffffffff"'
+	},
 	'uuid, braced': { arktype: 'fail', typebox: 'fail' },
 	'uuid, no dashes': { arktype: 'fail', typebox: 'fail' },
 	'uuid, a urn': { arktype: 'fail', typebox: 'fail' },
@@ -1723,8 +1729,8 @@ export const INFORMATIONAL: Record<string, Partial<Record<InformationalLibName, 
 		typebox: 'ok "2024-01-01T00:00:00z"'
 	},
 	'iso_datetime, a space': { arktype: 'fail', typebox: 'fail' },
-	'iso_datetime, February 30': { arktype: 'ok "2024-02-30T00:00:00Z"', typebox: 'fail' },
-	'iso_datetime, February 29 of 2023': { arktype: 'ok "2023-02-29T00:00:00Z"', typebox: 'fail' },
+	'iso_datetime, February 30': { arktype: 'fail', typebox: 'fail' },
+	'iso_datetime, February 29 of 2023': { arktype: 'fail', typebox: 'fail' },
 	'iso_datetime, February 29 of 2024': {
 		arktype: 'ok "2024-02-29T00:00:00Z"',
 		typebox: 'ok "2024-02-29T00:00:00Z"'
@@ -1733,16 +1739,16 @@ export const INFORMATIONAL: Record<string, Partial<Record<InformationalLibName, 
 		arktype: 'ok "2000-02-29T00:00:00Z"',
 		typebox: 'ok "2000-02-29T00:00:00Z"'
 	},
-	'iso_datetime, February 29 of 1900': { arktype: 'ok "1900-02-29T00:00:00Z"', typebox: 'fail' },
+	'iso_datetime, February 29 of 1900': { arktype: 'fail', typebox: 'fail' },
 	'iso_datetime, February 29 of 0000': {
 		arktype: 'ok "0000-02-29T00:00:00Z"',
 		typebox: 'ok "0000-02-29T00:00:00Z"'
 	},
-	'iso_datetime, April 31': { arktype: 'ok "2024-04-31T00:00:00Z"', typebox: 'fail' },
+	'iso_datetime, April 31': { arktype: 'fail', typebox: 'fail' },
 	'iso_datetime, month 13': { arktype: 'fail', typebox: 'fail' },
 	'iso_datetime, month 00': { arktype: 'fail', typebox: 'fail' },
 	'iso_datetime, day 00': { arktype: 'fail', typebox: 'fail' },
-	'iso_datetime, hour 24': { arktype: 'fail', typebox: 'fail' },
+	'iso_datetime, hour 24': { arktype: 'ok "2024-01-01T24:00:00Z"', typebox: 'fail' },
 	'iso_datetime, minute 60': { arktype: 'fail', typebox: 'fail' },
 	'iso_datetime, a leap second': { arktype: 'fail', typebox: 'ok "2024-01-01T23:59:60Z"' },
 	'iso_datetime, year 0000': {

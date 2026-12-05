@@ -9,6 +9,8 @@ import { brotliCompressSync, constants as zlib_constants, gzipSync } from 'node:
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { rolldown } from 'rolldown';
 
+import { load_build_plugins, to_lib_source_path, to_source_lib } from './built_libs.ts';
+
 const ENTRY_ID = 'virtual:entry';
 const SCHEMA_ID = '#lib/schema.ts';
 const LIB_DIR = fileURLToPath(new URL('../lib/', import.meta.url));
@@ -75,13 +77,15 @@ export const to_brotli_size = (code: string): number =>
  * @param schema_path - a file to resolve `#lib/schema.ts` to, by default the working tree's
  * @param label - names the bundle in the error when it isn't one chunk
  * @param modules - the sources of other modules the entry imports, by the specifier it imports each by
+ * @param plugins - a build step's plugins, after the one that resolves the entry
  * @returns the code of the one chunk
  */
 export const build_bundle = async (
 	entry: string,
 	schema_path: string = SCHEMA_PATH,
 	label = 'the entry',
-	modules: Record<string, string> = {}
+	modules: Record<string, string> = {},
+	plugins: Array<any> = []
 ): Promise<string> => {
 	const bundle = await rolldown({
 		input: ENTRY_ID,
@@ -97,7 +101,8 @@ export const build_bundle = async (
 							? schema_path
 							: null,
 				load: (id) => (id === ENTRY_ID ? entry : Object.hasOwn(modules, id) ? modules[id] : null)
-			}
+			},
+			...plugins
 		]
 	});
 	const { output } = await bundle.generate({ format: 'esm', minify: true });
@@ -120,13 +125,14 @@ export const build_scenario_bundle = async (
 	options: BuildScenarioBundleOptions = {}
 ): Promise<string> => {
 	const { call = true, schema_path } = options;
-	const lib_path = options.lib_path ?? fileURLToPath(new URL(`./libs/${lib}.ts`, import.meta.url));
+	// a built library is its source library's module through its build step's plugins
+	const lib_path = options.lib_path ?? to_lib_source_path(to_source_lib(lib), 'scenarios');
 	const names = scenario_names.map((n) => `scenario_${n}`);
 	const entry = call
 		? `import {${names.join(', ')}} from ${JSON.stringify(lib_path)};
 export const runners = [${names.map((n) => `${n}()`).join(', ')}];`
 		: `export {${names.join(', ')}} from ${JSON.stringify(lib_path)};`;
-	return build_bundle(entry, schema_path, lib);
+	return build_bundle(entry, schema_path, lib, {}, await load_build_plugins(lib));
 };
 
 /**

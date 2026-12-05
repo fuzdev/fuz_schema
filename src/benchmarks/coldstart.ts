@@ -62,6 +62,7 @@ import { stats_median, stats_percentile } from '@fuzdev/fuz_util/stats.ts';
 import { SCENARIOS } from './scenarios.ts';
 import {
 	CHILD_DIR,
+	has_entry_form,
 	prepare_entry,
 	run_child,
 	to_child_report_source,
@@ -220,6 +221,8 @@ export const plan_coldstart = async (
 		if (!scenario_names.includes(scenario.name)) continue;
 		for (const form of forms) {
 			for (const target of targets) {
+				// a library with no entry of the form has no process of it
+				if (!has_entry_form(target.lib, form)) continue;
 				const entry = await prepare_entry(target.lib, scenario.name, form, target.variant);
 				for (const stage of COLDSTART_STAGES) {
 					const path = join(

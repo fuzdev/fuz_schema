@@ -9,8 +9,8 @@
  * has no figure of, a survey shape a library can't express and an input one
  * answers otherwise, a row at the call floor, a spread wide enough that a gap
  * is inside it, and two libraries whose means are inside each other's bands.
- * No library of it keeps a definition's schema, so a test that draws a figure
- * of one kept definition marks a copy.
+ * No figure of it is of a definition's schema kept and handed back, so a test
+ * that draws such a figure marks a copy.
  *
  * `fuz_schema_compiled` is this library in its compiled mode, with factors
  * that run the way the mode does: a bigger bundle than the interpreter's, a
@@ -66,7 +66,10 @@ const VALID: Factors = {
 	typebox: 0.2,
 	valita: 1.3,
 	// level with this library compiled as a mean, the two bands inside each other
-	sury: 0.17
+	sury: 0.17,
+	// ArkType generates code in either mode, and is taken to be behind the others that do
+	arktype: 0.34,
+	arktype_aot: 0.31
 };
 // this library compiled is level with the interpreter: each row inside its two spreads.
 // Valita is the faster of the libraries that interpret, and of the ones that generate
@@ -80,7 +83,10 @@ const INVALID: Factors = {
 	zod_mini: 16,
 	typebox: 0.2,
 	valita: 1.3,
-	sury: 2
+	sury: 2,
+	// a failed call of ArkType builds its errors when they are read, and these rows read none
+	arktype: 0.5,
+	arktype_aot: 0.45
 };
 // TypeBox and compiled Zod are level as guards: each row is inside its two spreads,
 // and so are the two means inside each other's bands
@@ -95,11 +101,35 @@ const GUARD: Factors = {
 	valita: 1.3,
 	// about equal to this library compiled as a mean, as it is on valid input, and past
 	// the two that are level as guards
-	sury: 0.33
+	sury: 0.33,
+	arktype: 0.42,
+	arktype_aot: 0.38
+};
+// the invalid input again with the issues read: what a library that builds them in
+// its parse takes on `INVALID`, and more for one that works them out when they are read,
+// as Valita and ArkType do, and for TypeBox, whose check builds none
+const ISSUES: Factors = {
+	fuz_schema: 1.5,
+	fuz_schema_compiled: 1.55,
+	valibot: 5,
+	zod: 28,
+	zod_compiled: 10,
+	zod_mini: 16,
+	typebox: 4,
+	valita: 2.6,
+	sury: 2,
+	arktype: 6,
+	arktype_aot: 5.6
 };
 // a cold start's parses run code the engine has not optimized yet, where the compiled
 // mode's lead over the interpreter is less, as the published run has it
-const COLD_VALID: Factors = { ...VALID, fuz_schema_compiled: 0.8, sury: 1.2 };
+const COLD_VALID: Factors = {
+	...VALID,
+	fuz_schema_compiled: 0.8,
+	sury: 1.2,
+	arktype: 1.6,
+	arktype_aot: 1.3
+};
 const SIZE: Factors = {
 	fuz_schema: 1,
 	fuz_schema_compiled: 14,
@@ -110,7 +140,11 @@ const SIZE: Factors = {
 	typebox: 38,
 	valita: 1.2,
 	// more than this library compiled, as each library that generates code carries
-	sury: 16
+	sury: 16,
+	// as it is imported ArkType carries its parser of definitions and its compiler, and
+	// precompiled neither
+	arktype: 120,
+	arktype_aot: 5
 };
 const HELD: Factors = {
 	fuz_schema: 1,
@@ -121,7 +155,9 @@ const HELD: Factors = {
 	zod_mini: 5,
 	typebox: 32,
 	valita: 1.3,
-	sury: 6
+	sury: 6,
+	arktype: 60,
+	arktype_aot: 4
 };
 const TYPES: Factors = {
 	fuz_schema: 1,
@@ -132,7 +168,10 @@ const TYPES: Factors = {
 	zod_mini: 1.2,
 	typebox: 0.5,
 	valita: 1.6,
-	sury: 2.2
+	sury: 2.2,
+	// one figure: precompiling leaves a definition's type as it was written
+	arktype: 3,
+	arktype_aot: 3
 };
 
 /**
@@ -200,7 +239,8 @@ const create_run = (): BenchmarkData['run'] => ({
 			[
 				['valid', VALID],
 				['invalid', INVALID],
-				['guard', GUARD]
+				['guard', GUARD],
+				['issues', ISSUES]
 			] as const
 		).map(([input, factors]) => ({
 			scenario: scenario.name,
@@ -543,6 +583,13 @@ const create_coldstart = (): BenchmarkData['coldstart'] => ({
 			scenario: scenario.name,
 			form,
 			libs: to_libs((lib) => {
+				// a library a build step makes has no entry that imports its package
+				if (form === 'unbundled' && lib === 'arktype_aot') {
+					return {
+						none: 'no_equivalent' as const,
+						why: 'its build step inlines the package, so it has no entry that imports one'
+					};
+				}
 				// loading the code is most of a cold start, so it follows the bytes
 				const load = round((form === 'bundled' ? 0.4 : 1.5) * (1 + (SIZE[lib] - 1) / 4));
 				const first = round(load + (scenario.ns * COLD_VALID[lib]) / 1000);
@@ -697,8 +744,13 @@ export const create_fixture_results = (): BenchmarkResults => ({
 		commit_end: '0'.repeat(40),
 		dirty_end: false,
 		duration_ms: 1_800_000,
-		libs: LIB_NAMES.map((id, i) => ({ id, ...RESULTS_LIB_INFO[id], version: `0.0.${i}` })),
-		tools: { rolldown: '0.0.0', typescript: '0.0.0' }
+		libs: LIB_NAMES.map((id, i) => ({
+			id,
+			...RESULTS_LIB_INFO[id],
+			off_scale: RESULTS_LIB_INFO[id].off_scale ?? [],
+			version: `0.0.${i}`
+		})),
+		tools: { rolldown: '0.0.0', typescript: '0.0.0', '@ark/aot': '0.0.0' }
 	},
 	bundle: to_section('bundle', create_bundle()),
 	types: to_section('types', create_types()),

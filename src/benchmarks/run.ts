@@ -1,6 +1,7 @@
 /**
  * Runtime benchmark: every library on every scenario, valid and invalid input,
- * and each library's guard on the valid input, a library to a process.
+ * each library's guard on the valid input, and its parse of the invalid one
+ * with the issues read, a library to a process.
  *
  * **A process holds one library**, so what a library takes is not moved by
  * which libraries ran before it. The whole is repeated in passes of fresh
@@ -23,6 +24,16 @@
  * the copy. A library's guards are a process of their own, beside the one
  * of its parses, so neither runs in code the other shaped. `--no-guard` leaves
  * them out.
+ *
+ * **The issues** are the fourth table: each library's parse of the invalid
+ * input again, with its issues counted. A row of invalid input reads only
+ * whether the parse failed, which is all a caller that branches on it pays,
+ * and a library that works its issues out when they are read, as Valita and
+ * ArkType do, has built none by then: in this table each has found every
+ * failure and where it is. The text of an issue is not counted, which some
+ * libraries write in the parse and the rest when it is asked for. TypeBox's
+ * row is its `Errors` after a `Check` that fails, the one place it builds
+ * any. They are a process of their own too. `--no-issues` leaves them out.
  *
  * **`fuz_schema_compiled` is this library in its compiled mode**, and no
  * other library: its parses are the functions `compile_parse` makes of the
@@ -63,7 +74,7 @@ import {
 } from './args.ts';
 import type { RunData } from './results_schema.ts';
 import { SCENARIOS } from './scenarios.ts';
-import { to_scenario_guard } from './scenario_schemas.ts';
+import { to_scenario_guard, to_scenario_issues } from './scenario_schemas.ts';
 import { find_uncompiled_scenarios } from './libs/schemas/zod_compiled.ts';
 import { BASELINE_LIB, LIBS } from './libs.ts';
 import { COMPARED_LIB_PACKAGES, format_benchmark_header } from './machine.ts';
@@ -76,6 +87,7 @@ import {
 import {
 	RUN_VALIDITIES,
 	to_guard_row_name,
+	to_issues_row_name,
 	to_run_row_name,
 	type RunRowsOf,
 	type RunValidity
@@ -103,6 +115,10 @@ const Args = s.object({
 		description: "also time each library's guard on the valid input"
 	}),
 	'no-guard': meta(s.with_default(s.boolean, false), { description: 'opt out of guard' }),
+	issues: meta(s.with_default(s.boolean, true), {
+		description: "also time each library's parse of the invalid input with its issues read"
+	}),
+	'no-issues': meta(s.with_default(s.boolean, false), { description: 'opt out of issues' }),
 	duration: meta(to_duration_arg(500), {
 		description: 'measurement ms per row of each library, shared out over the passes'
 	}),
@@ -140,12 +156,17 @@ for (const lib of libs) {
 		if (!guard(scenario.valid) || guard(scenario.invalid)) {
 			throw new Error(`${to_guard_row_name(scenario.name)}: ${lib.name} gave the wrong verdict`);
 		}
+		const reads = to_scenario_issues(lib.schemas, scenario);
+		if (reads(scenario.valid) || !reads(scenario.invalid)) {
+			throw new Error(`${to_issues_row_name(scenario.name)}: ${lib.name} gave the wrong verdict`);
+		}
 	}
 }
 
 const validities: ReadonlyArray<RunValidity> = args.invalid ? RUN_VALIDITIES : ['valid'];
 const row_names = scenarios.flatMap((s) => validities.map((v) => to_run_row_name(s.name, v)));
 const guard_row_names = args.guard ? scenarios.map((s) => to_guard_row_name(s.name)) : [];
+const issues_row_names = args.issues ? scenarios.map((s) => to_issues_row_name(s.name)) : [];
 
 // the scenarios `zod_compiled` has no figure of, whose rows it times none of
 const uncompiled = libs.some((lib) => lib.name === 'zod_compiled')
@@ -154,7 +175,8 @@ const uncompiled = libs.some((lib) => lib.name === 'zod_compiled')
 const uncompiled_rows: Set<string> = new Set(
 	uncompiled.flatMap((name) => [
 		...RUN_VALIDITIES.map((v) => to_run_row_name(name, v)),
-		to_guard_row_name(name)
+		to_guard_row_name(name),
+		to_issues_row_name(name)
 	])
 );
 // whether a library has a figure of a row
@@ -172,13 +194,18 @@ const plan: TimingPlan = {
 	duration_ms: args.duration / args.passes
 };
 
-// a library's parses are a process and its guards another, or each row one alone
-const to_unit_id = (lib: string, row: string, guard: boolean): string =>
-	args.alone ? `${lib} ${row}` : guard ? `${lib} guard` : lib;
+/** What a process holds: a library's parses, its guards, or its parses with the issues read. */
+type RunAsks = 'parse' | 'guard' | 'issues';
+
+// a library's parses are a process, its guards another, and its issues a third, or each
+// row one alone
+const to_unit_id = (lib: string, row: string, asks: RunAsks): string =>
+	args.alone ? `${lib} ${row}` : asks === 'parse' ? lib : `${lib} ${asks}`;
 
 const units: Array<TimingUnit> = libs.flatMap((lib): Array<TimingUnit> => {
 	const of_lib = row_names.filter((row) => has_figure(lib.name, row));
 	const guards_of_lib = guard_row_names.filter((row) => has_figure(lib.name, row));
+	const issues_of_lib = issues_row_names.filter((row) => has_figure(lib.name, row));
 	if (!args.alone) {
 		// a process holds every scenario, whichever are timed
 		const parses: TimingUnit = {
@@ -187,21 +214,34 @@ const units: Array<TimingUnit> = libs.flatMap((lib): Array<TimingUnit> => {
 			rows: of_lib
 		};
 		const guards: TimingUnit = {
-			id: to_unit_id(lib.name, '', true),
+			id: to_unit_id(lib.name, '', 'guard'),
 			of: { lib: lib.name, guard: true } satisfies RunRowsOf,
 			rows: guards_of_lib
 		};
+		const issues: TimingUnit = {
+			id: to_unit_id(lib.name, '', 'issues'),
+			of: { lib: lib.name, issues: true } satisfies RunRowsOf,
+			rows: issues_of_lib
+		};
 		// no process for a library with no row to time
-		return [...(of_lib.length ? [parses] : []), ...(guards_of_lib.length ? [guards] : [])];
+		return [
+			...(of_lib.length ? [parses] : []),
+			...(guards_of_lib.length ? [guards] : []),
+			...(issues_of_lib.length ? [issues] : [])
+		];
 	}
 	return [
 		...of_lib.map((row): TimingUnit => ({
-			id: to_unit_id(lib.name, row, false),
+			id: to_unit_id(lib.name, row, 'parse'),
 			of: { lib: lib.name, rows: [row] } satisfies RunRowsOf
 		})),
 		...guards_of_lib.map((row): TimingUnit => ({
-			id: to_unit_id(lib.name, row, true),
+			id: to_unit_id(lib.name, row, 'guard'),
 			of: { lib: lib.name, rows: [row], guard: true } satisfies RunRowsOf
+		})),
+		...issues_of_lib.map((row): TimingUnit => ({
+			id: to_unit_id(lib.name, row, 'issues'),
+			of: { lib: lib.name, rows: [row], issues: true } satisfies RunRowsOf
 		}))
 	];
 });
@@ -216,22 +256,31 @@ const pass_seconds = args.alone
 			(PROCESS_SECONDS +
 				(SCENARIOS.length * RUN_VALIDITIES.length * TIMING_PRELUDE_MS) / 1000 +
 				(row_names.length + 1) * row_seconds) +
-		(guard_row_names.length
-			? libs.length *
-				(PROCESS_SECONDS +
-					(SCENARIOS.length * TIMING_PRELUDE_MS) / 1000 +
-					(guard_row_names.length + 1) * row_seconds)
-			: 0);
+		[guard_row_names, issues_row_names]
+			.filter((names) => names.length)
+			.reduce(
+				(seconds, names) =>
+					seconds +
+					libs.length *
+						(PROCESS_SECONDS +
+							(SCENARIOS.length * TIMING_PRELUDE_MS) / 1000 +
+							(names.length + 1) * row_seconds),
+				0
+			);
 
-const timed_rows = row_names.length + guard_row_names.length;
+const timed_rows = row_names.length + guard_row_names.length + issues_row_names.length;
 console.log(
 	`\nruntime: ${libs.length} ${libs.length === 1 ? 'library' : 'libraries'} on ${timed_rows} ` +
 		`${timed_rows === 1 ? 'row' : 'rows'}, ` +
 		(args.alone
 			? 'a process for each row of each library'
-			: guard_row_names.length
-				? "a process for each library's parses and one for its guards"
-				: 'a process for each library') +
+			: guard_row_names.length && issues_row_names.length
+				? "a process for each library's parses, one for its guards, and one for its issues"
+				: guard_row_names.length
+					? "a process for each library's parses and one for its guards"
+					: issues_row_names.length
+						? "a process for each library's parses and one for its issues"
+						: 'a process for each library') +
 		`, ${args.passes} ${args.passes === 1 ? 'pass' : 'passes'}, ` +
 		`about ${format_seconds(pass_seconds * args.passes)}\n`
 );
@@ -256,16 +305,24 @@ console.log(
 				"`compile_guard` makes in this\nlibrary compiled, `z.validate` in Zod, TypeBox's `Check`. " +
 				"Valibot's `is`, and Zod's where a schema has no compiled\npath, run " +
 				'the parser, which still copies what it reads, and drop the copy'
+			: '') +
+		(issues_row_names.length
+			? ".\nA scenario's last table, `issues`, is each library's parse of the invalid input again, " +
+				'with its\nissues counted, where `invalid` reads only whether the parse failed: a library ' +
+				'that works its\nissues out when they are read has built none in `invalid`. The count is ' +
+				'of the failures, not of\ntheir text, which some libraries write in the parse and the ' +
+				'rest when it is asked for'
 			: '')
 );
 for (const scenario of scenarios) {
-	const rows = [
-		...validities.map((v) => ({ row: to_run_row_name(scenario.name, v), guard: false })),
-		...(args.guard ? [{ row: to_guard_row_name(scenario.name), guard: true }] : [])
+	const rows: Array<{ row: string; asks: RunAsks }> = [
+		...validities.map((v) => ({ row: to_run_row_name(scenario.name, v), asks: 'parse' as const })),
+		...(args.guard ? [{ row: to_guard_row_name(scenario.name), asks: 'guard' as const }] : []),
+		...(args.issues ? [{ row: to_issues_row_name(scenario.name), asks: 'issues' as const }] : [])
 	];
-	for (const { row, guard } of rows) {
+	for (const { row, asks } of rows) {
 		const to_passes = (lib: string): TimingRowPasses =>
-			readings.get(to_unit_id(lib, row, guard))!.get(row)!;
+			readings.get(to_unit_id(lib, row, asks))!.get(row)!;
 		const baseline = has_baseline ? to_pooled_timing(to_passes(BASELINE_LIB).ns).median : undefined;
 		const table = [
 			['lib', 'ns', 'median', 'min', 'max', 'spread', has_baseline ? `vs ${BASELINE_LIB}` : '']
@@ -321,7 +378,8 @@ if (libs.some((lib) => lib.name === 'fuz_schema_compiled')) {
 if (libs.some((lib) => lib.name === 'typebox')) {
 	console.log(
 		"\nTypeBox's parse rows are its `Check` too, which stops at the first failure and builds no issues\n" +
-			'and no output, so it is a guard in every table.'
+			'and no output, so it is a guard in every table but `issues`, which is its `Errors` after ' +
+			'a\n`Check` that fails.'
 	);
 }
 console.log(
@@ -334,11 +392,11 @@ console.log(
 if (args.data !== undefined) {
 	// what the tables above were printed from, unformatted
 	type RunCell = RunData['rows'][number]['libs'][string];
-	const to_cell = (lib: string, row: string, guard: boolean): RunCell => {
+	const to_cell = (lib: string, row: string, asks: RunAsks): RunCell => {
 		if (!has_figure(lib, row)) {
 			return { none: 'uncompiled', why: '`z.compile` hands the root back uncompiled' };
 		}
-		const { ns, median_ns } = readings.get(to_unit_id(lib, row, guard))!.get(row)!;
+		const { ns, median_ns } = readings.get(to_unit_id(lib, row, asks))!.get(row)!;
 		const { median, spread } = to_pooled_timing(ns);
 		return {
 			ns: median,
@@ -357,12 +415,18 @@ if (args.data !== undefined) {
 		rows: scenarios.flatMap((scenario) =>
 			[
 				...validities.map((input) => ({ input, row: to_run_row_name(scenario.name, input) })),
-				...(args.guard ? [{ input: 'guard' as const, row: to_guard_row_name(scenario.name) }] : [])
+				...(args.guard ? [{ input: 'guard' as const, row: to_guard_row_name(scenario.name) }] : []),
+				...(args.issues
+					? [{ input: 'issues' as const, row: to_issues_row_name(scenario.name) }]
+					: [])
 			].map(({ input, row }) => ({
 				scenario: scenario.name,
 				input,
 				libs: Object.fromEntries(
-					libs.map((lib) => [lib.name, to_cell(lib.name, row, input === 'guard')])
+					libs.map((lib) => [
+						lib.name,
+						to_cell(lib.name, row, input === 'guard' || input === 'issues' ? input : 'parse')
+					])
 				)
 			}))
 		)

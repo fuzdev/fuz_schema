@@ -15,7 +15,7 @@ import {
 	to_run_call_floor
 } from '#routes/docs/benchmarks/benchmark_sections.ts';
 import { to_geomean } from '#routes/docs/benchmarks/benchmark_ratio.ts';
-import { load_fixture, to_measured } from './results_test_helpers.ts';
+import { load_fixture, to_coldstart_figures, to_measured } from './results_test_helpers.ts';
 
 const to_titles = (charts: ReturnType<typeof to_headline_charts>): Array<string> =>
 	charts.map((chart) => chart.title);
@@ -29,6 +29,7 @@ describe('to_headline_charts', () => {
 			'Parsing valid input',
 			'Rejecting invalid input',
 			'Answering only whether it matches',
+			'Rejecting invalid input and reading its issues',
 			'Cold start',
 			'Memory held',
 			'Memory per further schema'
@@ -175,6 +176,7 @@ describe('to_headline_charts', () => {
 			'Parsing valid input': ['valid'],
 			'Rejecting invalid input': ['invalid'],
 			'Answering only whether it matches': ['guard'],
+			'Rejecting invalid input and reading its issues': ['issues'],
 			'Cold start': ['coldstart'],
 			'Memory held': ['heap'],
 			'Memory per further schema': ['heap']
@@ -210,7 +212,9 @@ describe('to_headline_charts', () => {
 		const bundled = to_measured(results, 'coldstart').rows.filter((row) => row.form === 'bundled');
 		assert.approximately(
 			matrix_row_value(charts.find((chart) => chart.title === 'Cold start')!.row, 'zod')!,
-			to_geomean(bundled.map((row) => row.libs.zod!.stages.first_parse.work_ms))!,
+			to_geomean(
+				bundled.map((row) => to_coldstart_figures(row.libs.zod).stages.first_parse.work_ms)
+			)!,
 			1e-9
 		);
 		assert.approximately(

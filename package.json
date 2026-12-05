@@ -65,6 +65,7 @@
     "js"
   ],
   "devDependencies": {
+    "@ark/aot": "3.0.4",
     "@badrap/valita": "^0.5.5",
     "@fuzdev/blake3-wasm": "^0.2.1",
     "@fuzdev/fuz_code": "^0.61.0",
@@ -83,7 +84,7 @@
     "@types/estree": "^1.0.8",
     "@types/node": "^24.12.4",
     "@webref/css": "^8.2.0",
-    "arktype": "^2.2.8",
+    "arktype": "3.0.4",
     "eslint": "^9.39.1",
     "eslint-plugin-svelte": "^3.13.1",
     "esm-env": "^1.2.2",

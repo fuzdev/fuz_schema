@@ -37,6 +37,14 @@ export const to_output =
 		return result.success ? { ok: true, value: result.data } : { ok: false };
 	};
 
+/** How many issues a parse of a value reports, each in the list the library gives: none for one that matches. */
+export const to_issues =
+	(schema: z.ZodType) =>
+	(value: unknown): number => {
+		const result = schema.safeParse(value);
+		return result.success ? 0 : result.error.issues.length;
+	};
+
 export const schema_string = () => z.string();
 
 export const schema_object_flat = () =>

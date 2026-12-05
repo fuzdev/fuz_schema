@@ -4,12 +4,14 @@ import { isDeepStrictEqual } from 'node:util';
 
 import * as s from '#lib/schema.ts';
 
-import { APP_KEYS, SCENARIOS, to_app_payload } from '../benchmarks/scenarios.ts';
+import { APP_KEYS, SCENARIOS, to_app_payload, type Scenario } from '../benchmarks/scenarios.ts';
 import {
 	is_scenario_schema_kept,
 	to_scenario_guard,
+	to_scenario_issues,
 	to_scenario_output
 } from '../benchmarks/scenario_schemas.ts';
+import { is_built_lib } from '../benchmarks/built_libs.ts';
 import { LIBS } from '../benchmarks/libs.ts';
 import { INTERNING_LIBS, LIB_NAMES } from '../benchmarks/lib_names.ts';
 import * as fuz_schema_schemas from '../benchmarks/libs/schemas/fuz_schema.ts';
@@ -53,6 +55,66 @@ describe('benchmark guard parity', () => {
 			}
 		});
 	}
+});
+
+// how many issues a library reports for a scenario's input, summed over the schemas of
+// a scenario of many
+const count_issues = (lib: (typeof LIBS)[number], scenario: Scenario, value: any): number => {
+	const schema = lib.schemas[`schema_${scenario.name}`]();
+	return scenario.many_schemas
+		? Object.entries(schema as Record<string, unknown>).reduce(
+				(count, [key, of_key]) => count + lib.schemas.to_issues(of_key)(value[key]),
+				0
+			)
+		: lib.schemas.to_issues(schema)(value);
+};
+
+// TypeBox reports a union that matches no option once for each of them, where
+// every other library reports the union once
+const COUNTS_EVERY_OPTION: ReadonlyArray<string> = ['typebox'];
+
+// The issues regime reads each library's list of issues to its length, so it
+// compares like with like only if the lists are of the same failures: every
+// library reports as many as this one does, but for what is declared above,
+// and none for a valid input.
+describe('benchmark issues parity', () => {
+	const reference = LIBS.find((lib) => lib.name === 'fuz_schema')!;
+	for (const lib of LIBS) {
+		describe(lib.name, () => {
+			for (const scenario of SCENARIOS) {
+				test(scenario.name, () => {
+					const reads = to_scenario_issues(lib.schemas, scenario);
+					assert.strictEqual(reads(scenario.valid), false, 'valid input');
+					assert.strictEqual(reads(scenario.invalid), true, 'invalid input');
+					assert.strictEqual(count_issues(lib, scenario, scenario.valid), 0);
+					const count = count_issues(lib, scenario, scenario.invalid);
+					const expected = count_issues(reference, scenario, scenario.invalid);
+					if (COUNTS_EVERY_OPTION.includes(lib.name)) assert.isAtLeast(count, expected);
+					else assert.strictEqual(count, expected);
+				});
+			}
+		});
+	}
+
+	test('this library reports an issue for each place an invalid input fails', () => {
+		assert.deepEqual(
+			SCENARIOS.map((scenario) => [
+				scenario.name,
+				count_issues(reference, scenario, scenario.invalid)
+			]),
+			[
+				['string', 1],
+				['object_flat', 2],
+				['object_copy', 1],
+				['strict_nested', 2],
+				['pipe', 3],
+				['union', 2],
+				['list', 6],
+				['type_json', 1],
+				['app', 5]
+			]
+		);
+	});
 });
 
 // `value` without the own keys of its objects that hold `undefined`, at any depth
@@ -357,6 +419,7 @@ const RUNNER_HELPERS = [
 	'to_strip',
 	'STRIPPED',
 	'to_guard',
+	'to_issues',
 	'to_output',
 	'compile_each',
 	'find_uncompiled_scenarios'
@@ -451,6 +514,8 @@ describe('every builder is its factory', () => {
 	for (const lib of LIB_NAMES) {
 		// a library in another mode holds its factories to its library's, below
 		if (lib === 'zod_compiled' || lib === 'fuz_schema_compiled') continue;
+		// a built library has no text of its own: its modules are built from its library's
+		if (is_built_lib(lib)) continue;
 		test(lib, () => {
 			assert.deepEqual(
 				find_definition_differences(
@@ -623,9 +688,15 @@ test('which scenarios a library hands back the schema of, built again', () => {
 		'fuz_schema_compiled string',
 		// each library's `string` is one schema too
 		'valita string',
-		'sury string'
+		'sury string',
+		// a `type` of one definition is one schema, and a `scope` built again is another
+		...['string', 'object_flat', 'object_copy', 'strict_nested', 'pipe', 'union', 'list'].map(
+			(name) => `arktype ${name}`
+		),
+		// its validators are made once, as their module loads
+		...SCENARIOS.map((scenario) => `arktype_aot ${scenario.name}`)
 	]);
-	assert.deepEqual(INTERNING_LIBS, []);
+	assert.deepEqual(INTERNING_LIBS, ['arktype', 'arktype_aot']);
 });
 
 describe('benchmark scenario inputs', () => {

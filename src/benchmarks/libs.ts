@@ -2,7 +2,9 @@
  * The libraries under comparison, in the order of `LIB_NAMES`: each one's
  * scenario module, whose factories the bundles are of, and its schemas
  * module, the same schemas as builders with the library's guard and parse,
- * which no bundle reaches.
+ * which no bundle reaches. A built library's two are the modules
+ * `built_libs.ts` builds, which importing this module does where they are
+ * stale.
  *
  * @module
  */
@@ -19,6 +21,7 @@ import * as zod_mini from './libs/zod_mini.ts';
 import * as typebox from './libs/typebox.ts';
 import * as valita from './libs/valita.ts';
 import * as sury from './libs/sury.ts';
+import * as arktype from './libs/arktype.ts';
 import * as fuz_schema_schemas from './libs/schemas/fuz_schema.ts';
 import * as fuz_schema_compiled_schemas from './libs/schemas/fuz_schema_compiled.ts';
 import * as valibot_schemas from './libs/schemas/valibot.ts';
@@ -28,6 +31,8 @@ import * as zod_mini_schemas from './libs/schemas/zod_mini.ts';
 import * as typebox_schemas from './libs/schemas/typebox.ts';
 import * as valita_schemas from './libs/schemas/valita.ts';
 import * as sury_schemas from './libs/schemas/sury.ts';
+import * as arktype_schemas from './libs/schemas/arktype.ts';
+import { load_built_lib } from './built_libs.ts';
 
 export interface Lib {
 	/** Also the basename of its module in `libs/` and of its schemas module in `libs/schemas/`. */
@@ -52,5 +57,8 @@ export const LIBS: Array<Lib> = [
 	{ name: 'zod_mini', scenarios: zod_mini, schemas: zod_mini_schemas },
 	{ name: 'typebox', scenarios: typebox, schemas: typebox_schemas },
 	{ name: 'valita', scenarios: valita, schemas: valita_schemas },
-	{ name: 'sury', scenarios: sury, schemas: sury_schemas }
+	{ name: 'sury', scenarios: sury, schemas: sury_schemas },
+	{ name: 'arktype', scenarios: arktype, schemas: arktype_schemas },
+	// built from ArkType's two modules where it is stale, which loads the bundler
+	{ name: 'arktype_aot', ...(await load_built_lib('arktype_aot')) }
 ];

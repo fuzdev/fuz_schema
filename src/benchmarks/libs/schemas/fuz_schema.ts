@@ -33,6 +33,14 @@ export const to_output =
 		return result.ok ? { ok: true, value: result.value } : { ok: false };
 	};
 
+/** How many issues a parse of a value reports, each in the list the library gives: none for one that matches. */
+export const to_issues =
+	(schema: s.AnySchema) =>
+	(value: unknown): number => {
+		const result = s.parse(schema, value);
+		return result.ok ? 0 : result.issues.length;
+	};
+
 export const schema_string = () => s.string;
 
 export const schema_object_flat = () =>

@@ -15,10 +15,13 @@ export type ScenarioOutput = { ok: true; value: unknown } | { ok: false };
  * What a schemas module in `libs/schemas/` exports, which no scenario's bundle
  * reaches: the schema each factory of its library's module wraps, as
  * `schema_<name>`, the schemas of `app` as a record by key, and the library's
- * guard over a schema, and its parse where it has one that returns an output.
+ * guard over a schema, its count of the issues it reports, and its parse
+ * where it has one that returns an output.
  */
 export type ScenarioSchemaModule = Record<`schema_${ScenarioName}`, () => unknown> & {
 	to_guard: (schema: any) => ScenarioRunner;
+	/** How many issues a parse of a value reports, each in the list the library gives. */
+	to_issues: (schema: any) => (value: unknown) => number;
 	to_output?: (schema: any) => (value: unknown) => ScenarioOutput;
 };
 
@@ -40,6 +43,33 @@ export const to_scenario_guard = (
 		let ok = true;
 		for (const [key, guard] of guards) ok = guard(value[key]) && ok;
 		return ok;
+	};
+};
+
+/**
+ * A scenario's issues in one library: whether a value is refused with issues
+ * to read, by the library's parse over the scenario's schema and the list of
+ * issues it gives, read to its length, and for a scenario of many schemas over
+ * each of them on its own key. A library that works its issues out when they
+ * are read works them out here, where a factory's runner, which reads only
+ * whether the parse failed, leaves them.
+ */
+export const to_scenario_issues = (
+	schemas: ScenarioSchemaModule,
+	scenario: Scenario
+): ScenarioRunner => {
+	const schema = schemas[`schema_${scenario.name}`]();
+	if (!scenario.many_schemas) {
+		const count = schemas.to_issues(schema);
+		return (value) => count(value) > 0;
+	}
+	const counts = Object.entries(schema as Record<string, unknown>).map(
+		([key, of_key]) => [key, schemas.to_issues(of_key)] as const
+	);
+	return (value: any) => {
+		let issues = 0;
+		for (const [key, count] of counts) issues += count(value[key]);
+		return issues > 0;
 	};
 };
 

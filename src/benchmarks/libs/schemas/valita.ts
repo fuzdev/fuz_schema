@@ -49,6 +49,18 @@ export const to_output = (schema: v.Type) => {
 	};
 };
 
+/**
+ * How many issues a parse of a value reports, in the list `issues` builds
+ * when it is read: none for a value that matches.
+ */
+export const to_issues = (schema: v.Type) => {
+	const options = STRIPPED.has(schema) ? STRIP : undefined;
+	return (value: unknown): number => {
+		const result = schema.try(value, options);
+		return result.ok ? 0 : result.issues.length;
+	};
+};
+
 export const schema_string = () => v.string();
 
 export const schema_object_flat = () =>

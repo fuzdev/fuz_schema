@@ -17,6 +17,7 @@ import {
 	s,
 	write_benchmark_data
 } from './args.ts';
+import { build_libs, to_lib_module_url } from './built_libs.ts';
 import { HEAP_COUNTS, measure_retained_heap, type RetainedHeap } from './heap.ts';
 import { INTERNED_MARK, INTERNING_LIBS, LIB_NAMES, format_interned_figure } from './lib_names.ts';
 import { COMPARED_LIB_PACKAGES, format_benchmark_header } from './machine.ts';
@@ -50,8 +51,9 @@ const rows: Array<Array<string>> = [
 // The libraries that may keep a definition's schema, each asked here, in a
 // process that measures nothing, whether it hands back the one built before.
 const kept: Set<string> = new Set();
+await build_libs();
 for (const lib of args.lib.filter((name) => INTERNING_LIBS.includes(name))) {
-	const schemas: ScenarioSchemaModule = await import(`./libs/schemas/${lib}.ts`);
+	const schemas: ScenarioSchemaModule = await import(to_lib_module_url(lib, 'schemas'));
 	for (const scenario of SCENARIOS.filter((s) => args.scenario.includes(s.name))) {
 		if (is_scenario_schema_kept(schemas, scenario)) kept.add(`${lib} ${scenario.name}`);
 	}

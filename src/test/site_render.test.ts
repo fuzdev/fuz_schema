@@ -11,12 +11,17 @@ import {
 	to_creation_group,
 	to_harvest_sets,
 	to_lib_columns,
+	to_size_group,
 	to_survey_columns,
 	to_survey_summary,
 	to_time_groups,
 	to_types_group
 } from '#routes/docs/benchmarks/benchmark_sections.ts';
-import { matrix_row_value, to_column_notes } from '#routes/docs/benchmarks/benchmark_matrix.ts';
+import {
+	format_matrix_value,
+	matrix_row_value,
+	to_column_notes
+} from '#routes/docs/benchmarks/benchmark_matrix.ts';
 import { RATIO_LEVEL_COLOR, to_ratio_color } from '#routes/docs/benchmarks/benchmark_ratio.ts';
 import BenchmarksChart from '#routes/docs/benchmarks/BenchmarksChart.svelte';
 import BenchmarksIntro from '#routes/docs/benchmarks/BenchmarksIntro.svelte';
@@ -30,6 +35,7 @@ import {
 	load_fixture,
 	load_fixture_without_compiled,
 	load_full_run,
+	to_coldstart_measured,
 	to_measured
 } from './results_test_helpers.ts';
 
@@ -98,6 +104,35 @@ describe("what qualifies a library's figure is on the page as text, where the fi
 			render(BenchmarksNotes, { props: { columns, about: [] } }).body.includes('<ul'),
 			false
 		);
+	});
+
+	test('a chart scaled without a library cuts its bar, says so, and keeps its number', () => {
+		const chart = charts.find((c) => c.title === 'Bundle size')!;
+		const props = { columns, row: chart.row, title: chart.title, about: chart.about };
+		const html = render(BenchmarksChart, { props }).body;
+		const text = render_text(BenchmarksChart, props);
+		assert.strictEqual(html.match(/bar-fill[^"]*\bcut\b/g)?.length, 1);
+		assert.match(
+			text,
+			/Cut short, as a bar to the others' scale would run off the chart: ArkType\b/
+		);
+		// its number is drawn as any other's
+		assert.include(text, format_matrix_value(matrix_row_value(chart.row, 'arktype')!, 'bytes'));
+		// a table with bars cuts the same bar, and says whose
+		const groups = [to_size_group(results, 'gzip')!];
+		const table = { columns, groups, heading: 'scenario', label: 'sizes', bars: true };
+		const of_bundle = render(BenchmarksTable, { props: { ...table, about: ['bundle'] } }).body;
+		assert.strictEqual(of_bundle.match(/bar-fill[^"]*\bcut\b/g)?.length, groups[0]!.rows.length);
+		assert.match(
+			render_text(BenchmarksTable, { ...table, about: ['bundle'] }),
+			/drawn to the scale of the other libraries where ArkType is past them/
+		);
+		assert.notMatch(render(BenchmarksTable, { props: table }).body, /bar-fill[^"]*\bcut\b/);
+		// a chart of another kind of figure is scaled by every library, and cuts none
+		const valid = to_chart_text('Parsing valid input');
+		assert.notInclude(valid, 'Cut short');
+		// and so is this one without the kinds of figure it is of
+		assert.notInclude(render_text(BenchmarksChart, { ...props, about: [] }), 'Cut short');
 	});
 
 	test('a valid parse says that this library returns its input where others return a copy', () => {
@@ -248,7 +283,7 @@ describe('a chart and a table mark what is not a difference', () => {
 		assert.notInclude(banded, 'shown, not compared');
 		const older = load_fixture();
 		for (const row of to_measured(older, 'coldstart').rows) {
-			for (const figures of Object.values(row.libs)) delete figures.rss_band_kb;
+			for (const figures of to_coldstart_measured(row.libs)) delete figures.rss_band_kb;
 		}
 		const unbanded = to_memory_text(older);
 		assert.include(unbanded, 'shown, not compared');
@@ -381,7 +416,7 @@ describe('this library in its compiled mode is a column of its own, and reads as
 		const text = render_text(BenchmarksIntro, { columns });
 		assert.match(
 			text,
-			/This page compares fuz_schema maintainer's with Valibot ?, Zod ?, Zod compiled ?, Zod Mini ?, TypeBox ?, Valita ?, and Sury ?:/
+			/This page compares fuz_schema maintainer's with Valibot ?, Zod ?, Zod compiled ?, Zod Mini ?, TypeBox ?, Valita ?, Sury ?, ArkType ?, and ArkType precompiled ?:/
 		);
 		assert.include(
 			text,
@@ -400,7 +435,7 @@ describe('this library in its compiled mode is a column of its own, and reads as
 		const text = render_text(BenchmarksIntro, { columns: without });
 		assert.match(
 			text,
-			/This page compares fuz_schema maintainer's with Valibot ?, Zod ?, Zod compiled ?, Zod Mini ?, TypeBox ?, Valita ?, and Sury ?:/
+			/This page compares fuz_schema maintainer's with Valibot ?, Zod ?, Zod compiled ?, Zod Mini ?, TypeBox ?, Valita ?, Sury ?, ArkType ?, and ArkType precompiled ?:/
 		);
 		assert.match(
 			text,
@@ -492,7 +527,7 @@ describe('this library in its compiled mode is a column of its own, and reads as
 		const home = to_home(results);
 		assert.match(
 			home,
-			/Against Valibot, Zod, Zod compiled, Zod Mini, TypeBox, Valita, Sury, from one run/
+			/Against Valibot, Zod, Zod compiled, Zod Mini, TypeBox, Valita, Sury, ArkType, ArkType precompiled, from one run/
 		);
 		assert.include(
 			home,
@@ -511,7 +546,7 @@ describe('this library in its compiled mode is a column of its own, and reads as
 		const older = to_home(load_fixture_without_compiled());
 		assert.match(
 			older,
-			/Against Valibot, Zod, Zod compiled, Zod Mini, TypeBox, Valita, Sury, from one run/
+			/Against Valibot, Zod, Zod compiled, Zod Mini, TypeBox, Valita, Sury, ArkType, ArkType precompiled, from one run/
 		);
 		assert.notInclude(older, 'another mode');
 		assert.notInclude(older, 'fuz_schema compiled');

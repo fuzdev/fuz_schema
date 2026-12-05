@@ -31,6 +31,16 @@ export const to_guard = (schema: TSchema): ScenarioRunner => {
 
 const STRICT = { additionalProperties: false };
 
+/**
+ * How many errors its compiled validator reports for a value, by `Errors`
+ * after a `Check` that fails, the one place it builds any: none for a value
+ * that matches.
+ */
+export const to_issues = (schema: TSchema) => {
+	const validator = Compile(schema);
+	return (value: unknown): number => (validator.Check(value) ? 0 : validator.Errors(value).length);
+};
+
 export const schema_string = () => Type.String();
 
 export const schema_object_flat = () =>

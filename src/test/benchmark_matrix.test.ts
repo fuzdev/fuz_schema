@@ -8,12 +8,14 @@ import {
 	matrix_row_entry,
 	matrix_row_is_at_floor,
 	matrix_value_band,
+	matrix_row_scale,
 	matrix_values_are_level,
 	to_column_notes,
 	to_geomean_row,
 	to_matrix_bars,
 	to_matrix_ratios,
 	to_matrix_row,
+	to_off_scale,
 	to_value_entry,
 	type MatrixColumn,
 	type MatrixEntry,
@@ -328,6 +330,74 @@ describe('bars and text', () => {
 	});
 });
 
+describe('a row scaled without a column', () => {
+	const row = to_row({ a: 10, b: 40, c: 400 });
+
+	test('a full bar is the largest number of the columns it is scaled by', () => {
+		assert.strictEqual(matrix_row_scale(row, COLUMNS, []), 400);
+		assert.strictEqual(matrix_row_scale(row, COLUMNS, ['c']), 40);
+		// with no number among the rest, the row is scaled by what it has
+		assert.strictEqual(matrix_row_scale(to_row({ a: NONE, b: NONE, c: 400 }), COLUMNS, ['c']), 400);
+		assert.strictEqual(matrix_row_scale(row, COLUMNS, COLUMNS), 400);
+	});
+
+	test('its bar is cut where it is past the rest, with its text and its ratio as they were', () => {
+		const whole = to_matrix_bars(row, COLUMNS, null);
+		assert.deepEqual(
+			whole.map((bar) => [bar.fraction, bar.cut]),
+			[
+				[0.025, false],
+				[0.1, false],
+				[1, false]
+			]
+		);
+		const scaled = to_matrix_bars(row, COLUMNS, null, ['c']);
+		assert.deepEqual(
+			scaled.map((bar) => [bar.fraction, bar.cut]),
+			[
+				[0.25, false],
+				[1, false],
+				[1, true]
+			]
+		);
+		assert.strictEqual(scaled[2]!.text, whole[2]!.text);
+		assert.deepEqual(scaled[2]!.ratio, whole[2]!.ratio);
+	});
+
+	test('a column the row is scaled without is whole where it is within the rest', () => {
+		const bars = to_matrix_bars(to_row({ a: 10, b: 40, c: 20 }), COLUMNS, null, ['c']);
+		assert.deepEqual(
+			bars.map((bar) => [bar.fraction, bar.cut]),
+			[
+				[0.25, false],
+				[1, false],
+				[0.5, false]
+			]
+		);
+	});
+
+	test('the columns are those the roster marks for a kind of figure the chart is of', () => {
+		const to_column = (id: string, off_scale: Array<string>): MatrixColumn => ({
+			id,
+			label: id,
+			by_maintainer: false,
+			color: 'red',
+			note: null,
+			notes: [],
+			off_scale
+		});
+		const columns = [
+			to_column('a', []),
+			to_column('b', ['bundle', 'heap']),
+			to_column('c', ['heap'])
+		];
+		assert.deepEqual(to_off_scale(columns, ['bundle']), ['b']);
+		assert.deepEqual(to_off_scale(columns, ['heap']), ['b', 'c']);
+		assert.deepEqual(to_off_scale(columns, ['valid', 'guard']), []);
+		assert.deepEqual(to_off_scale(columns, []), []);
+	});
+});
+
 describe('to_column_notes', () => {
 	const to_column = (id: string, notes: MatrixColumn['notes']): MatrixColumn => ({
 		id,
@@ -335,7 +405,8 @@ describe('to_column_notes', () => {
 		by_maintainer: false,
 		color: 'red',
 		note: 'what of the package was measured',
-		notes
+		notes,
+		off_scale: []
 	});
 	const columns = [
 		to_column('a', [

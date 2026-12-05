@@ -192,7 +192,7 @@
 				groups={time_groups}
 				heading="scenario"
 				label="Parse time by scenario and library"
-				about={['valid', 'invalid', 'guard']}
+				about={['valid', 'invalid', 'guard', 'issues']}
 			>
 				Time per call. Each group leads with a geometric mean over the scenarios every library has a
 				figure of, with its band: the mean of the scenarios' fastest passes to the mean of their
@@ -216,6 +216,21 @@
 						parser for a valid input and hands an invalid one to Zod's regular parser. A root it
 						hands back uncompiled has no figure, and reads <em>not compiled</em>.
 					</li>
+					<li>
+						This library's row of invalid input is <code>parse</code>, which builds its issues
+						whether or not they are read. A caller that wants only whether a value matches uses
+						<code>is</code>, which builds none and stops at the first failure.
+					</li>
+					{#if run?.rows.some((row) => row.input === 'issues')}
+						<li>
+							A row of invalid input reads only whether the parse failed, which is what a caller
+							that branches on it pays. A library that works its issues out when they are read has
+							built none by then. The last group is the same parse with its issues counted, so each
+							library has found every failure and where it is, and TypeBox's row there is its
+							<code>Errors</code> after a <code>Check</code> that fails. The text of an issue is not
+							in the count: some libraries write it in the parse, and the rest when it is asked for.
+						</li>
+					{/if}
 					{#if run}
 						<li>
 							Every figure has a call in it: a function that does nothing took

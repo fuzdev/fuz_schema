@@ -37,7 +37,8 @@ import { to_geomean, to_spread_band, type ValueBand } from './benchmark_ratio.ts
  * One color per library, by its place in the roster, so a library's bars are
  * the same color in every chart. The ratio beside a bar carries the verdict,
  * colored by the ratio scale. There is one more than the roster of a full run
- * has, for a side of a harvested set that is no library of the roster.
+ * has, for a side of a harvested set that is no library of the roster: past
+ * the ten hues, a lighter shade of two of them.
  */
 export const LIB_COLORS: ReadonlyArray<string> = [
 	'var(--palette_d_40)',
@@ -49,7 +50,9 @@ export const LIB_COLORS: ReadonlyArray<string> = [
 	'var(--palette_j_40)',
 	'var(--palette_f_40)',
 	'var(--palette_b_40)',
-	'var(--palette_c_40)'
+	'var(--palette_c_40)',
+	'var(--palette_g_70)',
+	'var(--palette_a_70)'
 ];
 
 /** The color of the library at `index` in the roster, cycling past the last. */
@@ -63,7 +66,8 @@ export const to_lib_columns = (libs: ReadonlyArray<BenchmarkLib>): Array<MatrixC
 		by_maintainer: lib.by_maintainer,
 		color: to_lib_color(i),
 		note: lib.note,
-		notes: lib.notes
+		notes: lib.notes,
+		off_scale: lib.off_scale
 	}));
 
 /** The data of a section, or null when the file didn't measure it. */
@@ -172,11 +176,17 @@ export const to_size_group = (
 	};
 };
 
-/** The three questions a scenario is timed on, with how the page names each. */
+/**
+ * The four questions a scenario is timed on, with how the page names each.
+ * `invalid` reads only whether the parse failed, and `issues` the list of
+ * issues too, which a library that works them out when they are read has not
+ * built until then.
+ */
 export const TIME_INPUTS = [
 	{ id: 'valid', label: 'Parsing valid input' },
 	{ id: 'invalid', label: 'Rejecting invalid input' },
-	{ id: 'guard', label: 'Answering only whether it matches' }
+	{ id: 'guard', label: 'Answering only whether it matches' },
+	{ id: 'issues', label: 'Rejecting invalid input and reading its issues' }
 ] as const;
 export type TimeInput = (typeof TIME_INPUTS)[number]['id'];
 
@@ -313,13 +323,16 @@ export const to_coldstart_groups = (results: BenchmarkResults): Array<MatrixGrou
 					note: 'one figure a library, with no measure of what it ranges over in this file: shown, not compared'
 				};
 	return data.rows.map((row) => {
-		const libs = Object.values(row.libs);
+		// the libraries that have an entry of the form: one without is a cell that says so
+		const libs = Object.values(row.libs).filter(
+			(cell): cell is Exclude<typeof cell, BenchmarkMissing> => !is_missing(cell)
+		);
 		const key = `coldstart:${row.scenario}:${row.form}`;
 		const to_row = (
 			id: string,
 			label: string,
 			unit: MatrixRow['unit'],
-			to_entry: (figures: (typeof row.libs)[string]) => MatrixEntry,
+			to_entry: (figures: (typeof libs)[number]) => MatrixEntry,
 			options: Partial<MatrixRow> = {}
 		): MatrixRow =>
 			to_matrix_row({
@@ -327,7 +340,9 @@ export const to_coldstart_groups = (results: BenchmarkResults): Array<MatrixGrou
 				label,
 				unit,
 				direction: 'lower',
-				entries: to_entries(row.libs, to_entry),
+				entries: to_entries(row.libs, (cell) =>
+					is_missing(cell) ? to_missing_entry(cell) : to_entry(cell)
+				),
 				...options
 			});
 		return {
@@ -780,7 +795,8 @@ export const to_harvest_sets = (results: BenchmarkResults): Array<HarvestSetView
 				by_maintainer: lib?.by_maintainer ?? false,
 				color: lib?.color ?? to_lib_color(lib_columns.length),
 				note: lib?.note ?? null,
-				notes: lib?.notes ?? []
+				notes: lib?.notes ?? [],
+				off_scale: lib?.off_scale ?? []
 			};
 		});
 		const key = `harvest:${set.name}`;

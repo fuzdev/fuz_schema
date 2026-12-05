@@ -39,7 +39,12 @@ import {
 	to_provenance_commands
 } from '#routes/docs/benchmarks/benchmark_provenance.ts';
 import { parse_benchmark_results } from '../benchmarks/results_schema.ts';
-import { load_fixture, to_measured } from './results_test_helpers.ts';
+import {
+	load_fixture,
+	to_coldstart_figures,
+	to_coldstart_measured,
+	to_measured
+} from './results_test_helpers.ts';
 
 const LIBS = load_fixture().meta.libs.map((lib) => lib.id);
 // every column but the compiled mode, which leads the fixture's guards
@@ -134,10 +139,10 @@ describe('to_time_groups', () => {
 	const results = load_fixture();
 	const groups = to_time_groups(results);
 
-	test('a group for valid input, invalid input, and the guard, each led by its mean', () => {
+	test('a group for valid input, invalid input, the guard, and the issues read, each led by its mean', () => {
 		assert.deepStrictEqual(
 			groups.map((group) => group.key),
-			['time:valid', 'time:invalid', 'time:guard']
+			['time:valid', 'time:invalid', 'time:guard', 'time:issues']
 		);
 		for (const group of groups) assert.strictEqual(group.rows[0]!.kind, 'summary');
 	});
@@ -335,13 +340,16 @@ describe('to_coldstart_groups', () => {
 		}
 		const { scenario, form, libs } = data.rows[0]!;
 		const row = find_row(groups, `coldstart:${scenario}:${form}:first_parse`);
-		assert.strictEqual(matrix_row_value(row, 'zod'), libs.zod!.stages.first_parse.work_ms);
+		assert.strictEqual(
+			matrix_row_value(row, 'zod'),
+			to_coldstart_figures(libs.zod).stages.first_parse.work_ms
+		);
 	});
 
 	test('an addition inside the bare band, and memory no more than bare, are not ranked', () => {
 		const changed = load_fixture();
 		const data = to_measured(changed, 'coldstart');
-		const figures = data.rows[0]!.libs.fuz_schema!;
+		const figures = to_coldstart_figures(data.rows[0]!.libs.fuz_schema);
 		figures.added_ms = data.bare.band_ms / 2;
 		figures.added_rss_kb = -40;
 		const { scenario, form } = data.rows[0]!;
@@ -376,22 +384,24 @@ describe('to_coldstart_groups', () => {
 		assert.ok(of_later.kind === 'value');
 		assert.approximately(
 			of_later.spread!,
-			libs.zod!.later_band_ms! / 2 / libs.zod!.later_ms,
+			to_coldstart_figures(libs.zod).later_band_ms! / 2 / to_coldstart_figures(libs.zod).later_ms,
 			1e-12
 		);
 		const of_memory = matrix_row_entry(memory, 'zod');
 		assert.ok(of_memory.kind === 'value');
-		assert.strictEqual(of_memory.value, libs.zod!.added_rss_kb * 1024);
+		assert.strictEqual(of_memory.value, to_coldstart_figures(libs.zod).added_rss_kb * 1024);
 		assert.approximately(
 			of_memory.spread!,
-			libs.zod!.rss_band_kb! / 2 / libs.zod!.added_rss_kb,
+			to_coldstart_figures(libs.zod).rss_band_kb! / 2 / to_coldstart_figures(libs.zod).added_rss_kb,
 			1e-12
 		);
 		// so two libraries inside each other's bands are level, and two apart are not
 		const close = load_fixture();
 		const figures = to_measured(close, 'coldstart').rows[0]!.libs;
-		figures.zod_mini!.added_rss_kb = figures.zod!.added_rss_kb + 100;
-		figures.zod_mini!.later_ms = figures.zod!.later_ms * 1.02;
+		to_coldstart_figures(figures.zod_mini).added_rss_kb =
+			to_coldstart_figures(figures.zod).added_rss_kb + 100;
+		to_coldstart_figures(figures.zod_mini).later_ms =
+			to_coldstart_figures(figures.zod).later_ms * 1.02;
 		for (const id of ['later', 'memory']) {
 			const ratios = to_matrix_ratios(
 				find_row(to_coldstart_groups(close), `coldstart:${scenario}:${form}:${id}`),
@@ -407,7 +417,7 @@ describe('to_coldstart_groups', () => {
 		// what a file written before the script recorded the bands holds
 		const older = load_fixture();
 		const { scenario, form, libs } = to_measured(older, 'coldstart').rows[0]!;
-		for (const figures of Object.values(libs)) {
+		for (const figures of to_coldstart_measured(libs)) {
 			delete figures.later_band_ms;
 			delete figures.rss_band_kb;
 		}
@@ -427,7 +437,8 @@ describe('to_coldstart_groups', () => {
 		}
 		// one library without it is enough: a row is compared whole or not at all
 		const partial = load_fixture();
-		delete to_measured(partial, 'coldstart').rows[0]!.libs.typebox!.rss_band_kb;
+		delete to_coldstart_figures(to_measured(partial, 'coldstart').rows[0]!.libs.typebox)
+			.rss_band_kb;
 		const memory = find_row(to_coldstart_groups(partial), `coldstart:${scenario}:${form}:memory`);
 		assert.ok(!memory.compared);
 		// and the stages, which have always had a band, are compared either way
@@ -438,10 +449,14 @@ describe('to_coldstart_groups', () => {
 		const data = to_measured(results, 'coldstart');
 		const { scenario, form, libs } = data.rows[0]!;
 		const process = find_row(groups, `coldstart:${scenario}:${form}:process`);
-		const lib = LIBS.find((id) => libs[id]!.added_ms >= data.bare.band_ms)!;
+		const lib = LIBS.find((id) => to_coldstart_figures(libs[id]).added_ms >= data.bare.band_ms)!;
 		const entry = matrix_row_entry(process, lib);
 		assert.ok(entry.kind === 'value' && entry.unranked === null);
-		assert.approximately(entry.spread!, data.bare.band_ms / 2 / libs[lib]!.added_ms, 1e-9);
+		assert.approximately(
+			entry.spread!,
+			data.bare.band_ms / 2 / to_coldstart_figures(libs[lib]).added_ms,
+			1e-9
+		);
 	});
 
 	test('a stage carries half of its band as its spread, so a gap inside two is level', () => {
@@ -449,17 +464,20 @@ describe('to_coldstart_groups', () => {
 		const data = to_measured(changed, 'coldstart');
 		const { scenario, form, libs } = data.rows[0]!;
 		const key = `coldstart:${scenario}:${form}:first_parse`;
-		const stage = libs.zod!.stages.first_parse;
+		const stage = to_coldstart_figures(libs.zod).stages.first_parse;
 		const entry = matrix_row_entry(find_row(to_coldstart_groups(changed), key), 'zod');
 		assert.ok(entry.kind === 'value');
 		assert.approximately(entry.spread!, stage.band_ms / 2 / stage.work_ms, 1e-9);
 		// Zod Mini a little slower than Zod, inside the two bands
-		libs.zod_mini!.stages.first_parse = { work_ms: stage.work_ms + 0.02, band_ms: 0.05 };
+		to_coldstart_figures(libs.zod_mini).stages.first_parse = {
+			work_ms: stage.work_ms + 0.02,
+			band_ms: 0.05
+		};
 		const ratios = to_matrix_ratios(find_row(to_coldstart_groups(changed), key), LIBS, 'zod');
 		assert.strictEqual(ratios.zod_mini!.level, 'spread');
 		// and with no band, the same gap is a difference
-		libs.zod!.stages.first_parse.band_ms = 0;
-		libs.zod_mini!.stages.first_parse.band_ms = 0;
+		to_coldstart_figures(libs.zod).stages.first_parse.band_ms = 0;
+		to_coldstart_figures(libs.zod_mini).stages.first_parse.band_ms = 0;
 		const exact = to_matrix_ratios(find_row(to_coldstart_groups(changed), key), LIBS, 'zod');
 		assert.strictEqual(exact.zod_mini!.level, null);
 	});
@@ -917,6 +935,27 @@ describe('provenance', () => {
 // The fixture's invented figures of the compiled mode run the way the mode does where
 // no claim reads it: it ships the compiler, compiles as its schema is built, and holds
 // the function made. Nothing here is measured
+test('a library with no entry of a form has a cold start cell that says so, in every row of the form', () => {
+	const results = load_fixture();
+	const groups = to_coldstart_groups(results);
+	const unbundled = groups.filter((group) => group.key.endsWith(':unbundled'));
+	assert.isNotEmpty(unbundled);
+	for (const group of unbundled) {
+		for (const row of group.rows) {
+			const entry = matrix_row_entry(row, 'arktype_aot');
+			assert.strictEqual(entry.kind, 'none', row.key);
+			assert.strictEqual(entry.kind === 'none' && entry.text, 'no equivalent', row.key);
+			// every other library keeps its number
+			assert.strictEqual(matrix_row_entry(row, 'arktype').kind, 'value', row.key);
+		}
+	}
+	for (const group of groups.filter((g) => g.key.endsWith(':bundled'))) {
+		for (const row of group.rows) {
+			assert.strictEqual(matrix_row_entry(row, 'arktype_aot').kind, 'value', row.key);
+		}
+	}
+});
+
 describe("the fixture's invented figures of this library compiled", () => {
 	const fixture = load_fixture();
 	const of = <T>(libs: Record<string, T | undefined>): [T, T] => [
@@ -934,8 +973,8 @@ describe("the fixture's invented figures of this library compiled", () => {
 			const [ours, compiled] = of(row.libs);
 			for (const stage of ['import', 'create', 'first_parse'] as const) {
 				assert.isAbove(
-					compiled.stages[stage].work_ms,
-					ours.stages[stage].work_ms,
+					to_coldstart_figures(compiled).stages[stage].work_ms,
+					to_coldstart_figures(ours).stages[stage].work_ms,
 					`${row.scenario} ${row.form} ${stage}`
 				);
 			}

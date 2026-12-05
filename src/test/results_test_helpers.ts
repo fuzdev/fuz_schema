@@ -2,7 +2,12 @@ import { assert } from 'vitest';
 
 import * as s from '#lib/schema.ts';
 
-import { BenchmarkResults } from '../benchmarks/results_schema.ts';
+import {
+	BenchmarkResults,
+	is_benchmark_missing,
+	type BenchmarkMissing,
+	type ColdstartFigures
+} from '../benchmarks/results_schema.ts';
 import { create_fixture_results } from './fixtures/results/fixture_results.ts';
 
 /** A fresh, mutable copy of the fixture: a whole results file of invented numbers, never publishable. */
@@ -79,3 +84,23 @@ export const assert_rejects = (data: unknown, expected: string): void => {
 		`expected an issue including "${expected}", got:\n${messages.join('\n')}`
 	);
 };
+
+/**
+ * A cold start's figures of a library, from its cell of a row.
+ *
+ * @throws Error for a cell that says the library has no entry of the row's form, or for none
+ */
+export const to_coldstart_figures = (
+	cell: ColdstartFigures | BenchmarkMissing | undefined
+): ColdstartFigures => {
+	if (cell === undefined || is_benchmark_missing(cell)) {
+		throw new Error(`a cold start cell with no figures: ${JSON.stringify(cell)}`);
+	}
+	return cell;
+};
+
+/** The cells of a cold start row that hold figures: every library's but one with no entry of its form. */
+export const to_coldstart_measured = (
+	libs: Record<string, ColdstartFigures | BenchmarkMissing>
+): Array<ColdstartFigures> =>
+	Object.values(libs).filter((cell): cell is ColdstartFigures => !is_benchmark_missing(cell));

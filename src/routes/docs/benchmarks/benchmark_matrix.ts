@@ -57,7 +57,42 @@ export interface MatrixColumn {
 	 * about what it measures.
 	 */
 	notes: ReadonlyArray<{ about: ReadonlyArray<string>; text: string }>;
+	/**
+	 * The kinds of figure a chart is scaled without it for, as the results
+	 * file's roster names them: its bar there is cut short, see `to_off_scale`.
+	 */
+	off_scale: ReadonlyArray<string>;
 }
+
+/**
+ * The columns a chart or table of some kinds of figure is scaled without:
+ * those the roster marks for any of the kinds.
+ *
+ * @param about - the kinds of figure the chart or table measures
+ * @returns their ids, in the order of `columns`
+ */
+export const to_off_scale = (
+	columns: ReadonlyArray<MatrixColumn>,
+	about: ReadonlyArray<string>
+): Array<string> =>
+	columns
+		.filter((column) => column.off_scale.some((kind) => about.includes(kind)))
+		.map((column) => column.id);
+
+/**
+ * The number a full bar stands for in a row: the largest of the columns the
+ * row is scaled by, which are all of them but those of `off_scale`, and all of
+ * them where that leaves none with a number.
+ */
+export const matrix_row_scale = (
+	row: MatrixRow,
+	columns: ReadonlyArray<string>,
+	off_scale: ReadonlyArray<string>
+): number =>
+	matrix_rows_max(
+		[row],
+		columns.filter((column) => !off_scale.includes(column))
+	) || matrix_rows_max([row], columns);
 
 /**
  * The notes to print under a chart or table of some kinds of figure: for each
@@ -555,8 +590,13 @@ export interface MatrixBar {
 	/** Why there is no number, where the entry says, for a title. */
 	why: string | null;
 	has_value: boolean;
-	/** The bar's length, as a fraction of the row's largest number: 0, and no bar, with no number. */
+	/**
+	 * The bar's length, as a fraction of the number the row is scaled by: 0, and
+	 * no bar, with no number, and 1 for a bar that is cut.
+	 */
 	fraction: number;
+	/** Whether the bar is cut short: its number is past what the row is scaled by. */
+	cut: boolean;
 	ratio: MatrixRatio | undefined;
 	details: Array<string>;
 }
@@ -564,25 +604,31 @@ export interface MatrixBar {
 /**
  * The bars of a row, in the order of `columns`. A bar's length is its number
  * over the largest in the row, whichever direction is better, so a longer bar
- * is always more of the row's unit.
+ * is always more of the row's unit. A column of `off_scale` is left out of
+ * that largest, and its bar is cut where its number is past it: full, and
+ * marked, with its text and its ratio as any other's.
  *
  * @param anchor - the column the ratios are taken against, or null for the best in the row
+ * @param off_scale - the columns the row is scaled without, `to_off_scale`
  */
 export const to_matrix_bars = (
 	row: MatrixRow,
 	columns: ReadonlyArray<string>,
-	anchor: string | null
+	anchor: string | null,
+	off_scale: ReadonlyArray<string> = []
 ): Array<MatrixBar> => {
 	const ratios = to_matrix_ratios(row, columns, anchor);
-	const max = matrix_rows_max([row], columns);
+	const max = matrix_row_scale(row, columns, off_scale);
 	return columns.map((column) => {
 		const entry = matrix_row_entry(row, column);
+		const fraction = entry.kind === 'value' && max > 0 && entry.value > 0 ? entry.value / max : 0;
 		return {
 			column,
 			text: format_matrix_entry(entry, row.unit),
 			why: entry.kind === 'value' ? (entry.mark?.title ?? entry.unranked) : entry.why,
 			has_value: entry.kind === 'value',
-			fraction: entry.kind === 'value' && max > 0 && entry.value > 0 ? entry.value / max : 0,
+			fraction: Math.min(fraction, 1),
+			cut: fraction > 1,
 			ratio: ratios[column],
 			details: entry.kind === 'value' ? entry.details : []
 		};

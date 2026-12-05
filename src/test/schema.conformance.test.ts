@@ -329,8 +329,7 @@ describe('returning the input', () => {
 				plain: 'the input',
 				'keys in another order': 'the input',
 				'class instance': 'the input',
-				// a symbol key is an unknown key to it
-				'symbol key': 'refused'
+				'symbol key': 'the input'
 			},
 			typebox: {
 				plain: 'the input',
@@ -359,8 +358,8 @@ describe('returning the input', () => {
 		const expected: Record<string, string> = {
 			zod: COPY,
 			valibot: COPY,
-			arktype: COPY,
 			// only the path to the change is copied
+			arktype: "a copy, its nested object the input's",
 			fuz_schema: "a copy, its nested object the input's"
 		};
 		for (const [lib, run] of Object.entries(with_default)) {
