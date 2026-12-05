@@ -34,6 +34,7 @@ Its comparisons pair each mode with the libraries of its kind: as it is imported
 and with each schema compiled by its opt-in [`compile.ts`](#compiling-a-schema) with those that generate code.
 As it is imported it has the smallest bundle, the quickest cold start, and the least memory held of every library it is measured against,
 and parses valid input faster than Valibot, Zod, and Zod Mini as a mean, and about as fast as Valita.
+
 Compiled, it is smaller, starts quicker, and holds less than compiled Zod, TypeBox, Sury, and ArkType,
 and answers a guard faster than compiled Zod, TypeBox, and ArkType as a mean, and about as fast as Sury,
 for a bundle larger than Valibot's and more memory held.

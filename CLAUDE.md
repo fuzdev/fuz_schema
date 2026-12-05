@@ -247,7 +247,9 @@ dev server.
     chart share and when two numbers are level; `benchmark_sections.ts`, each
     section's rows; `benchmark_headline.ts`, the landing page's figures;
     `benchmark_ratio.ts`, `benchmark_format.ts`, `benchmark_provenance.ts`;
-    and the `Benchmarks*.svelte` components
+    `benchmark_pointer.svelte.ts`, which figure a mouse over a chart or table
+    or a click or tap on one takes its ratios against; and the
+    `Benchmarks*.svelte` components
 - `results/` - the published run, `latest.json`, which the site renders, the
   dated runs it was copied from, and `scratch/`, git-ignored, for every run
   that isn't publishable; `README.md` has the steps of a published run

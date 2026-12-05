@@ -18,6 +18,7 @@
 		type MatrixRatio,
 		type MatrixRow
 	} from './benchmark_matrix.ts';
+	import { BenchmarkPointer } from './benchmark_pointer.svelte.ts';
 	import { RATIO_LEVEL_COLOR, to_ratio_color } from './benchmark_ratio.ts';
 	import BenchmarksLabel from './BenchmarksLabel.svelte';
 	import BenchmarksNotes from './BenchmarksNotes.svelte';
@@ -65,9 +66,16 @@
 	// the columns a row's bars are scaled without, whose own bars stop at the cell's width
 	const off_scale = $derived(to_off_scale(columns, about));
 
-	// the cell the pointer is over: its row's ratios are taken against its column, and
-	// every other row keeps its own best
-	let hovered: { row: string; column: string } | null = $state(null);
+	// the cell a mouse is over, else the one clicked or tapped: its row's ratios are
+	// taken against its column, and every other row keeps its own best
+	const pointer: BenchmarkPointer<{ row: string; column: string }> = new BenchmarkPointer();
+
+	// the cell an event is on, where it has a number
+	const to_cell = (event: Event): { row: string; column: string } | null => {
+		const cell = (event.target as Element).closest<HTMLElement>('[data-column]');
+		const row = cell?.closest<HTMLElement>('[data-row]');
+		return cell && row ? { row: row.dataset.row!, column: cell.dataset.column! } : null;
+	};
 
 	// the folding groups that are open
 	const opened: SvelteSet<string> = new SvelteSet();
@@ -82,12 +90,16 @@
 		if (!opened.delete(key)) opened.add(key);
 	};
 
-	// a hovered cell anchors its row only when its number can be ranked, so the pointer
-	// over a cell with none leaves the row as it was
-	const to_anchor = (row: MatrixRow): string | null =>
-		hovered?.row === row.key && matrix_row_baseline(row, column_ids, hovered.column) !== null
-			? hovered.column
-			: null;
+	// the hovered cell anchors its row, else the pinned one, and either only when its
+	// number can be ranked, so the pointer on a cell with none leaves the row as it was
+	const to_anchor = (row: MatrixRow): string | null => {
+		for (const cell of [pointer.hovered, pointer.pinned]) {
+			if (cell?.row === row.key && matrix_row_baseline(row, column_ids, cell.column) !== null) {
+				return cell.column;
+			}
+		}
+		return null;
+	};
 
 	const to_title = (entry: MatrixEntry): string | undefined => {
 		const lines =
@@ -133,15 +145,13 @@
 		{#each groups as group (group.key)}
 			{@const group_folds = folds(group)}
 			{@const group_open = !group_folds || opened.has(group.key)}
-			<!-- hovering a cell re-baselines its row on it, and leaving the group restores every
-				row's own best: a pointer affordance over numbers that are all shown regardless -->
+			<!-- a mouse over a cell re-baselines its row on it, and leaving the group restores
+				every row's own best, or the cell clicked or tapped, which stays: a pointer
+				affordance over numbers that are all shown regardless -->
 			<tbody
-				onpointerover={(event) => {
-					const cell = (event.target as Element).closest<HTMLElement>('[data-column]');
-					const row = cell?.closest<HTMLElement>('[data-row]');
-					hovered = cell && row ? { row: row.dataset.row!, column: cell.dataset.column! } : null;
-				}}
-				onpointerleave={() => (hovered = null)}
+				onpointerover={(event) => pointer.over(event, to_cell(event))}
+				onpointerleave={(event) => pointer.leave(event)}
+				onclick={(event) => pointer.click(to_cell(event))}
 			>
 				{#if groups.length > 1 || group.note}
 					<tr class="group">
@@ -187,6 +197,7 @@
 											'benchmarks-num',
 											{
 												tinted,
+												anchors: ratio !== undefined,
 												'benchmarks-anchor': ratio?.baseline,
 												text_70: entry.kind === 'none'
 											}
@@ -279,6 +290,13 @@
 	}
 	.summary :is(th, td) {
 		font-weight: 700;
+	}
+	/* a cell its row's ratios can be taken against: a mouse over it does, and a click
+	 * keeps it. `manipulation` lets a tap through without waiting to see if it is a
+	 * double tap */
+	.anchors {
+		cursor: pointer;
+		touch-action: manipulation;
 	}
 	.tinted {
 		background-color: color-mix(in hsl, var(--ratio_color) 24%, transparent);

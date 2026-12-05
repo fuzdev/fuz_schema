@@ -8,6 +8,7 @@
 		type MatrixColumn,
 		type MatrixRow
 	} from './benchmark_matrix.ts';
+	import { BenchmarkPointer } from './benchmark_pointer.svelte.ts';
 	import { RATIO_LEVEL_COLOR, to_ratio_color } from './benchmark_ratio.ts';
 	import BenchmarksNotes from './BenchmarksNotes.svelte';
 
@@ -35,9 +36,13 @@
 		href?: string | null;
 	} = $props();
 
-	// the column the ratios are taken against while the pointer is over its bar,
-	// otherwise the best in the row, as in the tables
-	let hovered: string | null = $state(null);
+	// the column the ratios are taken against: the bar a mouse is over, else the one
+	// clicked or tapped, else the best in the row, as in the tables
+	const pointer: BenchmarkPointer<string> = new BenchmarkPointer();
+
+	// the column of the bar an event is on, where the bar has a ratio
+	const to_column = (event: Event): string | null =>
+		(event.target as Element).closest<HTMLElement>('[data-column]')?.dataset.column ?? null;
 
 	const columns_by_id = $derived(new Map(columns.map((column) => [column.id, column])));
 	// best first, which hovering leaves as it is: the numbers don't change, only the ratios
@@ -49,7 +54,7 @@
 	);
 	// the columns the bars are scaled without, each drawn cut where it is past the rest
 	const off_scale = $derived(to_off_scale(columns, about));
-	const bars = $derived(to_matrix_bars(row, ranked, hovered, off_scale));
+	const bars = $derived(to_matrix_bars(row, ranked, pointer.anchor, off_scale));
 	const cut = $derived(bars.filter((bar) => bar.cut));
 	const level = $derived(bars.some((bar) => bar.ratio?.level === 'spread'));
 	// the pairs level with each other and not with the baseline, which no ratio marks
@@ -73,9 +78,9 @@
 		<p><small>{row.empty}</small></p>
 	{:else}
 		<!-- a table to assistive tech: each row is one library, its cells the name, the
-			number, and the ratio; the bar only repeats the number, so it is hidden. Hovering
-			a bar re-baselines the ratios on it, a pointer affordance over numbers that are
-			all shown regardless -->
+			number, and the ratio; the bar only repeats the number, so it is hidden. A mouse
+			over a bar re-baselines the ratios on it and a click or a tap pins it, a pointer
+			affordance over numbers that are all shown regardless -->
 		<div
 			class="bars"
 			role="table"
@@ -83,10 +88,11 @@
 			onpointerover={(event) => {
 				// one delegated listener: the bar under the pointer names its column, and one
 				// without a ratio names none, so the baseline stays where it was
-				const target = (event.target as Element).closest<HTMLElement>('[data-column]');
-				if (target) hovered = target.dataset.column!;
+				const column = to_column(event);
+				if (column !== null) pointer.over(event, column);
 			}}
-			onpointerleave={() => (hovered = null)}
+			onpointerleave={(event) => pointer.leave(event)}
+			onclick={(event) => pointer.click(to_column(event))}
 		>
 			{#each bars as bar (bar.column)}
 				{@const column = columns_by_id.get(bar.column)!}
@@ -175,6 +181,12 @@
 	}
 	.bar-row.missing {
 		opacity: 0.6;
+	}
+	/* a bar the ratios can be taken against: a mouse over it does, and a click keeps it.
+	 * `manipulation` lets a tap through without waiting to see if it is a double tap */
+	.bar-row[data-column] {
+		cursor: pointer;
+		touch-action: manipulation;
 	}
 	.bar-row:global(.benchmarks-anchor) {
 		background-color: var(--ink_05);
