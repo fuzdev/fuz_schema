@@ -147,7 +147,8 @@
 			{@const group_open = !group_folds || opened.has(group.key)}
 			<!-- a mouse over a cell re-baselines its row on it, and leaving the group restores
 				every row's own best, or the cell clicked or tapped, which stays: a pointer
-				affordance over numbers that are all shown regardless -->
+				affordance over numbers that are all shown regardless, so it has no keyboard path -->
+			<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 			<tbody
 				onpointerover={(event) => pointer.over(event, to_cell(event))}
 				onpointerleave={(event) => pointer.leave(event)}

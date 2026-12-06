@@ -80,7 +80,8 @@
 		<!-- a table to assistive tech: each row is one library, its cells the name, the
 			number, and the ratio; the bar only repeats the number, so it is hidden. A mouse
 			over a bar re-baselines the ratios on it and a click or a tap pins it, a pointer
-			affordance over numbers that are all shown regardless -->
+			affordance over numbers that are all shown regardless, so it has no keyboard path -->
+		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 		<div
 			class="bars"
 			role="table"
