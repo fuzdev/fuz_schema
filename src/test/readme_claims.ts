@@ -276,11 +276,16 @@ const to_geomeans = (
 	};
 };
 
+// whether two geometric means are a close call, the greater within the margin of the lesser
+const means_are_about_equal = (a: number, b: number): boolean =>
+	Math.max(a / b, b / a) <= README_CLAIMS_ABOUT_EQUAL;
+
 /**
  * Checks which way the geometric means of this library's time and another's
  * run, over the rows of an input both have a figure of and neither has at the
  * call floor. The two must differ: means whose bands overlap bear out neither
- * direction.
+ * direction, and neither do means within `README_CLAIMS_ABOUT_EQUAL` of each
+ * other, which a sentence calls about equal.
  *
  * @param faster - whether `subject` is claimed to be the faster of the two
  * @param subject - the mode of this library the claim is of
@@ -296,6 +301,10 @@ const check_geomean = (
 	if (typeof means === 'string') return means;
 	if (means.level) {
 		return `on ${input} rows the geometric means of ${subject} and ${other} are inside each other's bands, at ${means.ratio} times: neither is the faster`;
+	}
+	// a close call has no direction, whichever way it runs and however narrow its bands
+	if (means_are_about_equal(means.ours, means.theirs)) {
+		return `on ${input} rows ${subject} takes ${means.ratio} times what ${other} does, as a geometric mean: the two are about equal, and neither is the faster`;
 	}
 	return means.ours < means.theirs === faster
 		? null
@@ -321,7 +330,7 @@ const check_geomean_is_about_equal = (
 ): string | null => {
 	const means = to_geomeans(results, input, other, subject);
 	if (typeof means === 'string') return means;
-	return Math.max(means.ours / means.theirs, means.theirs / means.ours) <= README_CLAIMS_ABOUT_EQUAL
+	return means_are_about_equal(means.ours, means.theirs)
 		? null
 		: `on ${input} rows ${subject} takes ${means.ratio} times what ${other} does, as a geometric mean: the two are not about equal`;
 };
@@ -406,10 +415,19 @@ export const README_CLAIMS_COMPILED_FEWER_BYTES_ON_INVALID: ReadonlyArray<string
 export const README_CLAIMS_COMPILED_STARTS_SLOWER_THAN: ReadonlyArray<string> = ['valita'];
 
 /**
- * The libraries a claim that another is faster on some scenario says so of a
- * guard alone, where it says so of the rest on valid input too.
+ * The inputs the claim of Zod and Valita says each is faster on some scenario
+ * of.
  */
-export const README_CLAIMS_GUARD_ONLY_FASTER_ON_SOME: ReadonlyArray<string> = ['valita'];
+export const README_CLAIMS_FASTER_ON_SOME: Readonly<Record<string, ReadonlyArray<TimeInput>>> = {
+	zod: ['valid', 'guard'],
+	valita: ['guard', 'invalid']
+};
+
+/**
+ * The libraries the claim of the compiled mode against ArkType and precompiled
+ * ArkType says are about equal to it as a guard too, where it is of the rest on valid input alone.
+ */
+export const README_CLAIMS_ABOUT_EQUAL_AS_A_GUARD: ReadonlyArray<string> = ['arktype_aot'];
 
 /**
  * The libraries the claim of ArkType on invalid input says are faster with
@@ -454,6 +472,40 @@ const to_bundle_rows = (
 		...data.rows.map((row) => ({ name: row.scenario, libs: row.libs })),
 		{ name: 'every scenario together', libs: data.all }
 	];
+};
+
+/**
+ * Checks that `other`'s gzipped bundle is under `subject`'s for most scenarios,
+ * each in a bundle of its own, and over it for all of them in one bundle: a
+ * library whose code grows with each schema, set against one that carries its
+ * code once.
+ */
+const check_smaller_alone_and_larger_together = (
+	results: BenchmarkResults,
+	other: string,
+	subject: string
+): string | null => {
+	const data = to_section_data(results, 'bundle');
+	if (!data) return 'the file has no bundle sizes';
+	let compared = 0;
+	let smaller = 0;
+	for (const row of data.rows) {
+		const ours = row.libs[subject];
+		const theirs = row.libs[other];
+		if (!ours || !theirs) continue;
+		compared++;
+		if (theirs.gzip < ours.gzip) smaller++;
+	}
+	if (!compared) return `no row has a gzipped bundle of both ${subject} and ${other}`;
+	if (smaller * 2 <= compared) {
+		return `${other}'s gzipped bundle is under ${subject}'s on ${smaller} of ${compared} scenarios, which is not most`;
+	}
+	const ours = data.all[subject];
+	const theirs = data.all[other];
+	if (!ours || !theirs) return `no bundle of every scenario for both ${subject} and ${other}`;
+	return theirs.gzip > ours.gzip
+		? null
+		: `${other}'s gzipped bundle of every scenario together is not over ${subject}'s`;
 };
 
 // the rows of a cold start a claim reads, of both forms of entry: a first parse and a hundredth
@@ -590,7 +642,11 @@ const check_harvest_set = (
 	if (!mean || mean.empty !== null || ours?.kind !== 'value' || theirs?.kind !== 'value') {
 		return `${view.name}: no document has a time of both ${subject} and ${other}`;
 	}
-	if (matrix_values_are_level(ours, theirs) || !(ours.value < theirs.value)) {
+	if (
+		matrix_values_are_level(ours, theirs) ||
+		means_are_about_equal(ours.value, theirs.value) ||
+		!(ours.value < theirs.value)
+	) {
 		return `${view.name}: ${subject} is not faster than ${other} as a geometric mean`;
 	}
 	return check_fewer_bytes_on_every_row(
@@ -733,7 +789,7 @@ export const README_CLAIMS: ReadonlyArray<ReadmeClaim> = [
 	},
 	{
 		sentence:
-			"**On invalid input with its issues read,** it's faster than Valibot, Zod, and Zod Mini on every scenario.",
+			'**On invalid input with its issues read:** faster than Valibot, Zod, and Zod Mini on every scenario.',
 		others: ['valibot', 'zod', 'zod_mini'],
 		check: (results, others, subject) =>
 			check_faster_on_every_row(to_time_rows(results, 'issues'), others, subject)
@@ -846,7 +902,7 @@ export const README_CLAIMS: ReadonlyArray<ReadmeClaim> = [
 	},
 	{
 		sentence:
-			'**Compiled against Sury:** about equal on valid input and as a guard, as geometric means over the scenarios, and faster on invalid input.',
+			'**Compiled against Sury:** about equal on valid input and as a guard, and faster on invalid input, each as a geometric mean over the scenarios.',
 		subject: COMPILED,
 		others: ['sury'],
 		check: (results, others, subject) =>
@@ -857,10 +913,18 @@ export const README_CLAIMS: ReadonlyArray<ReadmeClaim> = [
 	},
 	{
 		sentence:
-			'**Compiled against ArkType and precompiled ArkType:** about equal to both on valid input, as a geometric mean over the scenarios.',
+			'**Compiled against ArkType and precompiled ArkType:** about equal to both on valid input, and to precompiled ArkType as a guard, as geometric means over the scenarios.',
 		subject: COMPILED,
 		others: ['arktype', 'arktype_aot'],
-		check: about_equal(['valid'])
+		check: (results, others, subject) =>
+			first_failure([
+				about_equal(['valid'])(results, others, subject),
+				about_equal(['guard'])(
+					results,
+					others.filter((other) => README_CLAIMS_ABOUT_EQUAL_AS_A_GUARD.includes(other)),
+					subject
+				)
+			])
 	},
 	{
 		sentence:
@@ -952,15 +1016,12 @@ export const README_CLAIMS: ReadonlyArray<ReadmeClaim> = [
 	},
 	{
 		sentence:
-			'**Zod** is faster than this library as it is imported on at least one scenario of valid input and on at least one as a guard, and **Valita** on at least one as a guard.',
+			'**Zod** is faster than this library as it is imported on at least one scenario of valid input and on at least one as a guard, and **Valita** on at least one as a guard and on at least one of invalid input.',
 		others: ['zod', 'valita'],
 		check: (results, others, subject) =>
 			first_failure(
 				others.flatMap((other) =>
-					(README_CLAIMS_GUARD_ONLY_FASTER_ON_SOME.includes(other)
-						? (['guard'] as const)
-						: (['valid', 'guard'] as const)
-					).map((input) =>
+					(README_CLAIMS_FASTER_ON_SOME[other] ?? []).map((input) =>
 						check_other_faster_on_some_row(to_time_rows(results, input), other, subject)
 					)
 				)
@@ -1010,27 +1071,30 @@ export const README_CLAIMS: ReadonlyArray<ReadmeClaim> = [
 	},
 	{
 		sentence:
-			'**Precompiled ArkType,** whose validators are written as the program is built, has a smaller bundle than the compiled mode on at least one scenario, and a quicker cold start, bundled, to a first parse and to a hundredth, and less memory held, on every scenario measured.',
+			'**Sury against the compiled mode** refuses invalid input faster on at least one scenario.',
+		subject: COMPILED,
+		others: ['sury'],
+		check: (results, others, subject) =>
+			first_failure(
+				others.map((other) =>
+					check_other_faster_on_some_row(to_time_rows(results, 'invalid'), other, subject)
+				)
+			)
+	},
+	{
+		sentence:
+			'**Precompiled ArkType,** whose validators are written as the program is built, has a smaller bundle than the compiled mode on most scenarios, each alone, though a larger one of all of them together, and a quicker cold start, bundled, to a first parse and to a hundredth, and less memory held, on every scenario measured.',
 		subject: COMPILED,
 		others: ['arktype_aot'],
-		check: (results, others, subject) => {
-			const bundles = to_bundle_rows(results);
-			if (typeof bundles === 'string') return bundles;
-			return first_failure(
+		check: (results, others, subject) =>
+			first_failure(
 				others.flatMap((other) => [
-					bundles.some((row) => {
-						const ours = row.libs[subject];
-						const theirs = row.libs[other];
-						return !!ours && !!theirs && theirs.gzip < ours.gzip;
-					})
-						? null
-						: `no row has ${other}'s gzipped bundle under ${subject}'s`,
+					check_smaller_alone_and_larger_together(results, other, subject),
 					// the other way round: the library named is the faster, where it has a figure
 					check_faster_on_every_row(to_coldstart_rows(results), [subject], other),
 					check_fewer_bytes_on_every_row(to_held_group(results), 'retained heap', [subject], other)
 				])
-			);
-		}
+			)
 	},
 	{
 		sentence:

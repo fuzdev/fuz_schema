@@ -4,13 +4,14 @@ import {
 	README_CLAIMS,
 	README_CLAIMS_CLOSE,
 	README_CLAIMS_ABOUT_EQUAL,
+	README_CLAIMS_ABOUT_EQUAL_AS_A_GUARD,
 	README_CLAIMS_COMPILED_FEWER_BYTES_ON_INVALID,
 	README_CLAIMS_COMPILED_STARTS_SLOWER_THAN,
 	README_CLAIMS_COMPILED_SUBJECT,
 	README_CLAIMS_EVERY_OTHER,
 	README_CLAIMS_COLDSTART_FORMS,
 	README_CLAIMS_GENERATORS,
-	README_CLAIMS_GUARD_ONLY_FASTER_ON_SOME,
+	README_CLAIMS_FASTER_ON_SOME,
 	README_CLAIMS_INTERPRETERS,
 	README_CLAIMS_RECURSIVE_SCENARIO,
 	README_CLAIMS_OPEN,
@@ -171,7 +172,7 @@ const FLIPS: Array<[starts: string, change: (results: BenchmarkResults, lib: str
 	// one row is enough, and so is a gap that is inside the two spreads together
 	['**On invalid input:**', (results, lib) => level_a_row(results, 'invalid', lib)],
 	[
-		'**On invalid input with its issues read,**',
+		'**On invalid input with its issues read:**',
 		(results, lib) => level_a_row(results, 'issues', lib)
 	],
 	// about equal made three times apart
@@ -286,6 +287,11 @@ const FLIPS: Array<[starts: string, change: (results: BenchmarkResults, lib: str
 	],
 	[
 		'**ArkType and precompiled ArkType against the compiled mode**',
+		(results, lib) => scale_times(results, 'invalid', lib, 3, README_CLAIMS_COMPILED_SUBJECT)
+	],
+	// said to be faster on some scenario of invalid input, made slower on every one
+	[
+		'**Sury against the compiled mode**',
 		(results, lib) => scale_times(results, 'invalid', lib, 3, README_CLAIMS_COMPILED_SUBJECT)
 	],
 	[
@@ -727,11 +733,14 @@ describe('the claims', () => {
 
 	test('a library said to be faster on some scenario fails the claim when it is faster on none', () => {
 		const claim = README_CLAIMS.find((c) => c.sentence.startsWith('**Zod**'))!;
-		assert.deepStrictEqual(README_CLAIMS_GUARD_ONLY_FASTER_ON_SOME, ['valita']);
-		for (const input of ['valid', 'guard'] as const) {
+		assert.deepStrictEqual(README_CLAIMS_FASTER_ON_SOME, {
+			zod: ['valid', 'guard'],
+			valita: ['guard', 'invalid']
+		});
+		for (const input of ['valid', 'guard', 'invalid'] as const) {
 			for (const lib of to_claim_others(claim, load_fixture())) {
-				// Valita is said to be faster on some scenario as a guard alone
-				if (input === 'valid' && README_CLAIMS_GUARD_ONLY_FASTER_ON_SOME.includes(lib)) {
+				// each library is said to be faster on some scenario of its own inputs alone
+				if (!README_CLAIMS_FASTER_ON_SOME[lib]!.includes(input)) {
 					const results = load_fixture();
 					scale_times(results, input, lib, 3);
 					assert.strictEqual(check_readme_claim(claim, results), null, lib);
@@ -751,6 +760,74 @@ describe('the claims', () => {
 		const results = load_fixture();
 		scale_times(results, 'valid', 'typebox', 1.5, README_CLAIMS_COMPILED_SUBJECT);
 		assert.include(check_readme_claim(typebox, results, ['typebox']), 'no row has typebox faster');
+	});
+
+	test('a mean that is about equal bears out no direction, however narrow its bands', () => {
+		const inside = README_CLAIMS_ABOUT_EQUAL * 0.98;
+		const outside = README_CLAIMS_ABOUT_EQUAL * 1.05;
+		for (const [starts, lib, input, subject, slower] of [
+			['**On valid input:**', 'valibot', 'valid', README_CLAIMS_SUBJECT, true],
+			['**Compiled as a guard:**', 'arktype', 'guard', README_CLAIMS_COMPILED_SUBJECT, true],
+			['**TypeBox,**', 'typebox', 'invalid', README_CLAIMS_SUBJECT, false]
+		] as const) {
+			const claim = README_CLAIMS.find((c) => c.sentence.startsWith(starts))!;
+			// the library the way the sentence says, and just inside the margin
+			const close = load_fixture();
+			scale_times(close, input, lib, slower ? inside : 1 / inside, subject);
+			assert.include(check_readme_claim(claim, close, [lib]), 'the two are about equal', starts);
+			// and just past it
+			const apart = load_fixture();
+			scale_times(apart, input, lib, slower ? outside : 1 / outside, subject);
+			assert.strictEqual(check_readme_claim(claim, apart, [lib]), null, starts);
+		}
+	});
+
+	test("a consumer's schemas are not faster where the mean is about equal", () => {
+		const claim = README_CLAIMS.find((c) => c.sentence.startsWith("**On a consumer's schemas,**"))!;
+		const results = load_fixture();
+		const set = to_measured(results, 'harvest').sets.find((s) => s.reference === 'valibot')!;
+		// Valibot's time of each document made this library's and a fifth more, inside the margin
+		for (const row of set.rows) {
+			const ours = row.sides[README_CLAIMS_SUBJECT]!.time;
+			if ('none' in ours) continue;
+			row.sides.valibot!.time = { ...ours, ns: ours.ns * 1.2, batch_ns: ours.batch_ns * 1.2 };
+		}
+		assert.include(check_readme_claim(claim, results), 'not faster than valibot');
+	});
+
+	test('precompiled ArkType is about equal to the compiled mode as a guard too, and ArkType is not asked', () => {
+		const claim = README_CLAIMS.find((c) =>
+			c.sentence.startsWith('**Compiled against ArkType and precompiled ArkType:**')
+		)!;
+		assert.deepStrictEqual(README_CLAIMS_ABOUT_EQUAL_AS_A_GUARD, ['arktype_aot']);
+		for (const lib of to_claim_others(claim, load_fixture())) {
+			const results = load_fixture();
+			scale_times(results, 'guard', lib, 3, README_CLAIMS_COMPILED_SUBJECT);
+			const failure = check_readme_claim(claim, results);
+			if (README_CLAIMS_ABOUT_EQUAL_AS_A_GUARD.includes(lib)) {
+				assert.include(failure, 'the two are not about equal', lib);
+			} else {
+				assert.strictEqual(failure, null, lib);
+			}
+		}
+	});
+
+	test("precompiled ArkType's bundle is the smaller on most scenarios alone and the larger of all together", () => {
+		const claim = README_CLAIMS.find((c) => c.sentence.startsWith('**Precompiled ArkType,**'))!;
+		const mode = README_CLAIMS_COMPILED_SUBJECT;
+		// smaller on half the scenarios is not most
+		const half = load_fixture();
+		const rows = to_measured(half, 'bundle').rows;
+		rows.forEach((row, i) => {
+			row.libs.arktype_aot!.gzip = row.libs[mode]!.gzip + (i * 2 < rows.length ? -1 : 1);
+		});
+		if (rows.length % 2) rows[0]!.libs.arktype_aot!.gzip = rows[0]!.libs[mode]!.gzip + 1;
+		assert.include(check_readme_claim(claim, half), 'which is not most');
+		// and smaller of all of them together is not the larger
+		const together = load_fixture();
+		const { all } = to_measured(together, 'bundle');
+		all.arktype_aot!.gzip = all[mode]!.gzip - 1;
+		assert.include(check_readme_claim(claim, together), 'every scenario together');
 	});
 
 	test('the library Valita is said to allocate fewer bytes than is this one, on every row of invalid input and on one of valid', () => {

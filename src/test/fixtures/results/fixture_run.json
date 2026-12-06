@@ -786,9 +786,9 @@
 					"brotli": 45540
 				},
 				"arktype_aot": {
-					"minified": 11960,
-					"gzip": 4600,
-					"brotli": 4140
+					"minified": 27560,
+					"gzip": 10600,
+					"brotli": 9540
 				}
 			},
 			"library": {
@@ -1061,7 +1061,7 @@
 						},
 						"sury": {
 							"valid_bytes": 1,
-							"invalid_bytes": 40,
+							"invalid_bytes": 52,
 							"create_bytes": 1800,
 							"create_ns": 270,
 							"interned": false
@@ -1143,7 +1143,7 @@
 						},
 						"sury": {
 							"valid_bytes": 5,
-							"invalid_bytes": 200,
+							"invalid_bytes": 260,
 							"create_bytes": 4800,
 							"create_ns": 720,
 							"interned": false
@@ -1225,7 +1225,7 @@
 						},
 						"sury": {
 							"valid_bytes": 459,
-							"invalid_bytes": 18000,
+							"invalid_bytes": 23400,
 							"create_bytes": 5700,
 							"create_ns": 855,
 							"interned": false
@@ -1307,7 +1307,7 @@
 						},
 						"sury": {
 							"valid_bytes": 77,
-							"invalid_bytes": 3000,
+							"invalid_bytes": 3900,
 							"create_bytes": 10200,
 							"create_ns": 1530,
 							"interned": false
@@ -1389,7 +1389,7 @@
 						},
 						"sury": {
 							"valid_bytes": 92,
-							"invalid_bytes": 3600,
+							"invalid_bytes": 4680,
 							"create_bytes": 13200,
 							"create_ns": 1980,
 							"interned": false
@@ -3042,10 +3042,10 @@
 							"spread": 0.03
 						},
 						"sury": {
-							"ns": 40,
-							"batch_ns": 38,
-							"min_ns": 38.8,
-							"max_ns": 41.2,
+							"ns": 52,
+							"batch_ns": 49.4,
+							"min_ns": 50.44,
+							"max_ns": 53.56,
 							"spread": 0.03
 						},
 						"arktype": {
@@ -3076,10 +3076,10 @@
 							"spread": 0.03
 						},
 						"fuz_schema_compiled": {
-							"ns": 3.3,
-							"batch_ns": 3.14,
-							"min_ns": 3.2,
-							"max_ns": 3.4,
+							"ns": 2.6,
+							"batch_ns": 2.47,
+							"min_ns": 2.52,
+							"max_ns": 2.68,
 							"spread": 0.03
 						},
 						"valibot": {
@@ -3125,10 +3125,10 @@
 							"spread": 0.03
 						},
 						"sury": {
-							"ns": 6.6,
-							"batch_ns": 6.27,
-							"min_ns": 6.4,
-							"max_ns": 6.8,
+							"ns": 5,
+							"batch_ns": 4.75,
+							"min_ns": 4.85,
+							"max_ns": 5.15,
 							"spread": 0.03
 						},
 						"arktype": {
@@ -3139,10 +3139,10 @@
 							"spread": 0.03
 						},
 						"arktype_aot": {
-							"ns": 7.6,
-							"batch_ns": 7.22,
-							"min_ns": 7.37,
-							"max_ns": 7.83,
+							"ns": 5.1,
+							"batch_ns": 4.84,
+							"min_ns": 4.95,
+							"max_ns": 5.25,
 							"spread": 0.03
 						}
 					}
@@ -3208,10 +3208,10 @@
 							"spread": 0.03
 						},
 						"sury": {
-							"ns": 40,
-							"batch_ns": 38,
-							"min_ns": 38.8,
-							"max_ns": 41.2,
+							"ns": 52,
+							"batch_ns": 49.4,
+							"min_ns": 50.44,
+							"max_ns": 53.56,
 							"spread": 0.03
 						},
 						"arktype": {
@@ -3374,10 +3374,10 @@
 							"spread": 0.03
 						},
 						"sury": {
-							"ns": 200,
-							"batch_ns": 190,
-							"min_ns": 194,
-							"max_ns": 206,
+							"ns": 260,
+							"batch_ns": 247,
+							"min_ns": 252.2,
+							"max_ns": 267.8,
 							"spread": 0.03
 						},
 						"arktype": {
@@ -3408,10 +3408,10 @@
 							"spread": 0.03
 						},
 						"fuz_schema_compiled": {
-							"ns": 16.5,
-							"batch_ns": 15.67,
-							"min_ns": 16,
-							"max_ns": 17,
+							"ns": 13,
+							"batch_ns": 12.35,
+							"min_ns": 12.61,
+							"max_ns": 13.39,
 							"spread": 0.03
 						},
 						"valibot": {
@@ -3457,10 +3457,10 @@
 							"spread": 0.03
 						},
 						"sury": {
-							"ns": 33,
-							"batch_ns": 31.35,
-							"min_ns": 32.01,
-							"max_ns": 33.99,
+							"ns": 25,
+							"batch_ns": 23.75,
+							"min_ns": 24.25,
+							"max_ns": 25.75,
 							"spread": 0.03
 						},
 						"arktype": {
@@ -3471,10 +3471,10 @@
 							"spread": 0.03
 						},
 						"arktype_aot": {
-							"ns": 38,
-							"batch_ns": 36.1,
-							"min_ns": 36.86,
-							"max_ns": 39.14,
+							"ns": 25.5,
+							"batch_ns": 24.22,
+							"min_ns": 24.73,
+							"max_ns": 26.27,
 							"spread": 0.03
 						}
 					}
@@ -3540,10 +3540,10 @@
 							"spread": 0.03
 						},
 						"sury": {
-							"ns": 200,
-							"batch_ns": 190,
-							"min_ns": 194,
-							"max_ns": 206,
+							"ns": 260,
+							"batch_ns": 247,
+							"min_ns": 252.2,
+							"max_ns": 267.8,
 							"spread": 0.03
 						},
 						"arktype": {
@@ -3706,10 +3706,10 @@
 							"spread": 0.03
 						},
 						"sury": {
-							"ns": 18000,
-							"batch_ns": 17100,
-							"min_ns": 17460,
-							"max_ns": 18540,
+							"ns": 10800,
+							"batch_ns": 10260,
+							"min_ns": 10476,
+							"max_ns": 11124,
 							"spread": 0.03
 						},
 						"arktype": {
@@ -3740,10 +3740,10 @@
 							"spread": 0.03
 						},
 						"fuz_schema_compiled": {
-							"ns": 1485,
-							"batch_ns": 1410.75,
-							"min_ns": 1440.45,
-							"max_ns": 1529.55,
+							"ns": 1170,
+							"batch_ns": 1111.5,
+							"min_ns": 1134.9,
+							"max_ns": 1205.1,
 							"spread": 0.03
 						},
 						"valibot": {
@@ -3789,10 +3789,10 @@
 							"spread": 0.03
 						},
 						"sury": {
-							"ns": 2970,
-							"batch_ns": 2821.5,
-							"min_ns": 2880.9,
-							"max_ns": 3059.1,
+							"ns": 2250,
+							"batch_ns": 2137.5,
+							"min_ns": 2182.5,
+							"max_ns": 2317.5,
 							"spread": 0.03
 						},
 						"arktype": {
@@ -3803,10 +3803,10 @@
 							"spread": 0.03
 						},
 						"arktype_aot": {
-							"ns": 3420,
-							"batch_ns": 3249,
-							"min_ns": 3317.4,
-							"max_ns": 3522.6,
+							"ns": 2295,
+							"batch_ns": 2180.25,
+							"min_ns": 2226.15,
+							"max_ns": 2363.85,
 							"spread": 0.03
 						}
 					}
@@ -3872,10 +3872,10 @@
 							"spread": 0.03
 						},
 						"sury": {
-							"ns": 18000,
-							"batch_ns": 17100,
-							"min_ns": 17460,
-							"max_ns": 18540,
+							"ns": 10800,
+							"batch_ns": 10260,
+							"min_ns": 10476,
+							"max_ns": 11124,
 							"spread": 0.03
 						},
 						"arktype": {
@@ -4032,10 +4032,10 @@
 							"spread": 0.03
 						},
 						"sury": {
-							"ns": 3000,
-							"batch_ns": 2850,
-							"min_ns": 2910,
-							"max_ns": 3090,
+							"ns": 3900,
+							"batch_ns": 3705,
+							"min_ns": 3783,
+							"max_ns": 4017,
 							"spread": 0.03
 						},
 						"arktype": {
@@ -4112,10 +4112,10 @@
 							"spread": 0.03
 						},
 						"sury": {
-							"ns": 495,
-							"batch_ns": 470.25,
-							"min_ns": 480.15,
-							"max_ns": 509.85,
+							"ns": 375,
+							"batch_ns": 356.25,
+							"min_ns": 363.75,
+							"max_ns": 386.25,
 							"spread": 0.03
 						},
 						"arktype": {
@@ -4126,10 +4126,10 @@
 							"spread": 0.03
 						},
 						"arktype_aot": {
-							"ns": 570,
-							"batch_ns": 541.5,
-							"min_ns": 552.9,
-							"max_ns": 587.1,
+							"ns": 382.5,
+							"batch_ns": 363.38,
+							"min_ns": 371.02,
+							"max_ns": 393.98,
 							"spread": 0.03
 						}
 					}
@@ -4192,10 +4192,10 @@
 							"spread": 0.03
 						},
 						"sury": {
-							"ns": 3000,
-							"batch_ns": 2850,
-							"min_ns": 2910,
-							"max_ns": 3090,
+							"ns": 3900,
+							"batch_ns": 3705,
+							"min_ns": 3783,
+							"max_ns": 4017,
 							"spread": 0.03
 						},
 						"arktype": {
@@ -4358,10 +4358,10 @@
 							"spread": 0.03
 						},
 						"sury": {
-							"ns": 3600,
-							"batch_ns": 3420,
-							"min_ns": 3492,
-							"max_ns": 3708,
+							"ns": 4680,
+							"batch_ns": 4446,
+							"min_ns": 4539.6,
+							"max_ns": 4820.4,
 							"spread": 0.03
 						},
 						"arktype": {
@@ -4392,10 +4392,10 @@
 							"spread": 0.03
 						},
 						"fuz_schema_compiled": {
-							"ns": 297,
-							"batch_ns": 282.15,
-							"min_ns": 288.09,
-							"max_ns": 305.91,
+							"ns": 234,
+							"batch_ns": 222.3,
+							"min_ns": 226.98,
+							"max_ns": 241.02,
 							"spread": 0.03
 						},
 						"valibot": {
@@ -4441,10 +4441,10 @@
 							"spread": 0.03
 						},
 						"sury": {
-							"ns": 594,
-							"batch_ns": 564.3,
-							"min_ns": 576.18,
-							"max_ns": 611.82,
+							"ns": 450,
+							"batch_ns": 427.5,
+							"min_ns": 436.5,
+							"max_ns": 463.5,
 							"spread": 0.03
 						},
 						"arktype": {
@@ -4455,10 +4455,10 @@
 							"spread": 0.03
 						},
 						"arktype_aot": {
-							"ns": 684,
-							"batch_ns": 649.8,
-							"min_ns": 663.48,
-							"max_ns": 704.52,
+							"ns": 459,
+							"batch_ns": 436.05,
+							"min_ns": 445.23,
+							"max_ns": 472.77,
 							"spread": 0.03
 						}
 					}
@@ -4524,10 +4524,10 @@
 							"spread": 0.03
 						},
 						"sury": {
-							"ns": 3600,
-							"batch_ns": 3420,
-							"min_ns": 3492,
-							"max_ns": 3708,
+							"ns": 4680,
+							"batch_ns": 4446,
+							"min_ns": 4539.6,
+							"max_ns": 4820.4,
 							"spread": 0.03
 						},
 						"arktype": {

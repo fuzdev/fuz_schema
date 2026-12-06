@@ -227,7 +227,7 @@ describe("what qualifies a library's figure is on the page as text, where the fi
 });
 
 describe('a chart and a table mark what is not a difference', () => {
-	// without the compiled mode, which leads the fixture's guards, so TypeBox and compiled Zod,
+	// without the compiled mode, which leads the fixture's guards, so Sury and precompiled ArkType,
 	// level with each other, are the best of a guard
 	const results = load_fixture_without_compiled();
 	const columns = to_lib_columns(results.meta.libs);
@@ -360,8 +360,8 @@ describe('a chart and a table mark what is not a difference', () => {
 		assert.lengthOf(ratios, columns.length);
 		const level = ratios.filter((ratio) => ratio.text.startsWith('≈'));
 		const differs = ratios.filter((ratio) => /^\d/.test(ratio.text));
-		// the fixture's TypeBox and compiled Zod, the least of them among the level
-		assert.deepStrictEqual(level.map((ratio) => ratio.text).sort(), ['≈1.00×', '≈1.05×']);
+		// the fixture's Sury and precompiled ArkType, the least of them among the level
+		assert.deepStrictEqual(level.map((ratio) => ratio.text).sort(), ['≈1.00×', '≈1.02×']);
 		assert.isAbove(differs.length, 0);
 		for (const ratio of level) assert.include(ratio.tag, RATIO_LEVEL_COLOR, ratio.text);
 		for (const ratio of differs) assert.match(ratio.tag, /style="[^"]*color:/, ratio.text);

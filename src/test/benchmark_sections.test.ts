@@ -270,12 +270,12 @@ describe('to_time_groups', () => {
 	});
 
 	test('two means whose bands overlap are level, and are not ranked', () => {
-		// the fixture makes TypeBox and compiled Zod level as guards, the best but for this
+		// the fixture makes Sury and precompiled ArkType level as guards, the best but for this
 		// library's compiled mode
 		const mean = find_row(groups, 'time:guard');
 		const ratios = to_matrix_ratios(mean, LIBS_INTERPRETED, null);
-		assert.ok(ratios.typebox!.baseline);
-		assert.strictEqual(ratios.zod_compiled!.level, 'spread');
+		assert.ok(ratios.sury!.baseline);
+		assert.strictEqual(ratios.arktype_aot!.level, 'spread');
 		assert.strictEqual(ratios.zod!.level, null);
 		assert.strictEqual(ratios.fuz_schema!.level, null);
 		// with every pass of a row the same, the means are exact and the same gap is a difference
@@ -290,7 +290,7 @@ describe('to_time_groups', () => {
 			LIBS_INTERPRETED,
 			null
 		);
-		assert.strictEqual(of_exact.zod_compiled!.level, null);
+		assert.strictEqual(of_exact.arktype_aot!.level, null);
 	});
 
 	test('a row carries its spread, so a gap inside it is not a difference', () => {

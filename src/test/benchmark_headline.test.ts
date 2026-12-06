@@ -90,8 +90,8 @@ describe('to_headline_charts', () => {
 				assert.isBelow(entry.band.low, entry.band.high, `${title} ${column}`);
 			}
 		}
-		// the fixture's TypeBox and compiled Zod are level as guards, the best but for the compiled
-		// mode: the bars say so
+		// the fixture's Sury and precompiled ArkType are level as guards, the best but for the
+		// compiled mode: the bars say so
 		const guard = charts.find((chart) => chart.title === 'Answering only whether it matches')!;
 		const bars = to_matrix_bars(
 			guard.row,
@@ -99,8 +99,8 @@ describe('to_headline_charts', () => {
 			null
 		);
 		const of = (column: string) => bars.find((bar) => bar.column === column)!.ratio!;
-		assert.ok(of('typebox').baseline);
-		assert.strictEqual(of('zod_compiled').level, 'spread');
+		assert.ok(of('sury').baseline);
+		assert.strictEqual(of('arktype_aot').level, 'spread');
 		assert.strictEqual(of('fuz_schema').level, null);
 		// the bytes of a bundle are exact, so its figures have no band and every gap is a difference
 		const size = charts.find((chart) => chart.title === 'Bundle size')!;
@@ -200,6 +200,20 @@ describe('to_headline_charts', () => {
 			matrix_row_value(further.row, 'valibot'),
 			matrix_row_value(held.row, 'valibot')
 		);
+		// a library whose figure of a row is of one schema kept is not in the mean, and the
+		// rest keep their chart
+		const interned = load_fixture();
+		to_measured(interned, 'heap').rows[0]!.libs.arktype!.interned = true;
+		const of_interned = to_headline_charts(interned).find(
+			(chart) => chart.title === 'Memory per further schema'
+		)!;
+		assert.strictEqual(
+			matrix_row_value(of_interned.row, 'valibot'),
+			matrix_row_value(further.row, 'valibot')
+		);
+		const set_aside = matrix_row_entry(of_interned.row, 'arktype');
+		assert.ok(set_aside.kind === 'none' && set_aside.text === 'not ranked');
+		assert.include(set_aside.why, 'one schema kept');
 		// a file with no retained heap has neither
 		const without = load_fixture();
 		without.heap = { status: 'skipped', reason: 'left out' };

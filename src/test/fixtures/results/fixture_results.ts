@@ -23,7 +23,7 @@
  *
  * The factors bear out the README's claims, `src/test/readme_claims.ts`: each
  * library ahead or behind where a claim says it is, and Valita and Sury about
- * equal to the mode of their kind.
+ * equal to the mode of their kind on valid input and as a guard.
  *
  * `fixture_run.json` beside this is what it builds, written by
  * `update.task.ts`, and `src/test/results_schema.test.ts` fails when the file
@@ -74,7 +74,8 @@ const VALID: Factors = {
 };
 // this library compiled is level with the interpreter: each row inside its two spreads.
 // Valita is the faster of the libraries that interpret, and of the ones that generate
-// code only TypeBox's check is faster than this library compiled
+// code TypeBox's check, ArkType, and precompiled ArkType are faster than this library
+// compiled, and Sury on a list alone, by `ROW_FACTORS`
 const INVALID: Factors = {
 	fuz_schema: 1.5,
 	fuz_schema_compiled: 1.55,
@@ -84,27 +85,28 @@ const INVALID: Factors = {
 	zod_mini: 16,
 	typebox: 0.2,
 	valita: 1.3,
-	sury: 2,
+	// past the margin of about equal behind this library compiled, as a mean
+	sury: 2.6,
 	// a failed call of ArkType builds its errors when they are read, and these rows read none
 	arktype: 0.5,
 	arktype_aot: 0.45
 };
-// TypeBox and compiled Zod are level as guards: each row is inside its two spreads,
-// and so are the two means inside each other's bands
+// This library compiled is ahead of TypeBox and compiled Zod by more than the margin of
+// about equal, and Sury and precompiled ArkType are about equal to it, and level with each
+// other as means, the two bands inside each other, which the recursive scenario brings
+// them to: on any other row both are behind TypeBox
 const GUARD: Factors = {
 	fuz_schema: 1,
-	fuz_schema_compiled: 0.165,
+	fuz_schema_compiled: 0.13,
 	valibot: 6.5,
 	zod: 1.6,
 	zod_compiled: 0.19,
 	zod_mini: 4.3,
 	typebox: 0.18,
 	valita: 1.3,
-	// about equal to this library compiled as a mean, as it is on valid input, and past
-	// the two that are level as guards
-	sury: 0.33,
+	sury: 0.25,
 	arktype: 0.42,
-	arktype_aot: 0.38
+	arktype_aot: 0.255
 };
 // the invalid input again with the issues read: what a library that builds them in
 // its parse takes on `INVALID`, and more for one that works them out when they are read,
@@ -119,7 +121,7 @@ const ISSUES: Factors = {
 	zod_mini: 16,
 	typebox: 4,
 	valita: 2.6,
-	sury: 2,
+	sury: 2.6,
 	arktype: 1.8,
 	arktype_aot: 1
 };
@@ -182,8 +184,9 @@ const TYPES: Factors = {
  * Where a library's factor on one row is not its factor on the rest, by
  * scenario and input: a library that is the slower as a mean and the faster
  * on a row, as plain Zod is on a list and Valita on a string, and the recursive scenario, where
- * TypeBox is the slower on valid input and as a guard, and a flat object,
- * where TypeBox is faster than this library compiled.
+ * TypeBox is the slower on valid input and as a guard, a flat object,
+ * where TypeBox is faster than this library compiled, and a list of invalid
+ * input, where Sury is.
  */
 const ROW_FACTORS: Readonly<Record<string, Partial<Factors>>> = {
 	'string:valid': { valita: 0.8 },
@@ -191,6 +194,8 @@ const ROW_FACTORS: Readonly<Record<string, Partial<Factors>>> = {
 	'object_flat:valid': { fuz_schema_compiled: 0.3 },
 	'list:valid': { zod: 0.8 },
 	'list:guard': { zod: 0.8 },
+	'list:invalid': { sury: 1.2 },
+	'list:issues': { sury: 1.2 },
 	'type_json:valid': { typebox: 1.2 },
 	// compiled code is taken to gain least on the recursive scenario
 	'type_json:guard': { typebox: 1.2, zod: 1.25, fuz_schema_compiled: 1.15 }
@@ -537,7 +542,9 @@ const create_bundle = (): BenchmarkData['bundle'] => {
 			scenario: scenario.name,
 			libs: to_libs((lib) => to_sizes(scenario.bytes, lib))
 		})),
-		all: to_libs((lib) => to_sizes(3000, lib)),
+		// precompiled ArkType's validators are written for each schema, so its bundle of
+		// every scenario grows past this library compiled, which carries its compiler once
+		all: to_libs((lib) => to_sizes(lib === 'arktype_aot' ? 9000 : 3000, lib)),
 		library: {
 			measure: 'gzip',
 			parse: 170,
