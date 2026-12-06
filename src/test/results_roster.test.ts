@@ -233,10 +233,14 @@ describe('each kind of file renders', () => {
 			const charts = to_headline_charts(results);
 			assert.isAbove(charts.length, 0);
 			for (const chart of charts) {
+				// a number for every library, but one a chart sets aside and says why
 				for (const column of columns) {
-					assert.strictEqual(
-						matrix_row_entry(chart.row, column.id).kind,
-						'value',
+					const entry = matrix_row_entry(chart.row, column.id);
+					assert.ok(
+						entry.kind === 'value' ||
+							(chart.title === 'Memory per further schema' &&
+								entry.text === 'not ranked' &&
+								entry.why !== null),
 						`${chart.title} ${column.id}`
 					);
 				}

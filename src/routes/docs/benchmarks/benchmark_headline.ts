@@ -12,7 +12,7 @@
  */
 
 import type { BenchmarkFigureKind, BenchmarkResults } from '../../../benchmarks/results_schema.ts';
-import { to_geomean_row, type MatrixRow } from './benchmark_matrix.ts';
+import { matrix_row_entry, to_geomean_row, type MatrixRow } from './benchmark_matrix.ts';
 import {
 	COLDSTART_SUMMARY_STAGE,
 	TIME_INPUTS,
@@ -61,7 +61,11 @@ export const HEADLINE_COLDSTART_FORM = 'bundled';
  * library's own code, paid once, and the second is what an app of many
  * schemas pays for each. Each timed one is a geometric mean over the rows
  * every library has a figure of, and its note says how many of how many. A
- * figure the file holds no number for is left out.
+ * figure the file holds no number for is left out. What each further schema
+ * adds is a mean of the libraries whose figure can be ranked on every row: one
+ * marked as not comparable on some row, as a library that hands back the schema
+ * it built before is, is drawn with that reason in place of a bar, so the rest
+ * keep their chart.
  */
 export const to_headline_charts = (results: BenchmarkResults): Array<HeadlineChart> => {
 	const columns = results.meta.libs.map((lib) => lib.id);
@@ -131,10 +135,26 @@ export const to_headline_charts = (results: BenchmarkResults): Array<HeadlineCha
 	}
 
 	const further_group = to_heap_groups(results).find((group) => group.key === 'heap:further');
+	// the reason a library's figure is not ranked on some row, by library
+	const unranked = new Map<string, string>();
+	for (const row of further_group?.rows ?? []) {
+		for (const column of columns) {
+			const entry = matrix_row_entry(row, column);
+			if (entry.kind === 'value' && entry.unranked !== null) unranked.set(column, entry.unranked);
+		}
+	}
 	const further =
 		further_group &&
-		to_geomean_row(further_group.rows, columns, 'headline:memory_further', 'every scenario');
+		to_geomean_row(
+			further_group.rows,
+			columns.filter((column) => !unranked.has(column)),
+			'headline:memory_further',
+			'every scenario'
+		);
 	if (further_group && further) {
+		for (const [column, why] of unranked) {
+			further.entries[column] = { kind: 'none', text: 'not ranked', why };
+		}
 		charts.push({
 			row: further,
 			title: 'Memory per further schema',

@@ -62,8 +62,13 @@
 				{#each modes as { column, of } (column.id)}
 					{column.label} is {of.label} in another mode, and not another library.
 				{/each}
-				Each heading links to the rows behind its figure, and
-				<a href={resolve('/docs/benchmarks')}>the benchmarks page</a> says how each was measured.
+				The charts set every library side by side, and the libraries are of two kinds: some
+				interpret a schema, as fuz_schema does as it is imported, and some generate code for one, at
+				startup or as the program is built, which costs bytes and memory and runs faster after. The
+				<a href="https://github.com/fuzdev/fuz_schema#measurements">README's claims</a> set each
+				mode against the libraries of its kind. Each heading links to the rows behind its figure,
+				and <a href={resolve('/docs/benchmarks')}>the benchmarks page</a> says how each was
+				measured.
 			</p>
 			<div class="charts">
 				{#each benchmarks.charts as chart (chart.row.key)}
