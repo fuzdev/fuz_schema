@@ -4,7 +4,7 @@
 
 fuz_schema (`@fuzdev/fuz_schema`, [schema.fuz.dev](https://schema.fuz.dev/))
 is a schema validation library. It takes Valibot's strategy and pushes it on
-bundle size, speed, and memory with simpler internals. Its case is measured:
+bundle size, startup, memory, and speed with simpler internals. Its case is measured:
 the README's claims are held by a test to the published benchmark run,
 `results/latest.json`.
 

@@ -787,7 +787,7 @@ Each was checked against the installed library's source:
   it, as Zod's parser is what runs there, and says so under the mean: left
   out, the one real schema would be in no library's mean. That time is the
   lower of the two, so the stand-in favors `zod_compiled`. The survey and the
-  harvest leave such a row out of their means, as before (`compile_zod_root` in
+  harvest leave such a row out of their means (`compile_zod_root` in
   `zod_compile.ts` is the one test). The other benchmarks print a figure of
   it, and it is what it says: the bundle of `type_json` carries the compiler
   it can't use, cold start's import and create pay for the compiler and the
@@ -876,7 +876,7 @@ Each was checked against the installed library's source:
   `--no-compilation-cache`. On Node 26.13 that took creation time to about 4x
   for `fuz_schema_compiled`, 3x for `zod_compiled`, and 2.5x for TypeBox, as
   a geometric mean over the scenarios, and the figure per further schema of
-  `object_flat` from 906 bytes to 2436 for `fuz_schema_compiled`, 6699 to
+  `object_flat` from 906 bytes to 2440 for `fuz_schema_compiled`, 6699 to
   13352 for plain Zod, whose objects compile on their first parse, 8189 to
   10959 for `zod_compiled`, and 4464 to 5787 for TypeBox. The libraries that
   make no code read the same. The bytes of a parse are read without the
@@ -884,7 +884,7 @@ Each was checked against the installed library's source:
   schema each, too. The flag doesn't turn off a library's own keeping, which
   is what the mark above is for.
 - **On a strict or identity scenario this library returns its input** where
-  Valibot and Zod return a copy, so a parse row there compares a check with a
+  Valibot, Zod, Zod Mini, and Sury return a copy, so a parse row there compares a check with a
   check and a copy. The guard regime sets that aside: each library's guard on
   the valid input, `is` here and in Valibot, `z.validate` in Zod, TypeBox's
   `Check`. Valibot's `is`, and Zod's `z.validate` on a
@@ -927,7 +927,7 @@ are whole, and the chart says which bars are cut. A table's numbers are never
 changed, and its bars follow the same scale. ArkType as it is imported is the
 one such library: on Node 26.13 its bundle of every scenario was three times
 TypeBox's, the next largest, its memory held over twice TypeBox's, and its
-bundled cold start to a first parse over twice compiled Zod's. Precompiled it
+bundled cold start to a first parse about twice compiled Zod's or more. Precompiled it
 is on every chart's scale.
 
 ## wasm

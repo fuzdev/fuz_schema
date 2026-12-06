@@ -1,10 +1,29 @@
 # Design
 
 The internals of `src/lib/schema.ts` and the modules beside it. The approach is
-[Valibot](https://valibot.dev/)'s: one tree-shakeable export per schema and
-action and `pipe` for refinement. This is where it differs.
-The form `to_schema_json` writes a schema in, and the Rust crate that reads
-it, are in [rust.md](rust.md#the-interchange-form).
+[Valibot](https://valibot.dev/)'s, one tree-shakeable export per schema and
+action and `pipe` for refinement, and this page is where it differs.
+
+A schema is a plain object, `{kind, def, run}`: `kind` names it, `def` holds
+what it was made from, and `run(value, ctx)` validates. Three choices are
+behind its speed and size, each a section below:
+
+- [One shape](#one-shape): every schema shares one V8 hidden class, so the
+  call to a child's `run` reads the same everywhere.
+- [Copy-on-write output](#copy-on-write-output): a valid input that needs no
+  change comes back as itself, with nothing allocated for it, and a change
+  copies only the path to it.
+- [Running](#running): failures are counted, and an issue is built only
+  where a parse reports one, so a `union` trying its options, and `is`, build
+  none, and valid input never touches a path.
+
+A feature not every consumer needs is an export of its own,
+[below](#costs-are-opt-in). From [Missing keys](#missing-keys) on the page is
+reference, and its last section,
+[Behavior that differs from Valibot and Zod](#behavior-that-differs-from-valibot-and-zod),
+is the list a test holds the library to. What was built and not taken is in
+[declined.md](declined.md). The form `to_schema_json` writes a schema in, and
+the Rust crate that reads it, are in [rust.md](rust.md#the-interchange-form).
 
 ## One shape
 
@@ -200,14 +219,8 @@ Kept:
   keeps its own `__proto__` key.
 - The input is never mutated.
 
-Zod and Valibot build every output. `src/test/schema.conformance.test.ts`
-compares this library with both, and allows an object of the output that is
-the input's own to differ from their copy in the ways above that are the
-input's alone and that nothing reads by enumerating it: its prototype, its key
-order, and its symbol keys and keys that aren't enumerable. The rest are rows
-of its table, see [below](#behavior-that-differs-from-valibot-and-zod): a key
-read through the prototype, an enumerable key it inherits, an own `__proto__`
-key, and what an array keeps.
+Zod and Valibot build every output. Where that makes this library differ
+from them is declared [below](#behavior-that-differs-from-valibot-and-zod).
 
 ## Object schemas
 

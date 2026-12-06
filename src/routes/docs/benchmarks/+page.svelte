@@ -90,8 +90,8 @@
 	{#if at_root}
 		<section>
 			<p>
-				The <TomeLink slug="benchmarks" /> compare this library's size, speed, and memory with
-				Valibot, Zod, TypeBox, Valita, and Sury.
+				The <TomeLink slug="benchmarks" /> compare this library's size, startup, memory, and speed
+				with Valibot, Valita, Zod, Zod Mini, TypeBox, Sury, and ArkType.
 			</p>
 		</section>
 	{:else if !results}
@@ -205,8 +205,8 @@
 				<ul>
 					<li>
 						The guard sets aside a difference the parse rows carry: on a valid input a strict schema
-						of this library returns the input itself, where Valibot and Zod return a copy of it, so
-						a parse row there compares a check with a check and a copy.
+						of this library returns the input itself, where Valibot, Zod, Zod Mini, and Sury return
+						a copy of it, so a parse row there compares a check with a check and a copy.
 					</li>
 					<li>
 						TypeBox's rows are a <code>Check</code> of its compiled validator in every table: it

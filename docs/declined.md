@@ -4,22 +4,29 @@ Trades that were built, measured, and not taken. Each is here so it isn't
 built again without a new reason, and so the reason can be checked when one
 turns up. What was taken instead is in [design.md](design.md).
 
-An entry says what it was, what it **gave**, what it **cost**, **why** it was
-declined, what **reopens** it, and the release it was **measured** before: the
-library as it was then, which later changes can have moved. The figures were
-measured on this repo's benchmarks, on Node 24.14.1 unless the entry names
-another: time by [`npm run grade`](grading.md) or in processes of their own,
-bytes as gzipped bundles where they say "gzip" and as heap allocated where
-they don't. "Core" is the `strict_nested` scenario's bundle, the bytes every
-consumer of an object schema pays. With `parse` alone it is core in
-[grading.md](grading.md#bytes), and the rules are
-[grading.md](grading.md#rules)'s. A ratio is the trade's time over the library's
-without it, as the library was when it was measured, so under 1 is faster. A
+An entry is one trade: what it was, what it **gave**, what it **cost**, **why**
+it was declined, what **reopens** it, and the release it was **measured**
+before, the library as it was then, which later changes can have moved. A
 part with nothing to say is left out.
 
-Some entries were declined under a former rule 5, a ceiling on the bundle of
-every scenario together as a share of Valibot's, and name the ceiling they
-were over. The rules now have a price per class and a backstop per scenario.
+Reading the figures:
+
+- **gzip** is bytes of a minified, gzipped bundle, and a bare count of bytes
+  is heap allocated. **Core** is what every consumer of an object schema
+  pays: the `strict_nested` scenario's bundle, and with `parse` alone it is
+  core in [grading.md](grading.md#bytes).
+- A **ratio** is the trade's time over the library's without it, as the
+  library was when it was measured, so under 1 is faster.
+- Times are by [`npm run grade`](grading.md) or in processes of their own, on
+  Node 24.14.1 unless the entry names another. Of the grader's regimes,
+  **matrix** times a case among many schemas, **alone** in a process of its
+  own, and **apart** with one version to a process. An **A/A** is what copies
+  of one version differed by in the same run: a figure inside it is no
+  difference. A case is **confirmed** when it shows in enough of the runs.
+- **Rule N** and the **backstop** are the rules a change is accepted by,
+  [grading.md](grading.md#rules)'s. Some entries name a former rule 5, a
+  ceiling on the bundle of every scenario together as a share of Valibot's,
+  which a price per class and a backstop per scenario replaced.
 
 The parts, by what they change:
 
@@ -1427,8 +1434,7 @@ Every schema a Standard Schema natively, in place of the
 
 ## The compiler
 
-What was taken is in [design.md](design.md#compiling). These were built in a
-prototype of `compile.ts` or an earlier form of it. An entry rests on what is
+What was taken is in [design.md](design.md#compiling). An entry rests on what is
 exact where it can, counted runs, heap bytes a call, and gzip, and gives a
 time only where the trade is about time. A time was read a contender to a
 process, passes interleaved, as

@@ -7,7 +7,7 @@
 fuz_schema is a schema validation library for TypeScript and JS.
 It takes [Valibot](https://valibot.dev/)'s approach,
 a tree-shakeable function per schema and `pipe` for refinement,
-and pushes it further on bundle size, speed, and memory,
+and pushes it further on bundle size, startup, memory, and speed,
 with simpler internals.
 It's published as [`@fuzdev/fuz_schema`](https://www.npmjs.com/package/@fuzdev/fuz_schema)
 and is pre-1.0: its API still changes, in minor releases, and [Status](#status) lists what it lacks.
@@ -36,7 +36,7 @@ Through its opt-in [`compile.ts`](#compiling-a-schema) it generates code for one
 
 - **As it is imported:** the smallest bundle, the quickest cold start, and the least memory held of every library it is measured against.
   It parses valid input faster than Valibot, Zod, and Zod Mini as a mean, and about as fast as Valita.
-- **Compiled:** a smaller bundle, a quicker cold start, and less memory held than compiled Zod, TypeBox, Sury, and ArkType.
+- **Compiled:** a smaller bundle, a quicker cold start, and less memory held than compiled Zod, TypeBox, Sury, and ArkType, precompiled ArkType apart.
   It answers a guard faster than compiled Zod, TypeBox, and ArkType as a mean, and about as fast as Sury and precompiled ArkType.
   Its bundle is larger than Valibot's and Valita's, it holds more memory than either, and it starts later than Valita.
 - **Where it is behind:** TypeBox, whose check builds no issues, and ArkType, which builds them only when they are read, refuse invalid input faster, as a mean.
@@ -53,9 +53,6 @@ npm i @fuzdev/fuz_schema
 ```
 
 Every export and type is in the API docs at [schema.fuz.dev/docs](https://schema.fuz.dev/docs).
-The package declares no `engines`. The newest built-ins the library calls are
-`Array.prototype.toReversed`, only when `message` is given a function, and `String.prototype.isWellFormed`, only in `to_schema_json`,
-both in Node 20. The repo's own tests and benchmarks need Node 24.14, for its type stripping, as `devEngines` says.
 
 AI disclosure: this codebase is LLM-generated, by [Claude Code](https://claude.com/claude-code),
 with a human steering the design.
@@ -66,7 +63,7 @@ with a human steering the design.
   compiled Zod, TypeBox, Sury, and ArkType make code at runtime to be faster there, as a mean, as [`compile.ts`](#compiling-a-schema) does,
   and precompiled ArkType writes its validators as the program is built, see [Where it is behind](#where-it-is-behind).
   Where runtime code is refused this library's interpreter runs, and `to_guard_source` writes a guard as a module ahead of time, which no benchmark measures.
-- Where refusing invalid input fast matters most: TypeBox's check, which builds no issues, and ArkType, which builds them only when they are read, are faster at it.
+- Where refusing invalid input fast matters most: TypeBox's check and ArkType are faster at it, and with the issues read precompiled ArkType still is, see [Where it is behind](#where-it-is-behind).
 - Where the output must be a fresh copy, or the input comes from code that isn't trusted, whose getter or `Proxy` can change a value between reads:
   see [What copy-on-write gives up](#what-copy-on-write-gives-up).
 - Off V8: the one shape is tuned to V8's hidden classes, and nothing is measured on another engine.
@@ -85,7 +82,7 @@ The benchmarks in `src/benchmarks/` compare this library with Valibot, Valita, Z
 [`results/latest.json`](results/latest.json), which names the machine, the versions, and the commit it came from.
 
 A library interprets a schema, walking it for every input, or generates code for one,
-which costs bytes, memory, and a compile, at startup or as the program is built, and runs faster after.
+which costs bytes, memory, and a compile, at startup or as the program is built, and runs faster after on valid input.
 This library does either, so the comparisons pair like with like:
 
 | Library | Interprets | Generates code | Measured |
@@ -111,8 +108,7 @@ a gap the next run can close or turn round.
 ### As it is imported
 
 Against the libraries that interpret: Valibot, Valita, Zod, and Zod Mini.
-In the first three bullets "the libraries compared" are every library measured, whatever it does,
-and the bullet of the recursive scenario names TypeBox too.
+In the first three bullets "the libraries compared" are every library measured, whatever it does.
 
 <!-- claims: each bullet is held to results/latest.json by src/test/readme_measurements.test.ts -->
 
@@ -135,7 +131,6 @@ and the bullet of the recursive scenario names TypeBox too.
 
 With each schema through `compile_parse` or `compile_guard`, against the libraries that generate code:
 Zod with each root compiled by `z.compile`, TypeBox, Sury, and ArkType, as it is imported and precompiled by `@ark/aot`.
-The last bullet is of the libraries that interpret.
 
 <!-- claims: each bullet is held to results/latest.json by src/test/readme_measurements.test.ts -->
 
@@ -189,8 +184,8 @@ The exact bytes of this library's bundles, per scenario and per export, are in [
 Caveats:
 
 - The scenarios are few and small. `type_json` is a real schema taken from [svelte-docinfo](https://github.com/fuzdev/svelte-docinfo);
-  the rest are synthetic. The page has two wider readings. The survey, of many small shapes row by row, is behind no claim here.
-  The harvested sets are consumers' own schemas and data, in the library each was written in and in this one, and the claim of a consumer's schemas is of one of them.
+  the rest are synthetic. The page has two wider readings, behind no claim here but the one of a consumer's schemas, which is of one harvested set:
+  the survey, of many small shapes row by row, and the harvested sets, consumers' own schemas and data in the library each was written in and in this one.
 - Timings come from one machine, which the page names with its state as the run started and ended, and nothing is pinned or isolated.
   Bundle sizes are exact. Allocation is exact for the code the engine is running when it is sampled.
   A process doesn't always settle on the same code, so a figure repeats within about a percent,
@@ -247,8 +242,7 @@ Where the library can see a hazard at no one's cost it refuses it:
 
 ### What copy-on-write gives up
 
-This is deliberate, for speed, and it's the main thing to know before using it.
-**Output is not a fresh copy.**
+**Output is not a fresh copy**, deliberately, for speed. It's the main thing to know before using it.
 
 - Output may alias the input, wholly or in part. Mutating one mutates the other.
 - Validation is not a snapshot. A value that can change between reads
@@ -261,10 +255,6 @@ This is deliberate, for speed, and it's the main thing to know before using it.
 What it doesn't give up: `strip_object` still drops unknown keys, by copying when there are any,
 and the input is never mutated.
 The rest, a copy's second read, key order, prototypes, and what a clone and a revoked `Proxy` do, is in [`docs/design.md`](docs/design.md#copy-on-write-output).
-Against a `strip_object` that always copies, an input with a key to drop parses slower and one with nothing to drop faster,
-see [Always a copy](docs/declined.md#always-a-copy) and the [other ways tried](docs/declined.md#dropping-keys),
-and a default applied late in a wide object reads the keys before it a second time,
-which [a copy filled from the start](docs/declined.md#a-copy-filled-from-the-start-when-an-entry-has-a-default) avoided, at costs it was declined for.
 
 ### Other differences in behavior
 
@@ -400,7 +390,7 @@ const uuid: s.Infer<typeof Uuid> = 'abc'; // error: a Uuid comes from a parse
 A `pipe` is typed for one to four actions; a pipe of more starts with a pipe, `s.pipe(s.pipe(schema, a, b, c, d), e)`.
 An action is a step of a `pipe`: as a schema of its own it is handed the value unchecked,
 so `s.object({a: s.min_length(1)})` throws a `TypeError` on `{}`, see [`docs/design.md`](docs/design.md#actions-outside-a-pipe).
-A recursive schema needs its type written, and annotated as `s.Schema<Tree>` its `kind` is typed `string` and its `def` `unknown`,
+A recursive schema needs its type written. Annotated as `s.Schema<Tree>`, its `kind` is typed `string`, its `def` `unknown`,
 and its input type is its output's: where it holds a default, give the input too, `s.Schema<Tree, TreeInput>`.
 
 `flavor` and `brand` change only the output type.
@@ -418,7 +408,6 @@ The object schemas differ only on keys the schema doesn't name:
 `strip_object` drops them and pays for a copy when there are any,
 and `object_with_rest(entries, rest)` validates the value of each own one with `rest`,
 as Valibot's `objectWithRest` does; Zod's `catchall` validates an inherited one too.
-None of them accepts an array, and neither do `record`, `keyed_record`, and `variant`.
 With no entries, `object` and `strip_object` output `Record<string, never>`, not `{}`,
 which TypeScript reads as any value but `null` and `undefined`.
 
@@ -435,10 +424,8 @@ const Limits = s.keyed_record(s.one_of(['cpu', 'memory']), s.number); // {cpu?: 
 No key is needed, so a `one_of` or a `literal` key types each key as optional, as Valibot's `record` of a `picklist` and Zod's `partialRecord` do,
 where Zod's `record` of an enum needs every key: that is an `object` whose entries hold one schema.
 A key `key` refuses is an issue of kind `invalid_key`, at the key, and `value` is not run on its value.
-Its `received` is what `key` reported, `'string'` unless a step of `key` changed the type,
-and its path ends at the key unless `key` added to it with a `check_at`.
 Two keys that give one, as `A` and `a` under `to_lower_case`, are the last one's value in the first one's place,
-and a key that gives `__proto__` is left out.
+and a key that gives `__proto__` is left out: [`docs/design.md`](docs/design.md#records) has the rest.
 
 `s.void` is `s.literal(undefined)` typed `void`, in and out, so a parameter typed from it can be left out:
 `(input: s.Infer<typeof s.void>) => ...` is called as `f()`. Every reader of a schema takes it as that literal.
@@ -461,13 +448,10 @@ Valibot and Zod also need the key of a bare `check` entry (their `custom`), whic
 A `pipe` that starts with an `optional` runs none of its steps for a key that is missing, and leaves the key out, as in Valibot:
 `{}` matches `s.object({a: s.pipe(s.optional(s.string), s.check(...))})` whatever the check says,
 and a `transform` there writes no key. `s.with_default` is what fills a missing key in.
-With the key there, as `undefined` too, every step runs,
-and so do they under a `nullable`, a `lazy`, or a `union`, as steps of the schema that is the entry.
+Every step runs where the key is there, `undefined` included, and under a `nullable`, a `lazy`, or a `union`,
+where the pipe is a step of the entry and not the entry.
 
-Where the first option of a `union` that matches a missing key fills it in, as `s.with_default` does,
-the options before it are tried again on `undefined`, without the object and the key,
-so an `unknown` among them matches, and the first that matches is the union's.
-[`docs/design.md`](docs/design.md#missing-keys) has how the object schemas tell a missing key.
+[`docs/design.md`](docs/design.md#missing-keys) has how the object schemas tell a missing key, and what a `union` does whose option fills one in.
 
 ### Recursion and deep input
 
@@ -529,12 +513,10 @@ Every schema the library makes but a `pipe` and an action has a type named for i
 whose type arguments are only what the factory was given: `s.object(entries)` is an `s.ObjectSchema<typeof entries>`,
 `s.array(schema)` an `s.ArraySchema<typeof schema>`, and `s.string` an `s.StringSchema`.
 `memo_union` has `union`'s, and `message` and `meta` keep the type of the schema given.
-So the declaration emitted for an exported schema writes each schema it holds by its name,
-and doesn't write out its output or its input, but for those two.
-A `pipe` is an `s.PipeSchema<TOutput, typeof first>`, whose output its steps compute,
-so a declaration writes that output out wherever the pipe is held.
+So the declaration emitted for an exported schema writes each schema it holds by its name, and not its output and input.
+It writes out two things wherever they are held: an object schema's entries, and a `pipe`'s output,
+as a `pipe` is an `s.PipeSchema<TOutput, typeof first>` whose output its steps compute.
 An action is a `SchemaRefinement` or a `SchemaAction`, typed by what it gives and then what it takes, as a `Schema` is.
-A declaration also writes out an object schema's entries, wherever the schema is held.
 Naming each exported object schema's type, and each exported `pipe` whose output is an object,
 keeps a declaration to references:
 
@@ -651,8 +633,6 @@ the issue is about the replacement, and `get_issue_value` returns the input's va
 `format_issue_with_value(issue, input)` writes an issue as `format_issue` does,
 with the value it finds in place of its type when it is a string, a number, or a boolean:
 `kind: expected "function" | "variable", received "funtion"`.
-For an `invalid_key` issue the value is the last key of its path, which `get_issue_value` gives,
-and an `unknown_key` or a `missing_key` issue is written as `format_issue` writes it.
 [`docs/design.md`](docs/design.md#issues) has the rest of both.
 A `SchemaError` never holds the input, so the caller that does builds this text:
 
@@ -776,9 +756,8 @@ const mismatched_es = mismatched.ok ? [] : mismatched.issues.map(translate_es);
 
 The catalogue reads `expected` as the library writes it, which doesn't tell everything apart:
 
-- a bound is a number inside the text, `length >= 3` or `<= 10`, and a bigint's is written without its `n`
-- a bigint and a number literal are written the same, so `one_of([1n, 1])` expects `1 | 1`
-- `-0` is written `0`, in a literal and in a bound
+- a bound is a number inside the text, `length >= 3` or `<= 10`
+- a bigint is written without its `n`, so `one_of([1n, 1])` expects `1 | 1`, and `-0` is written `0`, in a literal and in a bound
 - a `regex` expects the text it was given or its pattern, and a `check` the text it was given or `check`:
   the author's words, which a catalogue has nothing to translate from but a key
 
@@ -973,9 +952,8 @@ The types follow version 1.1 of the spec and are copied from it, so there's no d
 and the input and output types are carried by the result's type, for the spec's own inference to read.
 An issue there is `{message, path}`: the issue's `message`, or `expected X, received Y` where it has none, and its `path`.
 
-It's an adapter so that schemas don't each carry a `~standard` property.
-Schemas that are Standard Schemas natively were measured and declined, as a flat cost
-to every bundle: see [`docs/declined.md`](docs/declined.md#standard-schema).
+It's an adapter so that schemas don't each carry a `~standard` property, a flat cost to every bundle,
+[measured and declined](docs/declined.md#standard-schema).
 
 ### Serializing
 
@@ -1018,13 +996,8 @@ It throws on what JSON Schema can't say, saying where, among them: a `bigint`, a
 a `regex` with flags other than `d` and `u` or whose source isn't a pattern under `u`, a literal of `undefined`.
 With `unrepresentable: 'any'` it writes `{}` there instead, or leaves out the keyword of a `pipe`'s step.
 A mistake of the schema's author, as a metadata key that is a JSON Schema keyword, throws in both.
-`to_lower_case` writes nothing, as Zod writes nothing for its `toLowerCase`,
-and a step that reads another string than the document's is refused, one before it on the output side and one after it on the input side:
-`s.pipe(s.string, s.min_length(1), s.to_lower_case)` is written on the input side only, where Zod writes the length on both.
-A `uuid` holds of both strings, so `s.brand(s.pipe(s.string, s.uuid, s.to_lower_case), 'Uuid')` is written as a `uuid`.
-`to_integer` is an `integer` within the bounds after it on the output side, with nothing of the string, its metadata included,
-and on the input side a `pattern` of exactly the strings it reads within them, where Zod writes the bare string:
-`s.pipe(s.string, s.to_integer(), s.min_value(1), s.max_value(1000))` takes `^(?:\+?0*(?:[1-9]\d{0,2}|1000))$`.
+A `to_lower_case` or a `to_integer` makes the two sides differ: a step around a `to_lower_case` is refused or written on one side only,
+and `to_integer` is an `integer` on the output side and on the input side a `pattern` of the strings it reads, where Zod writes the bare string.
 Metadata from `meta` is copied in. [`docs/design.md`](docs/design.md#json-schema) has the mapping and where it differs from Zod's.
 
 ### Compiling a schema
@@ -1060,10 +1033,8 @@ What it gains is under [Compiled](#compiled) in Measurements, and what it costs 
   which is looked for only where each of those options is an `object`, a `loose_object`, or a `strip_object`, through a wrapper or a `lazy`, and a recursive `pipe` more than one step of which walks on.
   A `memo_union` is never refused.
   So on an input that is a tree, what compiles does work bounded by the size of the input times its depth and a factor of the schema,
-  in a guard, a parse that matches, and a parse that fails. Not seen, and outside that bound: what a kind of your own or a `check` walks,
-  and a `union` made from a `memo_union`'s own options array, which is taken for one.
-- A user's `check`, `transform`, and `with_default_fn` that ran before a failure run again in the `parse` that reports it,
-  and again where one throws a `RangeError` in a schema that holds a `lazy`, a `memo_union`, or a kind of your own, which is taken for the stack running out.
+  in a guard, a parse that matches, and a parse that fails. Not seen, and outside that bound: what a kind of your own or a `check` walks.
+- A user's `check`, `transform`, and `with_default_fn` that ran before a failure run again in the `parse` that reports it.
 - What is read of the input can differ, which a getter or a `Proxy` can tell.
 - Where compiled code runs out of stack the interpreter answers, so it never throws a `RangeError` where the interpreter doesn't.
 - It also throws where the schema it is given, or what a `lazy`'s function returns, is no schema, saying where, and on a schema nested deeper than `COMPILE_MAX_DEPTH`.
@@ -1099,6 +1070,10 @@ or that makes a type it exports accept or give other values, is a break.
 A type that only prints under a new name is not, though declarations emitted against it then need that version,
 which its changeset says. An added export is not.
 
+The package declares no `engines`. The newest built-ins the library calls are
+`Array.prototype.toReversed`, only when `message` is given a function, and `String.prototype.isWellFormed`, only in `to_schema_json`,
+both in Node 20.
+
 - [x] the schemas and actions in the [API](#api) table, with output and input type inference
 - [x] custom messages, as an opt-in wrapper
 - [x] Standard Schema v1, as an opt-in adapter
@@ -1112,7 +1087,6 @@ which its changeset says. An added export is not.
 - [ ] `tuple`, `intersect`
 - [x] extend, merge, pick, omit, and partial, as a spread of `def`, see [Composing object schemas](#composing-object-schemas)
 - [ ] abort-early as a caller option
-- [x] a published package
 - [ ] the Rust side: the schema model, whether a JSON text matches, its issues, and a wasm build to measure are built, output is not
 - [ ] async validation: not planned, see [Async checks](#async-checks)
 - [ ] translated messages: no registry is planned, see [Translating issues](#translating-issues)
@@ -1125,25 +1099,21 @@ gro check  # typecheck, test, gen check, format check; --lint lints too, as CI d
 gro test
 ```
 
+The repo's own tests and benchmarks need Node 24.14, for its type stripping, as `devEngines` says.
+
 The benchmarks, which [Measurements](#measurements) reads, and the deeper tests:
 
 ```bash
 npm run benchmark             # parse time, every library on every scenario, and each as a guard
-npm run benchmark:bundle      # bundle size per scenario and per export, minified and gzipped
-npm run benchmark:allocations # heap bytes per parse and per schema built
-npm run benchmark:coldstart   # a fresh process: import, build, first parse, peak memory, after gro build
-npm run benchmark:heap        # memory still held after building and parsing
-npm run benchmark:types       # what each library costs the TypeScript checker, after gro build
-npm run benchmark:survey      # many small shapes against itself compiled, Valibot, Zod, and compiled Zod, by what a parse does
-npm run benchmark:harvest     # consumers' own schemas and data, in their library and in this one
-npm run benchmark:wasm        # the Rust crate as wasm against this library, after npm run build:wasm
-npm run results -- --smoke    # each of them but the wasm, which --wasm adds, into one results file, briefly
+npm run results -- --smoke    # every benchmark but the wasm, which --wasm adds, into one results file, briefly
 npm run results:publish -- results/<file>.json # make a full run the published one
 npm run differential          # generated schemas and inputs against Zod and Valibot, see docs/testing.md
 npm run mutate                # break the library on purpose and check the tests fail
 npm run fixtures:deep         # many generated JSON fixtures through the Rust fixture tests, see docs/rust.md
 ```
 
+Each benchmark has a script of its own, bundle size, allocation, cold start, retained heap, type-checking cost, a survey, harvested sets, and the wasm,
+which [`docs/benchmarks.md`](docs/benchmarks.md) lists, and each takes `--help`.
 [`results/README.md`](results/README.md) has how a run is taken and published.
 
 ### Grading a change
@@ -1155,7 +1125,7 @@ npm run grade:aa -- .gro/grade/      # what saved grades of one version against 
 ```
 
 `grade` compares two versions of the library over a matrix of cases (realistic shapes, one case per code path, and the same shapes at scale):
-time, a case's beside its floor and a summary's beside its A/A, what copies of one version differed by, heap bytes allocated, whether the output is the input itself,
+time, each beside the noise it is read against, heap bytes allocated, whether the output is the input itself,
 and then bundle size, retained heap, and cold start. It checks the result against the rules a change is accepted by:
 among them, bytes every user pays need a speedup in return, every scenario of one schema stays at or under 0.75 of Valibot's gzipped size,
 or at the size a ruling pinned it at, and the valid path is never slowed to speed up the invalid one.
