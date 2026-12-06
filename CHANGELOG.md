@@ -1,5 +1,47 @@
 # @fuzdev/fuz_schema
 
+## 0.7.0
+
+### Minor Changes
+
+- **breaking** fix: `Branded` and `Flavored` of `unknown` keep `null` and `undefined` ([20dc315](https://github.com/fuzdev/fuz_schema/commit/20dc315))
+  
+  - `Branded<unknown, N>` is `Brand<N> | null | undefined`, as `brand(unknown, N)` passes `null` and `undefined` through, and `Flavored<unknown, N>` is `unknown`: each was an object type that ruled both out
+  - `Branded<T, N>` of a type parameter is read by the parameter's constraint: with `T extends string` it assigns to `Branded<string, N>`, which was refused
+- **breaking** fix: an entry typed as a union of schemas has its key optional where one of them leaves it out ([20dc315](https://github.com/fuzdev/fuz_schema/commit/20dc315))
+  
+  - `object({a: flag ? optional(string) : string})` outputs `{a?: string | undefined}`, as a parse of `{}` can give `{}`: the key was required
+  - so does a `nullable` of a schema typed as such a union, and a `pipe` that starts with one
+  - an entry typed `never` has its key required and typed `never`, where it was optional
+- **breaking** fix: metadata cleared with `undefined` reads as cleared in `introspect.ts` ([20dc315](https://github.com/fuzdev/fuz_schema/commit/20dc315))
+  
+  - `get_schema_meta` and the `description` of `get_schema_fields` give `undefined` where an outer layer has the key as `undefined`, whatever a layer under it holds, as `to_json_schema` already wrote it
+  - `find_schema_meta` leaves out the values of the layers under such a layer, and still reads the options, later `pipe` steps, and parts they hold
+- **breaking** fix: `SchemaAction` and `SchemaRefinement` take the output first, and three helper types are renamed ([20dc315](https://github.com/fuzdev/fuz_schema/commit/20dc315))
+  
+  - `SchemaAction<Output, Input>` and `SchemaRefinement<Output, Input>`, as `Schema` is: swap the first two type arguments wherever both are written
+  - `EntryTakesMissing`, `EntryLeavesMissingOut` and `PipeStartsOptional` are `SchemaEntryTakesMissing`, `SchemaEntryLeavesMissingOut` and `SchemaPipeStartsOptional`
+  - `Flavor`, `Brand`, `Flavored` and `Branded` take a `string` name, as `flavor` and `brand` do, and no symbol or number
+- **breaking** fix: `regex` throws a `TypeError` for a pattern with the `g` or `y` flag ([20dc315](https://github.com/fuzdev/fuz_schema/commit/20dc315))
+  
+  - either flag has a test start where the last one ended, so a `y` pattern took strings it should refuse and a `g` pattern refused every other string it should take
+  - drop the flag from the pattern: a `regex` tests a whole string once
+
+### Patch Changes
+
+- perf: compiling a schema held in many places asks each schema once ([20dc315](https://github.com/fuzdev/fuz_schema/commit/20dc315))
+  
+  - `compile_guard`, `compile_parse` and `to_guard_source` took time that doubled with each level of a schema that holds the level below twice, and wrote an unused `Set` for a long `one_of` at each level of unions or wrappers around it
+- fix: a `union`, `memo_union` or `variant` of no options is written as `{not: {}}` and reads as `never` ([20dc315](https://github.com/fuzdev/fuz_schema/commit/20dc315))
+  
+  - `to_json_schema` wrote `{type: []}` and `{oneOf: []}`, which are not valid JSON Schema
+  - `format_schema_type` gave an empty text for one, and for a `one_of` of no values
+- fix: `format_issue_with_value` reads nothing of the input for an issue whose `message` is its text ([20dc315](https://github.com/fuzdev/fuz_schema/commit/20dc315))
+- fix: `to_guard_source` names the `variant` when it refuses one for its discriminator ([20dc315](https://github.com/fuzdev/fuz_schema/commit/20dc315))
+  
+  - for a discriminator that is no `literal`, the refusal named an entry of the option written before it
+  - for a `literal` whose value can't be written, as a symbol, it names the `variant` too, where it named the `literal`
+
 ## 0.6.1
 
 ### Patch Changes
