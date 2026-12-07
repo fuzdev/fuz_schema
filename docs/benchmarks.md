@@ -760,7 +760,7 @@ published run.
   input on a valid parse where Valibot and Zod return a copy is under a valid
   parse, and not under the bytes of a bundle.
 - **The README's claims are held to the file**: each comparative sentence of
-  its Measurements section is a row of `README_CLAIMS`
+  its opening is a row of `README_CLAIMS`
   (`src/test/readme_claims.ts`), with a predicate over a results file that
   reads a difference as the page does, see the README. The claims are like
   for like: this library as it is imported against the libraries that

@@ -342,68 +342,72 @@ describe("each kind of file bears the README's claims", () => {
 	});
 
 	test('the claims about the libraries compared hold where the compiled mode leads, and fail where another library does', () => {
-		// each made to lead on what the claim is of: this library's own figure, a little less
-		const changes: Array<
-			[starts: string, change: (results: BenchmarkResults, lib: string) => void]
-		> = [
+		// the one claim of this library as it is imported against every library, and each of its
+		// figures of every library made to lead: this library's own figure, a little less
+		const starts = '**As it is imported:**';
+		const changes: Array<[part: string, change: (results: BenchmarkResults, lib: string) => void]> =
 			[
-				'**Size:**',
-				(results, lib) => {
-					const { all } = to_measured(results, 'bundle');
-					all[lib] = { ...all[README_CLAIMS_SUBJECT]!, gzip: all[README_CLAIMS_SUBJECT]!.gzip - 1 };
-				}
-			],
-			[
-				'**Cold start:**',
-				(results, lib) => {
-					for (const row of to_measured(results, 'coldstart').rows) {
-						// a library with no entry of the row's form has no figure there to change
-						const cell = row.libs[lib];
-						if (!cell || is_benchmark_missing(cell)) continue;
-						const ours = to_coldstart_figures(row.libs[README_CLAIMS_SUBJECT]).stages.parse_100;
-						cell.stages.parse_100 = {
-							...ours,
-							work_ms: ours.work_ms * 0.5
+				[
+					'bundle',
+					(results, lib) => {
+						const { all } = to_measured(results, 'bundle');
+						all[lib] = {
+							...all[README_CLAIMS_SUBJECT]!,
+							gzip: all[README_CLAIMS_SUBJECT]!.gzip - 1
 						};
 					}
-				}
-			],
-			[
-				'**Retained memory:**',
-				(results, lib) => {
-					for (const row of to_measured(results, 'heap').rows) {
-						row.libs[lib]!.total_bytes = row.libs[README_CLAIMS_SUBJECT]!.total_bytes / 2;
+				],
+				[
+					'cold start',
+					(results, lib) => {
+						for (const row of to_measured(results, 'coldstart').rows) {
+							// a library with no entry of the row's form has no figure there to change
+							const cell = row.libs[lib];
+							if (!cell || is_benchmark_missing(cell)) continue;
+							const ours = to_coldstart_figures(row.libs[README_CLAIMS_SUBJECT]).stages.parse_100;
+							cell.stages.parse_100 = {
+								...ours,
+								work_ms: ours.work_ms * 0.5
+							};
+						}
 					}
-				}
-			]
-		];
+				],
+				[
+					'memory',
+					(results, lib) => {
+						for (const row of to_measured(results, 'heap').rows) {
+							row.libs[lib]!.total_bytes = row.libs[README_CLAIMS_SUBJECT]!.total_bytes / 2;
+						}
+					}
+				]
+			];
 		// those of this library as it is imported: the compiled claim's lead is its own
 		const every_other = README_CLAIMS.filter(
 			(claim) => claim.others === README_CLAIMS_EVERY_OTHER && claim.subject === undefined
 		);
 		assert.deepStrictEqual(
 			every_other.map((claim) => claim.sentence.slice(0, claim.sentence.indexOf(':**') + 3)),
-			changes.map(([starts]) => starts)
+			[starts]
 		);
-		for (const [starts, change] of changes) {
-			const claim = README_CLAIMS.find((c) => c.sentence.startsWith(starts))!;
+		const claim = every_other[0]!;
+		for (const [part, change] of changes) {
 			// the compiled mode is this library, not one compared with it: its lead fails nothing
 			const compiled = load_fixture();
 			change(compiled, COMPILED_LIB);
 			assert.strictEqual(
 				check_readme_claim(claim, compiled, to_claim_others(claim, compiled)),
 				null,
-				starts
+				part
 			);
 			// every other library is compared, and its lead fails the claim, naming it
 			const others = to_claim_others(claim, load_fixture());
-			assert.isAbove(others.length, 0, starts);
+			assert.isAbove(others.length, 0, part);
 			for (const lib of others) {
 				const results = load_fixture();
 				change(results, lib);
 				const failure = check_readme_claim(claim, results, to_claim_others(claim, results));
-				assert.isString(failure, `${starts} ${lib}`);
-				assert.include(failure, lib, `${starts} ${lib}`);
+				assert.isString(failure, `${part} ${lib}`);
+				assert.include(failure, lib, `${part} ${lib}`);
 			}
 		}
 	});

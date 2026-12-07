@@ -67,10 +67,10 @@
 				interpret a schema, as fuz_schema does as it is imported, and some generate code for one, at
 				startup or as the program is built, to check valid input faster, at a cost in bytes, and at
 				startup in memory and a compile. The
-				<a href="https://github.com/fuzdev/fuz_schema#measurements">README's claims</a> set
-				fuz_schema as it is imported against the libraries that interpret, compiled against those
-				that generate code, and its guards written ahead of time against every library's guard. Each
-				heading links to the rows behind its figure, and
+				<a href="https://github.com/fuzdev/fuz_schema#fuz_schema">README's claims</a> set fuz_schema
+				as it is imported against the libraries that interpret, compiled against those that generate
+				code, and its guards written ahead of time against every library's guard. Each heading links
+				to the rows behind its figure, and
 				<a href={resolve('/docs/benchmarks')}>the benchmarks page</a> says how each was measured.
 			</p>
 			<div class="charts">
