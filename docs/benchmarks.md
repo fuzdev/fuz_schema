@@ -1081,7 +1081,10 @@ and never a table.
   `LIB_NAMES`, takes a label that begins with its library's, and has its
   factories held to its library's text. A mode a build step makes is an entry
   of `BUILT_LIBS` (`built_libs.ts`) in place of the two modules, see
-  [a built library](#a-built-library).
+  [a built library](#a-built-library). A library with a guard and no parse
+  goes in `GUARD_ONLY_LIBS`, and one with no guard of its own, whose guard
+  rows are its parse, in `NO_GUARD_LIBS` (`lib_names.ts`): each has cells
+  that say so where it has no equivalent.
 - A survey shape: an entry in `SURVEY_SHAPES`, with a builder for each
   library or a reason one has none, a reason where this library compiled has
   no form of what its builder calls, and for every input its verdict and what
