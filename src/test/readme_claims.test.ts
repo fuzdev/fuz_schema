@@ -8,6 +8,7 @@ import {
 	README_CLAIMS_AOT_ABOUT_AS_FAST_OR_FASTER,
 	README_CLAIMS_AOT_GROWS_LESS_THAN,
 	README_CLAIMS_AOT_SUBJECT,
+	README_CLAIMS_COMPILED_ACROSS_ABOUT_AS_FAST_OR_FASTER,
 	README_CLAIMS_COMPILED_FEWER_BYTES_ON_INVALID,
 	README_CLAIMS_COMPILED_STARTS_SLOWER_THAN,
 	README_CLAIMS_COMPILED_SUBJECT,
@@ -279,6 +280,11 @@ const FLIPS: Array<[starts: string, change: (results: BenchmarkResults, lib: str
 	],
 	// a library said to be faster than this one as it is imported made slower
 	['**Across the tiers:**', (results, lib) => scale_times(results, 'guard', lib, 3)],
+	// a library said to be slower than the compiled mode, or about as fast, made twice as fast
+	[
+		'**Compiled against the same:**',
+		(results, lib) => scale_times(results, 'guard', lib, 0.5, README_CLAIMS_COMPILED_SUBJECT)
+	],
 	[
 		'**What compiling costs:**',
 		(results, lib) => {
@@ -754,6 +760,39 @@ describe('the claims', () => {
 			),
 			null
 		);
+	});
+
+	test("the compiled mode's answer across the tiers is held library by library", () => {
+		const claim = README_CLAIMS.find((c) =>
+			c.sentence.startsWith('**Compiled against the same:**')
+		)!;
+		assert.deepStrictEqual(README_CLAIMS_COMPILED_ACROSS_ABOUT_AS_FAST_OR_FASTER, [
+			'sury',
+			'arktype',
+			'arktype_aot'
+		]);
+		for (const input of ['valid', 'guard'] as const) {
+			for (const lib of to_claim_others(claim, load_fixture())) {
+				const about_or_faster = README_CLAIMS_COMPILED_ACROSS_ABOUT_AS_FAST_OR_FASTER.includes(lib);
+				// a little faster than the compiled mode, inside about equal: enough to fail a claim
+				// of faster, and not one of about as fast or faster
+				const near = load_fixture();
+				scale_times(near, input, lib, 1 / 1.15, README_CLAIMS_COMPILED_SUBJECT);
+				const near_failure = check_readme_claim(claim, near);
+				if (about_or_faster) assert.strictEqual(near_failure, null, `${lib} ${input}`);
+				else assert.include(near_failure, lib, input);
+				// faster past about equal, which fails about as fast or faster too
+				const past = load_fixture();
+				scale_times(
+					past,
+					input,
+					lib,
+					1 / (README_CLAIMS_ABOUT_EQUAL * 1.1),
+					README_CLAIMS_COMPILED_SUBJECT
+				);
+				assert.include(check_readme_claim(claim, past), lib, `${lib} ${input}`);
+			}
+		}
 	});
 
 	test("two means inside each other's bands bear out neither direction", () => {

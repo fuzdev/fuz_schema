@@ -484,6 +484,17 @@ export const README_CLAIMS_GROWTH_SCENARIO = 'app';
 /** The libraries whose guards the claim of the written guards' growth says grow by more. */
 export const README_CLAIMS_AOT_GROWS_LESS_THAN: ReadonlyArray<string> = ['arktype_aot'];
 
+/**
+ * The libraries the claim of the compiled mode against the generators across the
+ * tiers says it is about as fast as or faster than, on valid input and as a
+ * guard, where it says it is faster than the rest.
+ */
+export const README_CLAIMS_COMPILED_ACROSS_ABOUT_AS_FAST_OR_FASTER: ReadonlyArray<string> = [
+	'sury',
+	'arktype',
+	'arktype_aot'
+];
+
 /** The forms of entry the cold start claims are of, as a row of the file names them. */
 export const README_CLAIMS_COLDSTART_FORMS: ReadonlyArray<string> = ['bundled', 'unbundled'];
 
@@ -1144,6 +1155,26 @@ export const README_CLAIMS: ReadonlyArray<ReadmeClaim> = [
 					check_geomean(results, 'valid', other, false, subject),
 					check_geomean(results, 'guard', other, false, subject)
 				])
+			)
+	},
+	{
+		sentence:
+			'**Compiled against the same:** faster than compiled Zod and TypeBox on valid input and as a guard, and about as fast as Sury, ArkType, and precompiled ArkType or faster, as a geometric mean over the scenarios each has a figure of.',
+		subject: COMPILED,
+		others: README_CLAIMS_GENERATORS,
+		check: (results, others, subject) =>
+			first_failure(
+				others.flatMap((other) =>
+					README_CLAIMS_COMPILED_ACROSS_ABOUT_AS_FAST_OR_FASTER.includes(other)
+						? [
+								check_geomean_is_about_equal_or_faster(results, 'valid', other, subject),
+								check_geomean_is_about_equal_or_faster(results, 'guard', other, subject)
+							]
+						: [
+								check_geomean(results, 'valid', other, true, subject),
+								check_geomean(results, 'guard', other, true, subject)
+							]
+				)
 			)
 	},
 	{

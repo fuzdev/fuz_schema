@@ -166,6 +166,7 @@ It is set against every other library's guard, Valita's being its parse.
 <!-- claims: each bullet is held to results/latest.json by src/test/readme_measurements.test.ts -->
 
 - **Across the tiers:** compiled Zod, TypeBox, Sury, ArkType, and precompiled ArkType each check valid input and answer a guard faster than this library as it is imported, as a geometric mean over the scenarios each has a figure of.
+- **Compiled against the same:** faster than compiled Zod and TypeBox on valid input and as a guard, and about as fast as Sury, ArkType, and precompiled ArkType or faster, as a geometric mean over the scenarios each has a figure of.
 - **What compiling costs:** compiled, its bundle is larger than Valibot's and Valita's and it holds more memory than either, on every scenario measured,
   and it reaches a first parse and a hundredth later than Valita, bundled or importing the package.
 - **Valita** allocates fewer heap bytes than a parse of this library on every scenario of invalid input, and on at least one of valid input.
@@ -247,14 +248,14 @@ Where the library can see a hazard at no one's cost it refuses it:
   where Valibot's schemas carry the fields of their kind and its actions are objects of another shape.
 - **Constants where there are no options.** `s.string`, not `s.string()`.
 - **Output is copy-on-write.** A valid value that needs no defaults, transforms,
-  or stripped keys comes back as the same object, with nothing allocated for it.
+  or stripped keys comes back as the same object, not a copy.
   A change copies only the path to it.
-- **Failures are counted, issues are built late.** A `union` tries its options without building an issue, and `s.is` builds none,
-  where Valibot's `union` builds each failed option's issues and its `is` the first.
+- **Trying an option builds no issue.** A `union` tries its options without building an issue for the ones that fail, and `s.is` builds none at all,
+  where Valibot's `union` builds each failed option's issues and its `is` builds the first.
 - **Issues are data, and hold no value of the input.** `{kind, expected, received, path, message}`,
   where `received` is the type of the value that failed, not the value, and `path` the keys to it:
   a Valibot issue holds the value, as its `input` and in each item of its path.
-  Text is derived by `format_issue`, which is only bundled if used. No i18n registry.
+  Text is derived by `format_issue`, which a bundle carries only where it or `parse_or_throw` is used. No i18n registry.
 - **`variant` dispatches by map**, not by scanning its options, so each option's discriminator is a `literal`.
 
 ### What copy-on-write gives up
@@ -275,43 +276,32 @@ The rest, a copy's second read, key order, prototypes, and what a clone and a re
 
 ### Other differences in behavior
 
-- `pipe` stops at its first failing step, where Valibot and Zod run the checks after a failed one and report each:
-  `pipe(string, min_length(5), regex(/x/))` given `'ab'` reports one issue, where both report two.
-- A failed `union` reports one issue, not its options' issues, even with one option, and names each option once, as `received` names values:
-  `union([nullable(string), one_of(['a', 'b']), pipe(number, check(..))])` reads `expected string | null | "a" | "b" | number`,
-  by the rule in [`docs/design.md`](docs/design.md#issues).
-- A missing object key is the `undefined` it reads as, except to the schemas [Missing keys](#missing-keys) names,
-  which need their key as in Valibot and Zod.
-- `number` refuses `NaN` and the infinities, as Zod's does, where Valibot's takes the infinities.
-  An infinity reaches a parse from JSON too: `JSON.parse('1e999')` is `Infinity`.
-  `integer` takes an integer past the safe range, as Valibot's does, and `safe_integer` doesn't, as Zod's `int` doesn't.
-- `pipe(string, uuid)` takes a UUID of RFC 9562 with a version from 1 to 8, as Zod's does,
-  and the max UUID in any case, as Valibot's does.
-  `pipe(string, iso_datetime)` takes `2024-02-29T23:59:59.123Z` in UTC with a real date, as Zod's does,
-  and a fraction of at most 9 digits, as Valibot's `isoTimestamp` does,
-  and refuses an offset and a space for the `T`, which `isoTimestamp` takes. See [`docs/formats.md`](docs/formats.md).
-- `pipe(string, to_integer())` reads Rust's integer grammar, `str::parse::<i64>`, where Zod's `z.coerce.number()` and Valibot's `toNumber` read `Number`'s,
-  so it refuses `''`, white space but what `{trim: true}` takes from around the integer, an exponent, hex, a fraction, and an integer past the safe range, and a `-0` gives `0`, where both give `-0`.
-  See [`docs/formats.md`](docs/formats.md#integers).
-- `min_length` and `max_length` read a string's `length`, its UTF-16 code units, as Valibot's do,
-  where Zod's count a surrogate pair as one.
-- `with_default` fills in the value it was given, the same one on every parse,
-  where Zod fills in a copy and Valibot what its schema makes of it,
-  so an array or object default is shared by every output it fills.
-  `s.with_default_fn(s.array(s.string), () => [])` calls its function for each value it fills in.
-  Neither runs the default through its schema, as in Zod, where Valibot's is validated and transformed.
-- `object` rejects unknown keys, where Valibot's and Zod's `object` drop them.
-  `strip_object` drops them and `loose_object` keeps them.
-- No object schema, `record`, `keyed_record`, or `variant` takes an array, as in Zod, where Valibot's take one as an object.
-- `variant` reads each option's discriminator as a `literal`. One that is a `one_of` or an `optional`,
-  which Valibot's `variant` and Zod's `discriminatedUnion` take, is never picked, and the types don't refuse it.
-  Of two options with one value the later is picked, where Zod throws on its first parse and Valibot tries both.
-- A recursive `union` walks a node's children once for each option that reads them, as Valibot's does,
-  where Zod's walks them once: see [Recursion and deep input](#recursion-and-deep-input) before moving one over from Zod.
-- A failing parse reports its first hundred issues, where both report every one, see [Issues](#issues).
-- `parse` returns a result and does not throw; the throwing form is `parse_or_throw`.
-  Code ported from Valibot or Zod that calls `parse` expecting a throw will get a result
-  object instead, which TypeScript catches in typed code and nothing catches in untyped code.
+| | fuz_schema | Valibot | Zod |
+|---|---|---|---|
+| A `pipe` after a failed step | stops: one issue | runs the later checks, an issue each | runs the later checks, an issue each |
+| A failed `union` | one issue, whose `expected` names each option once, by the rule in [`docs/design.md`](docs/design.md#issues) | one issue holding each option's issues | one issue holding each option's issues |
+| A missing key under a `nullable`, `lazy`, or `union` that reaches an `optional` | optional | needs the key | optional |
+| A missing key of a bare `check` entry (`custom`) | the check is given `undefined` | needs the key | needs the key |
+| `number` given an infinity | refuses it, as it does `NaN` | takes it | refuses it |
+| An integer past the safe range | `integer` takes it, `safe_integer` refuses it | `integer` takes it | `int` refuses it |
+| A UUID | versions 1 to 8, and the nil and max UUIDs, in any case | any version, in any case | versions 1 to 8, and the nil and max UUIDs, the max in lowercase only |
+| A timestamp: `iso_datetime`, `isoTimestamp`, `z.iso.datetime()` | UTC only, a real date, at most 9 digits of fraction | an offset or a space for the `T` too, any day to the 31st, at most 9 digits | UTC only by default, a real date, any number of digits |
+| An integer from a string: `to_integer`, `toNumber`, `z.coerce.number()` | Rust's integer grammar, in the safe range, `'-0'` giving `0` | `Number`'s grammar, `'-0'` giving `-0` | `Number`'s grammar, `'-0'` giving `-0` |
+| A string's length, to `min_length` and `max_length` | UTF-16 code units | UTF-16 code units | a surrogate pair counts as one |
+| A default | the value it was given, shared by every output it fills, not run through the schema | what its schema makes of it | a copy, not run through the schema |
+| An unknown key, to `object` | refused: `strip_object` drops it, and `loose_object` keeps it | dropped | dropped |
+| An array, to an object schema, `record`, `keyed_record`, or `variant` | refused | taken as an object | refused |
+| A `variant` option whose discriminator is a `one_of` or an `optional` | never picked, and the types don't refuse it | picked | picked |
+| Two `variant` options with one value | the later is picked | both tried | throws on its first parse |
+| A recursive `union` | walks a node's children once for each option that reads them | the same | walks them once |
+| The issues of a failing parse | the first hundred | every one | every one |
+| `parse` | returns a result, and `parse_or_throw` throws | throws, and `safeParse` returns a result | throws, and `safeParse` returns a result |
+
+- An array or object default is shared by every output it fills: `s.with_default_fn(s.array(s.string), () => [])` calls its function for each value it fills in.
+- Code ported from Valibot or Zod that calls `parse` expecting a throw gets a result object instead,
+  which TypeScript catches in typed code and nothing catches in untyped code.
+- Before moving a recursive `union` over from Zod, see [Recursion and deep input](#recursion-and-deep-input).
+  The formats and `to_integer` are in [`docs/formats.md`](docs/formats.md), and missing keys in [Missing keys](#missing-keys).
 
 ### Names, coming from Valibot or Zod
 
