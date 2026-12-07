@@ -5,6 +5,7 @@ import * as s from '#lib/schema.ts';
 import {
 	BenchmarkResults,
 	is_benchmark_missing,
+	type AllocationFigures,
 	type BenchmarkMissing,
 	type ColdstartFigures
 } from '../benchmarks/results_schema.ts';
@@ -51,13 +52,18 @@ export const remove_lib = (results: BenchmarkResults, id: string): void => {
 /** The id of this library in its compiled mode, which a file may or may not have. */
 export const COMPILED_LIB = 'fuz_schema_compiled';
 
+/** The id of this library with its guards written ahead of time, which a file may or may not have. */
+export const AOT_LIB = 'fuz_schema_aot';
+
 /**
- * The fixture as a file with no `fuz_schema_compiled` is, as a run that left
- * the mode out writes it: the roster of a file is what the file has.
+ * The fixture as a file with neither `fuz_schema_compiled` nor
+ * `fuz_schema_aot` is, as a run from before the modes, or that left them
+ * out, writes it: the roster of a file is what the file has.
  */
-export const load_fixture_without_compiled = (): BenchmarkResults => {
+export const load_fixture_without_modes = (): BenchmarkResults => {
 	const results = load_fixture();
 	remove_lib(results, COMPILED_LIB);
+	remove_lib(results, AOT_LIB);
 	return results;
 };
 
@@ -95,6 +101,20 @@ export const to_coldstart_figures = (
 ): ColdstartFigures => {
 	if (cell === undefined || is_benchmark_missing(cell)) {
 		throw new Error(`a cold start cell with no figures: ${JSON.stringify(cell)}`);
+	}
+	return cell;
+};
+
+/**
+ * A cell of an allocation row as its figures.
+ *
+ * @throws Error for a cell that says the library has no figures, as one with no parse, or for none
+ */
+export const to_allocation_figures = (
+	cell: AllocationFigures | BenchmarkMissing | undefined
+): AllocationFigures => {
+	if (cell === undefined || is_benchmark_missing(cell)) {
+		throw new Error(`an allocation cell with no figures: ${JSON.stringify(cell)}`);
 	}
 	return cell;
 };

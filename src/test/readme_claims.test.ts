@@ -20,14 +20,20 @@ import {
 	check_readme_claim,
 	check_readme_claims,
 	find_readme_claims,
-	to_claim_others
+	to_claim_others,
+	to_subject_modes
 } from './readme_claims.ts';
 import {
 	HEAP_TOTAL_TOLERANCE_BYTES,
 	to_run_call_floor
 } from '#routes/docs/benchmarks/benchmark_sections.ts';
 import type { BenchmarkResults } from '../benchmarks/results_schema.ts';
-import { load_fixture, to_coldstart_figures, to_measured } from './results_test_helpers.ts';
+import {
+	load_fixture,
+	to_allocation_figures,
+	to_coldstart_figures,
+	to_measured
+} from './results_test_helpers.ts';
 
 /** A README whose Measurements section makes these claims, wrapped as a person would. */
 const to_readme = (sentences: ReadonlyArray<string>): string =>
@@ -180,7 +186,9 @@ const FLIPS: Array<[starts: string, change: (results: BenchmarkResults, lib: str
 	// a library said to allocate more on every row made to allocate nothing on one
 	[
 		'**Allocation:**',
-		(results, lib) => (to_measured(results, 'allocations').rows[1]!.libs[lib]!.invalid_bytes = 0)
+		(results, lib) =>
+			(to_allocation_figures(to_measured(results, 'allocations').rows[1]!.libs[lib]).invalid_bytes =
+				0)
 	],
 	[
 		'**Type-checking cost:**',
@@ -238,7 +246,9 @@ const FLIPS: Array<[starts: string, change: (results: BenchmarkResults, lib: str
 	],
 	[
 		'**Compiled allocation:**',
-		(results, lib) => (to_measured(results, 'allocations').rows[1]!.libs[lib]!.valid_bytes = 0)
+		(results, lib) =>
+			(to_allocation_figures(to_measured(results, 'allocations').rows[1]!.libs[lib]).valid_bytes =
+				0)
 	],
 	[
 		'**Compiled type-checking cost:**',
@@ -263,7 +273,8 @@ const FLIPS: Array<[starts: string, change: (results: BenchmarkResults, lib: str
 		'**Valita**',
 		(results, lib) => {
 			const row = to_measured(results, 'allocations').rows[3]!;
-			row.libs[lib]!.invalid_bytes = row.libs[README_CLAIMS_SUBJECT]!.invalid_bytes * 2;
+			to_allocation_figures(row.libs[lib]).invalid_bytes =
+				to_allocation_figures(row.libs[README_CLAIMS_SUBJECT]).invalid_bytes * 2;
 		}
 	],
 	['**Zod**', (results, lib) => scale_times(results, 'guard', lib, 3)],
@@ -277,7 +288,8 @@ const FLIPS: Array<[starts: string, change: (results: BenchmarkResults, lib: str
 		// said to allocate fewer somewhere, made to allocate more on every row
 		(results, lib) => {
 			for (const row of to_measured(results, 'allocations').rows) {
-				row.libs[lib]!.valid_bytes = row.libs[README_CLAIMS_SUBJECT]!.valid_bytes * 3 + 8;
+				to_allocation_figures(row.libs[lib]).valid_bytes =
+					to_allocation_figures(row.libs[README_CLAIMS_SUBJECT]).valid_bytes * 3 + 8;
 			}
 		}
 	],
@@ -507,7 +519,8 @@ describe('the claims', () => {
 		assert.deepStrictEqual(README_CLAIMS_COMPILED_FEWER_BYTES_ON_INVALID, ['zod_compiled']);
 		for (const lib of to_claim_others(compiled_bytes, load_fixture())) {
 			const results = load_fixture();
-			to_measured(results, 'allocations').rows[1]!.libs[lib]!.invalid_bytes = 0;
+			to_allocation_figures(to_measured(results, 'allocations').rows[1]!.libs[lib]).invalid_bytes =
+				0;
 			const failure = check_readme_claim(compiled_bytes, results);
 			if (README_CLAIMS_COMPILED_FEWER_BYTES_ON_INVALID.includes(lib)) {
 				assert.include(failure, 'bytes per invalid parse', lib);
@@ -522,7 +535,7 @@ describe('the claims', () => {
 		] as const satisfies Array<AllocationBytes>) {
 			for (const lib of to_claim_others(allocation, load_fixture())) {
 				const results = load_fixture();
-				to_measured(results, 'allocations').rows[1]!.libs[lib]![bytes] = 0;
+				to_allocation_figures(to_measured(results, 'allocations').rows[1]!.libs[lib])[bytes] = 0;
 				assert.include(
 					check_readme_claim(allocation, results),
 					`bytes per ${bytes === 'valid_bytes' ? 'valid' : 'invalid'} parse`,
@@ -547,9 +560,10 @@ describe('the claims', () => {
 
 	test('each tier holds the libraries of its kind, and every library of the roster is in one', () => {
 		const results = load_fixture();
-		const roster = results.meta.libs
-			.map((lib) => lib.id)
-			.filter((id) => id !== README_CLAIMS_SUBJECT && id !== README_CLAIMS_COMPILED_SUBJECT);
+		// this library's modes are no other library, and in no tier
+		const modes = to_subject_modes(results);
+		assert.deepStrictEqual(modes, ['fuz_schema', 'fuz_schema_compiled', 'fuz_schema_aot']);
+		const roster = results.meta.libs.map((lib) => lib.id).filter((id) => !modes.includes(id));
 		assert.deepStrictEqual(
 			[...README_CLAIMS_INTERPRETERS, ...README_CLAIMS_GENERATORS].sort(),
 			[...roster].sort()
@@ -835,12 +849,14 @@ describe('the claims', () => {
 		// fewer on no row of valid input fails the half that says it is on one
 		const none = load_fixture();
 		for (const row of to_measured(none, 'allocations').rows) {
-			row.libs.valita!.valid_bytes = row.libs[README_CLAIMS_SUBJECT]!.valid_bytes * 2 + 8;
+			to_allocation_figures(row.libs.valita).valid_bytes =
+				to_allocation_figures(row.libs[README_CLAIMS_SUBJECT]).valid_bytes * 2 + 8;
 		}
 		assert.include(check_readme_claim(claim, none), "no row has valita's bytes per valid parse");
 		const results = load_fixture();
 		const row = to_measured(results, 'allocations').rows[3]!;
-		row.libs.valita!.invalid_bytes = row.libs[README_CLAIMS_SUBJECT]!.invalid_bytes * 2;
+		to_allocation_figures(row.libs.valita).invalid_bytes =
+			to_allocation_figures(row.libs[README_CLAIMS_SUBJECT]).invalid_bytes * 2;
 		const failure = check_readme_claim(claim, results, ['valita']);
 		assert.isString(failure);
 		assert.include(
@@ -895,15 +911,15 @@ describe('the claims', () => {
 		const claim = README_CLAIMS.find((c) => c.sentence.startsWith('**Allocation:**'))!;
 		const results = load_fixture();
 		const row = to_measured(results, 'allocations').rows[1]!;
-		const ours = row.libs[README_CLAIMS_SUBJECT]!.valid_bytes;
-		row.libs.zod!.valid_bytes = ours * 1.015;
+		const ours = to_allocation_figures(row.libs[README_CLAIMS_SUBJECT]).valid_bytes;
+		to_allocation_figures(row.libs.zod).valid_bytes = ours * 1.015;
 		assert.include(check_readme_claim(claim, results, ['zod']), 'inside what the two range over');
-		row.libs.zod!.valid_bytes = ours * 1.03;
+		to_allocation_figures(row.libs.zod).valid_bytes = ours * 1.03;
 		assert.strictEqual(check_readme_claim(claim, results, ['zod']), null);
 		// a parse that allocates nothing allocates fewer than one that does
-		row.libs[README_CLAIMS_SUBJECT]!.valid_bytes = 0;
+		to_allocation_figures(row.libs[README_CLAIMS_SUBJECT]).valid_bytes = 0;
 		assert.strictEqual(check_readme_claim(claim, results, ['zod']), null);
-		row.libs.zod!.valid_bytes = 0;
+		to_allocation_figures(row.libs.zod).valid_bytes = 0;
 		assert.isString(check_readme_claim(claim, results, ['zod']));
 	});
 
@@ -919,12 +935,14 @@ describe('the claims', () => {
 			const results = load_fixture();
 			const rows = to_measured(results, 'allocations').rows;
 			// under this library's on one row alone bears the half out
-			for (const row of rows) row.libs[lib]![bytes] = row.libs[README_CLAIMS_SUBJECT]![bytes] * 2;
-			const ours = rows[2]!.libs[README_CLAIMS_SUBJECT]![bytes];
-			rows[2]!.libs[lib]![bytes] = ours * 0.5;
+			for (const row of rows)
+				to_allocation_figures(row.libs[lib])[bytes] =
+					to_allocation_figures(row.libs[README_CLAIMS_SUBJECT])[bytes] * 2;
+			const ours = to_allocation_figures(rows[2]!.libs[README_CLAIMS_SUBJECT])[bytes];
+			to_allocation_figures(rows[2]!.libs[lib])[bytes] = ours * 0.5;
 			assert.strictEqual(check_readme_claim(claim, results, [lib]), null, bytes);
 			// and inside what the two figures range over, it is under on none
-			rows[2]!.libs[lib]![bytes] = ours * 0.995;
+			to_allocation_figures(rows[2]!.libs[lib])[bytes] = ours * 0.995;
 			const failure = check_readme_claim(claim, results, [lib]);
 			assert.isString(failure, bytes);
 			assert.include(failure, `no row has ${lib}'s`);

@@ -332,7 +332,7 @@ export type AllocationFigures = s.Infer<typeof AllocationFigures>;
 
 /** `npm run benchmark:allocations`: heap bytes per parse and per schema built. */
 export const AllocationsData = s.object({
-	rows: s.array(s.object({ scenario: NonEmptyString, libs: s.record(AllocationFigures) }))
+	rows: s.array(s.object({ scenario: NonEmptyString, libs: s.record(to_cell(AllocationFigures)) }))
 });
 export type AllocationsData = s.Infer<typeof AllocationsData>;
 

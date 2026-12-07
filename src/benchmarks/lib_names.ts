@@ -4,9 +4,11 @@
  * `src/test/benchmarks.test.ts` holds its `LIBS` to this list. A name can be a
  * library in another mode, after the library it is of: `fuz_schema_compiled`
  * is this library with each schema compiled, `zod_compiled` Zod with each
- * root through `z.compile`, and `arktype_aot` ArkType with each definition
- * precompiled by `@ark/aot`, which has no module in `libs/`: `built_libs.ts`
- * builds its modules from ArkType's.
+ * root through `z.compile`, `arktype_aot` ArkType with each definition
+ * precompiled by `@ark/aot`, and `fuz_schema_aot` this library with each
+ * schema's guard written as a module by `to_guard_source`. The two have no
+ * module in `libs/`: `built_libs.ts` builds theirs from ArkType's and this
+ * library's.
  *
  * This module imports nothing, so a script that only names the libraries, to
  * start a process for each or to check one by `tsc`, loads none of them.
@@ -17,6 +19,7 @@
 export const LIB_NAMES = [
 	'fuz_schema',
 	'fuz_schema_compiled',
+	'fuz_schema_aot',
 	'valibot',
 	'zod',
 	'zod_compiled',
@@ -41,7 +44,21 @@ export type LibName = (typeof LIB_NAMES)[number];
  * are marked with `INTERNED_MARK`. `src/test/benchmarks.test.ts` fails when
  * another library comes to be one.
  */
-export const INTERNING_LIBS: ReadonlyArray<LibName> = ['arktype', 'arktype_aot'];
+export const INTERNING_LIBS: ReadonlyArray<LibName> = ['arktype', 'arktype_aot', 'fuz_schema_aot'];
+
+/**
+ * The libraries that have a guard and no parse, as `fuz_schema_aot` writes
+ * only a guard: they have figures of the guard rows, the bundle, cold start,
+ * and memory held, each a scenario's guard where another library parses, and
+ * none of a parse's time or bytes, which their cells say.
+ */
+export const GUARD_ONLY_LIBS: ReadonlyArray<LibName> = ['fuz_schema_aot'];
+
+/** Whether a library has a parse, and so figures of one. */
+export const has_parse = (lib: string): boolean => !GUARD_ONLY_LIBS.includes(lib as LibName);
+
+/** Why a library of `GUARD_ONLY_LIBS` has no figure of a parse, as a results file's cell says it. */
+export const NO_PARSE = 'it writes a guard, and no parse';
 
 /** What marks a figure of a library in `INTERNING_LIBS` that its keeping flatters. */
 export const INTERNED_MARK = '†';

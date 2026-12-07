@@ -5,9 +5,11 @@ Zod with each root compiled (`zod_compiled`), Zod Mini, TypeBox, Valita,
 Sury (formerly rescript-schema), ArkType, and ArkType with each definition
 precompiled by `@ark/aot` (`arktype_aot`), which has no module of its own: it
 is [built](#a-built-library) from ArkType's.
-This library is entered twice, as it is imported (`fuz_schema`) and with each
-schema compiled (`fuz_schema_compiled`), which is the same library in another
-mode and no other, see [this library compiled](#this-library-compiled).
+This library is entered three times: as it is imported (`fuz_schema`), with
+each schema compiled (`fuz_schema_compiled`), and with each schema's guard
+written as a module ahead of time (`fuz_schema_aot`), each the same library in
+another mode and no other, see [this library compiled](#this-library-compiled)
+and [this library ahead of time](#this-library-ahead-of-time).
 
 | Command | Measures |
 |---|---|
@@ -354,6 +356,32 @@ and so has the survey.
 - **The harvested sets have no side of it**, see [head to head](#head-to-head),
   and `grade` grades the interpreter: no case of `cases.ts` compiles.
 
+### This library ahead of time
+
+`fuz_schema_aot` is the guard `to_guard_source` writes of each scenario's
+schema, as a build of an app writes one to a file: the code `compile_guard`
+makes, as text, with no `new Function` as the program runs. It has a guard and
+no parse, so the roster names it `fuz_schema AOT`, marks it as the
+maintainer's, and lists it in `GUARD_ONLY_LIBS` (`lib_names.ts`). It is a
+[built library](#a-built-library), of `fuz_schema`'s two modules.
+
+- **Its figures are a guard's.** It has the guard rows of
+  `npm run benchmark`, a bundle, a cold start, and memory held, each of a
+  scenario's guard where another library's are of its parse, and its cells of
+  a parse's time, of its issues, and of `benchmark:allocations` say it has no
+  equivalent. A mean of the page leaves it out where it has none of any row,
+  and is over the other libraries' rows, as they have them.
+- **A bundle is the written guards alone.** A guard of a schema with no format
+  action imports nothing of the library, and no scenario has one, so a bundle
+  holds the scenario's guards and not `parse`, the compiler, or the library.
+- **Its guards are made as their module loads**, and building a schema again
+  hands back the guard made, so it is in `INTERNING_LIBS` and its figure per
+  further schema is marked as precompiled ArkType's is.
+- **Its types are this library's.** An app writes its schemas with the
+  library and imports a written guard, which a type predicate of the schema's
+  input type narrows, so the type benchmark reads `fuz_schema`'s two modules
+  for it.
+
 ## Method
 
 - **Parse time**: a process for each library, in passes. See
@@ -680,7 +708,9 @@ published run.
   the mean of their slowest, and two means whose bands overlap are level. A
   time at or under twice what an empty call took is at the call floor, which
   is the survey's rule applied to the scenarios too, and its row is in no
-  mean. A number level with its row's least is marked and not ranked, in a
+  mean. A library with no equivalent of any row of a mean, as
+  `fuz_schema_aot` has none of a parse, sits the mean out, and leaves the
+  others their rows. Any other gap keeps its row out of the mean. A number level with its row's least is marked and not ranked, in a
   table and in a chart, and so is the least of a row where another is level
   with it. Each is colored as level, whatever its ratio reads. A mark is of the least alone, so under a chart's bars are the
   pairs level with each other and not with it. Where a script
@@ -892,16 +922,22 @@ Each was checked against the installed library's source:
 
 ### A built library
 
-`arktype_aot` is a mode a build step makes, so it has no module in `libs/`:
-`built_libs.ts` builds its two from ArkType's, `libs/arktype.ts` and
-`libs/schemas/arktype.ts`, with rolldown and `@ark/aot`'s plugin, as the
-production bundle an app that precompiles ships, ArkType's runtime inlined.
-The plugin refuses to leave the package external. The modules are written
-under `node_modules/.cache`, never committed, and built again when the source
-module, the version of a package that builds it, or the build itself changed.
+`arktype_aot` and `fuz_schema_aot` are modes a build step makes, so neither
+has a module in `libs/`: `built_libs.ts` builds the two of each with rolldown
+and a plugin, as the production bundle an app that precompiles ships.
+`arktype_aot` is ArkType's, `libs/arktype.ts` and `libs/schemas/arktype.ts`,
+through `@ark/aot`'s plugin, ArkType's runtime inlined: the plugin refuses to
+leave the package external. `fuz_schema_aot` is this library's, through a
+plugin of `built_libs.ts` that loads, in place of its two modules, the guard
+`to_guard_source` writes of each schema of `libs/schemas/fuz_schema.ts`. The
+modules are written under `node_modules/.cache`, never committed, and built
+again when the source module, a file of this repo the build reads (`inputs`
+of `BUILT_LIBS`), the version of a package that builds it, or the build itself
+changed.
 
 - **A script that imports a library by name is given the built modules**, by
-  `to_lib_module_path`: parse time, allocation, and whether a schema is kept.
+  `to_lib_module_path`: parse time, allocation where it has a parse, and
+  whether a schema is kept.
   A script that starts processes builds first, so a process that measures
   holds nothing of the bundler. Importing `libs.ts` builds too, where the
   modules are stale.
@@ -911,12 +947,13 @@ module, the version of a package that builds it, or the build itself changed.
 - **It has no form that imports its package.** Cold start measures it bundled
   alone, and its `unbundled` cells say it has no such entry
   (`has_entry_form` in `child.ts`).
-- **Its types are ArkType's**: the build step replaces a definition and
-  leaves its type as it was written, so the type benchmark reads ArkType's two
-  modules for it: the same instantiations, and a check time measured again.
-- **`ark emit`, its form without a bundler, is not measured.** It writes one
-  module of a source module's validators that imports `arktype/runtime`.
-- **Its bytes grow with every schema, and the scenarios are small.** A
+- **Its types are its source library's**: the build step leaves a
+  definition's type as it was written, so the type benchmark reads the source
+  library's two modules for it: the same instantiations, and a check time
+  measured again.
+- **`ark emit`, ArkType's form without a bundler, is not measured.** It writes
+  one module of a source module's validators that imports `arktype/runtime`.
+- **Precompiled ArkType's bytes grow with every schema, and the scenarios are small.** A
   library that compiles as it runs ships its compiler once and each schema as
   a short definition; a precompiled one ships each validator written out, so
   its bundle grows by more for each further schema, and by more again for a

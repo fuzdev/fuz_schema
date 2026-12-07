@@ -31,7 +31,10 @@ import BenchmarksIntro from '#routes/docs/benchmarks/BenchmarksIntro.svelte';
 import BenchmarksProvenance from '#routes/docs/benchmarks/BenchmarksProvenance.svelte';
 import BenchmarksSurveySummary from '#routes/docs/benchmarks/BenchmarksSurveySummary.svelte';
 import BenchmarksTable from '#routes/docs/benchmarks/BenchmarksTable.svelte';
-import { LIB_NAMES } from '../benchmarks/lib_names.ts';
+import { LIB_NAMES, has_parse } from '../benchmarks/lib_names.ts';
+
+// the kinds of figure a parse has, which a library with no parse has none of
+const PARSE_KINDS: ReadonlyArray<string> = ['valid', 'invalid', 'issues'];
 import { RESULTS_LIB_INFO } from '../benchmarks/results_plan.ts';
 import {
 	is_benchmark_missing,
@@ -50,9 +53,10 @@ import {
 	to_subject_modes
 } from './readme_claims.ts';
 import {
+	AOT_LIB,
 	COMPILED_LIB,
 	load_fixture,
-	load_fixture_without_compiled,
+	load_fixture_without_modes,
 	remove_lib,
 	to_coldstart_figures,
 	to_measured
@@ -83,7 +87,7 @@ const load_published = (): BenchmarkResults | null => {
 /** Each kind of file a reader is given, by what it is. */
 const FILES: Array<[name: string, load: () => BenchmarkResults | null]> = [
 	['a file with this library compiled', load_fixture],
-	['a file without it', load_fixture_without_compiled],
+	['a file without it', load_fixture_without_modes],
 	['the published run', load_published]
 ];
 
@@ -121,7 +125,7 @@ const to_tables = (
 describe('a results file has the roster it has', () => {
 	test('a file with this library compiled and a file without it both parse, and serialize as they are', () => {
 		const with_it = parse_benchmark_results(load_fixture());
-		const without = parse_benchmark_results(load_fixture_without_compiled());
+		const without = parse_benchmark_results(load_fixture_without_modes());
 		assert.include(
 			with_it.meta.libs.map((lib) => lib.id),
 			COMPILED_LIB
@@ -129,9 +133,10 @@ describe('a results file has the roster it has', () => {
 		// the one without has no trace of it: no entry, no cell, no column of the survey
 		assert.deepStrictEqual(
 			without.meta.libs.map((lib) => lib.id),
-			with_it.meta.libs.map((lib) => lib.id).filter((id) => id !== COMPILED_LIB)
+			with_it.meta.libs.map((lib) => lib.id).filter((id) => id !== COMPILED_LIB && id !== AOT_LIB)
 		);
 		assert.notInclude(serialize_benchmark_results(without), COMPILED_LIB);
+		assert.notInclude(serialize_benchmark_results(without), AOT_LIB);
 		assert.notInclude(serialize_benchmark_results(without), COMPILED_LABEL);
 		assert.deepStrictEqual(
 			parse_benchmark_results(JSON.parse(serialize_benchmark_results(without))),
@@ -140,6 +145,7 @@ describe('a results file has the roster it has', () => {
 		// and nothing else of the file went with it
 		const restored = load_fixture();
 		remove_lib(restored, COMPILED_LIB);
+		remove_lib(restored, AOT_LIB);
 		assert.deepStrictEqual(to_measured(restored, 'harvest'), to_measured(with_it, 'harvest'));
 		assert.deepStrictEqual(to_measured(restored, 'wasm'), to_measured(with_it, 'wasm'));
 	});
@@ -152,7 +158,7 @@ describe('a results file has the roster it has', () => {
 			() => parse_benchmark_results(lacks),
 			`library "${COMPILED_LIB}" has no entry here`
 		);
-		const extra = load_fixture_without_compiled();
+		const extra = load_fixture_without_modes();
 		to_measured(extra, 'heap').rows[0]!.libs[COMPILED_LIB] = to_measured(load_fixture(), 'heap')
 			.rows[0]!.libs[COMPILED_LIB]!;
 		assert.throws(() => parse_benchmark_results(extra), `unknown library "${COMPILED_LIB}"`);
@@ -240,7 +246,11 @@ describe('each kind of file renders', () => {
 						entry.kind === 'value' ||
 							(chart.title === 'Memory per further schema' &&
 								entry.text === 'not ranked' &&
-								entry.why !== null),
+								entry.why !== null) ||
+							// a library with no parse has no number of one
+							(!has_parse(column.id) &&
+								chart.about.some((kind) => PARSE_KINDS.includes(kind)) &&
+								entry.text === 'no equivalent'),
 						`${chart.title} ${column.id}`
 					);
 				}
@@ -312,10 +322,12 @@ describe("each kind of file bears the README's claims", () => {
 	}
 
 	test("this library's modes are the entries of its package, as the roster records them", () => {
-		assert.deepStrictEqual(to_subject_modes(load_fixture()), [README_CLAIMS_SUBJECT, COMPILED_LIB]);
-		assert.deepStrictEqual(to_subject_modes(load_fixture_without_compiled()), [
-			README_CLAIMS_SUBJECT
+		assert.deepStrictEqual(to_subject_modes(load_fixture()), [
+			README_CLAIMS_SUBJECT,
+			COMPILED_LIB,
+			AOT_LIB
 		]);
+		assert.deepStrictEqual(to_subject_modes(load_fixture_without_modes()), [README_CLAIMS_SUBJECT]);
 		// by the package and not the id: Zod Mini shares Zod's package and is no mode of this library
 		assert.notInclude(to_subject_modes(load_fixture()), 'zod_mini');
 	});
@@ -387,7 +399,7 @@ describe("each kind of file bears the README's claims", () => {
 		}
 	});
 
-	test('the maintained columns of each file are this library, and its mode where the file has it', () => {
+	test('the maintained columns of each file are this library, and its modes where the file has them', () => {
 		for (const [name, load] of FILES) {
 			const results = load();
 			if (!results) continue;
@@ -399,7 +411,9 @@ describe("each kind of file bears the README's claims", () => {
 			);
 			assert.deepStrictEqual(
 				modes.map(({ column }) => column.id),
-				results.meta.libs.some((lib) => lib.id === COMPILED_LIB) ? [COMPILED_LIB] : [],
+				results.meta.libs
+					.filter((lib) => lib.package === '@fuzdev/fuz_schema' && lib.id !== README_CLAIMS_SUBJECT)
+					.map((lib) => lib.id),
 				name
 			);
 		}

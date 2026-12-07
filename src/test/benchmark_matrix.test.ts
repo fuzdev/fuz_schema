@@ -6,6 +6,7 @@ import {
 	matrix_row_is_complete,
 	matrix_rows_max,
 	matrix_row_entry,
+	NO_EQUIVALENT_TEXT,
 	matrix_row_is_at_floor,
 	matrix_value_band,
 	matrix_row_scale,
@@ -179,10 +180,32 @@ describe('to_geomean_row', () => {
 	});
 
 	test('with no complete row there is no mean, and the row says so', () => {
-		const mean = to_geomean_row([rows[2]!], COLUMNS, 'mean', 'every row')!;
+		const crossed = [
+			to_row({ a: NONE, b: 4, c: 10 }, { key: 'one' }),
+			to_row({ a: 8, b: NONE, c: 10 }, { key: 'two' })
+		];
+		const mean = to_geomean_row(crossed, COLUMNS, 'mean', 'every row')!;
 		assert.deepStrictEqual(mean.entries, {});
 		assert.include(mean.empty, 'no row');
 		assert.strictEqual(to_geomean_row([], COLUMNS, 'mean', 'every row'), null);
+	});
+
+	test('a column with no equivalent of any row sits the mean out, saying so', () => {
+		const none: MatrixEntry = { kind: 'none', text: NO_EQUIVALENT_TEXT, why: 'no parse' };
+		const rows_of = (b: MatrixEntry) => [
+			to_row({ a: 2, b, c: 10 }, { key: 'one' }),
+			to_row({ a: 8, b, c: 10 }, { key: 'two' })
+		];
+		const mean = to_geomean_row(rows_of(none), COLUMNS, 'mean', 'every row')!;
+		assert.strictEqual(mean.empty, null);
+		assert.include(mean.note, '2 of 2 rows');
+		assert.deepStrictEqual(mean.entries.b, none);
+		assert.approximately((mean.entries.a as { value: number }).value, 4, 1e-12);
+		// any other gap, as a root uncompiled or a column not measured, keeps every row out
+		assert.isNotNull(to_geomean_row(rows_of(NONE), COLUMNS, 'mean', 'every row')!.empty);
+		assert.isNotNull(
+			to_geomean_row(rows.slice(0, 2), [...COLUMNS, 'd'], 'mean', 'every row')!.empty
+		);
 	});
 
 	test('a row with a time at its call floor is left out too, for every column', () => {

@@ -197,6 +197,34 @@ export const RESULTS_LIB_INFO: Readonly<
 			}
 		]
 	},
+	fuz_schema_aot: {
+		label: 'fuz_schema AOT',
+		package: '@fuzdev/fuz_schema',
+		by_maintainer: true,
+		note: "This repository's source at the run's commit, with each schema's guard written as a module by `to_guard_source` as a build would: fuz_schema ahead of time, a guard and no parse.",
+		notes: [
+			{
+				about: ['valid', 'invalid', 'issues', 'allocation', 'creation'],
+				text: 'It writes a guard and no parse, so it has no figure of one.'
+			},
+			{
+				about: ['guard'],
+				text: 'Each guard `to_guard_source` wrote, the code `compile_guard` makes, which gives what `is` gives: nothing is compiled as the program runs.'
+			},
+			{
+				about: ['bundle', 'coldstart', 'heap'],
+				text: "Its bundle holds the written guards alone, as a guard of a schema with no format action imports nothing of the library, and its process builds and runs a scenario's guard where another library's parses. It has no entry that imports its package: it is measured bundled alone."
+			},
+			{
+				about: ['heap'],
+				text: 'Its guards are made once as their module loads, and building a schema again hands the one made back, which a figure marked `†` is of.'
+			},
+			{
+				about: ['types'],
+				text: "Its types are this library's: an app writes its schemas with it, and imports a written guard, which a type predicate of the schema's input type narrows."
+			}
+		]
+	},
 	valibot: {
 		label: 'Valibot',
 		package: 'valibot',

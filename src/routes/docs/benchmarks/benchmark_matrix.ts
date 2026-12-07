@@ -252,6 +252,9 @@ export const to_matrix_row = (
 /** What a column with no entry in a row reads as. */
 const NOT_MEASURED: MatrixEntry = { kind: 'none', text: 'not measured', why: null };
 
+/** What an entry reads where its library has no equivalent of the row, as one with no parse. */
+export const NO_EQUIVALENT_TEXT = 'no equivalent';
+
 /** A column's entry in a row. */
 export const matrix_row_entry = (row: MatrixRow, column: string): MatrixEntry =>
 	Object.hasOwn(row.entries, column) ? row.entries[column]! : NOT_MEASURED;
@@ -430,8 +433,10 @@ export const to_matrix_ratios = (
  * for each column would favor whichever skipped the slow ones, so a row
  * missing any column is left out for all of them, as is a row holding a
  * number that can't be ranked or a time at its call floor, and the row's note
- * says how many it covers. With no complete row there is no mean, and the row
- * says so in place of its entries.
+ * says how many it covers. A column with no equivalent of any row, as a
+ * library that writes a guard has none of a parse, sits the mean out, saying
+ * so, and leaves the others their rows. With no complete row there is no
+ * mean, and the row says so in place of its entries.
  *
  * A mean is no more exact than its rows. Where any of them has readings that
  * range, the mean carries a band, from the geometric mean of the rows' least
@@ -450,11 +455,22 @@ export const to_geomean_row = (
 ): MatrixRow | null => {
 	const first = rows[0];
 	if (!first) return null;
-	const complete = rows.filter(
-		(row) => matrix_row_is_complete(row, columns) && !matrix_row_is_at_floor(row, columns)
-	);
 	const entries: Record<string, MatrixEntry> = {};
-	for (const column of columns) {
+	// a column with no equivalent of any row sits the mean out, saying so, and leaves the
+	// others their rows. Any other gap, a root uncompiled or a row not measured, still keeps
+	// the row out of every column's mean
+	const shown = columns.filter((column) => {
+		const sits_out = rows.every((row) => {
+			const entry = matrix_row_entry(row, column);
+			return entry.kind === 'none' && entry.text === NO_EQUIVALENT_TEXT;
+		});
+		if (sits_out) entries[column] = matrix_row_entry(first, column);
+		return !sits_out;
+	});
+	const complete = rows.filter(
+		(row) => matrix_row_is_complete(row, shown) && !matrix_row_is_at_floor(row, shown)
+	);
+	for (const column of shown) {
 		const values = complete.map((row) => matrix_row_entry(row, column) as MatrixValue);
 		const mean = to_geomean(values.map((entry) => entry.value));
 		if (mean === null) continue;
@@ -481,7 +497,7 @@ export const to_geomean_row = (
 		.filter((row) => !complete.includes(row))
 		.map(
 			(row) =>
-				`\`${row.label}\` (${matrix_row_is_complete(row, columns) ? 'a time at the call floor' : 'no number of it for a library shown'})`
+				`\`${row.label}\` (${matrix_row_is_complete(row, shown) ? 'a time at the call floor' : 'no number of it for a library shown'})`
 		);
 	return to_matrix_row({
 		key,

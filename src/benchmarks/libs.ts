@@ -51,6 +51,8 @@ export const LIBS: Array<Lib> = [
 		scenarios: fuz_schema_compiled,
 		schemas: fuz_schema_compiled_schemas
 	},
+	// built from this library's two modules where it is stale, which loads the bundler
+	{ name: 'fuz_schema_aot', ...(await load_built_lib('fuz_schema_aot')) },
 	{ name: 'valibot', scenarios: valibot, schemas: valibot_schemas },
 	{ name: 'zod', scenarios: zod, schemas: zod_schemas },
 	{ name: 'zod_compiled', scenarios: zod_compiled, schemas: zod_compiled_schemas },

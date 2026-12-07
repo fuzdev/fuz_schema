@@ -47,6 +47,10 @@
  * that scenario, as every process holds every scenario, and times none of its
  * rows, which print `-`.
  *
+ * **`fuz_schema_aot` has the guard rows alone**, each the guard
+ * `to_guard_source` wrote of the scenario's schema: it writes no parse, so it
+ * times no parse and no issues, and its rows of them print `-`.
+ *
  * Before anything is timed every library is held to the same answer on every
  * scenario's inputs, here and again in each process.
  *
@@ -77,6 +81,7 @@ import { SCENARIOS } from './scenarios.ts';
 import { to_scenario_guard, to_scenario_issues } from './scenario_schemas.ts';
 import { find_uncompiled_scenarios } from './libs/schemas/zod_compiled.ts';
 import { BASELINE_LIB, LIBS } from './libs.ts';
+import { NO_PARSE, has_parse } from './lib_names.ts';
 import { COMPARED_LIB_PACKAGES, format_benchmark_header } from './machine.ts';
 import {
 	format_number,
@@ -156,6 +161,7 @@ for (const lib of libs) {
 		if (!guard(scenario.valid) || guard(scenario.invalid)) {
 			throw new Error(`${to_guard_row_name(scenario.name)}: ${lib.name} gave the wrong verdict`);
 		}
+		if (!has_parse(lib.name)) continue;
 		const reads = to_scenario_issues(lib.schemas, scenario);
 		if (reads(scenario.valid) || !reads(scenario.invalid)) {
 			throw new Error(`${to_issues_row_name(scenario.name)}: ${lib.name} gave the wrong verdict`);
@@ -179,9 +185,10 @@ const uncompiled_rows: Set<string> = new Set(
 		to_issues_row_name(name)
 	])
 );
+const guard_rows: Set<string> = new Set(SCENARIOS.map((s) => to_guard_row_name(s.name)));
 // whether a library has a figure of a row
 const has_figure = (lib: string, row: string): boolean =>
-	lib !== 'zod_compiled' || !uncompiled_rows.has(row);
+	(lib !== 'zod_compiled' || !uncompiled_rows.has(row)) && (has_parse(lib) || guard_rows.has(row));
 
 // A row is warmed this long before its timing. A process that holds one row
 // has everything still to compile, so it warms for longer.
@@ -368,6 +375,12 @@ if (uncompiled.length) {
 			'those rows.'
 	);
 }
+if (libs.some((lib) => !has_parse(lib.name))) {
+	console.log(
+		'\n`fuz_schema_aot` is the guard `to_guard_source` writes of each schema, and no parse: its ' +
+			'rows of a\nparse and of issues are `-`.'
+	);
+}
 if (libs.some((lib) => lib.name === 'fuz_schema_compiled')) {
 	console.log(
 		'\n`fuz_schema_compiled` is this library and no other: each schema through `compile_parse`, ' +
@@ -394,7 +407,9 @@ if (args.data !== undefined) {
 	type RunCell = RunData['rows'][number]['libs'][string];
 	const to_cell = (lib: string, row: string, asks: RunAsks): RunCell => {
 		if (!has_figure(lib, row)) {
-			return { none: 'uncompiled', why: '`z.compile` hands the root back uncompiled' };
+			return has_parse(lib)
+				? { none: 'uncompiled', why: '`z.compile` hands the root back uncompiled' }
+				: { none: 'no_equivalent', why: NO_PARSE };
 		}
 		const { ns, median_ns } = readings.get(to_unit_id(lib, row, asks))!.get(row)!;
 		const { median, spread } = to_pooled_timing(ns);

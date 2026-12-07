@@ -117,10 +117,57 @@
 				"off_scale": []
 			},
 			{
+				"id": "fuz_schema_aot",
+				"label": "fuz_schema AOT",
+				"package": "@fuzdev/fuz_schema",
+				"version": "0.0.2",
+				"by_maintainer": true,
+				"note": "This repository's source at the run's commit, with each schema's guard written as a module by `to_guard_source` as a build would: fuz_schema ahead of time, a guard and no parse.",
+				"notes": [
+					{
+						"about": [
+							"valid",
+							"invalid",
+							"issues",
+							"allocation",
+							"creation"
+						],
+						"text": "It writes a guard and no parse, so it has no figure of one."
+					},
+					{
+						"about": [
+							"guard"
+						],
+						"text": "Each guard `to_guard_source` wrote, the code `compile_guard` makes, which gives what `is` gives: nothing is compiled as the program runs."
+					},
+					{
+						"about": [
+							"bundle",
+							"coldstart",
+							"heap"
+						],
+						"text": "Its bundle holds the written guards alone, as a guard of a schema with no format action imports nothing of the library, and its process builds and runs a scenario's guard where another library's parses. It has no entry that imports its package: it is measured bundled alone."
+					},
+					{
+						"about": [
+							"heap"
+						],
+						"text": "Its guards are made once as their module loads, and building a schema again hands the one made back, which a figure marked `†` is of."
+					},
+					{
+						"about": [
+							"types"
+						],
+						"text": "Its types are this library's: an app writes its schemas with it, and imports a written guard, which a type predicate of the schema's input type narrows."
+					}
+				],
+				"off_scale": []
+			},
+			{
 				"id": "valibot",
 				"label": "Valibot",
 				"package": "valibot",
-				"version": "0.0.2",
+				"version": "0.0.3",
 				"by_maintainer": false,
 				"note": null,
 				"notes": [
@@ -137,7 +184,7 @@
 				"id": "zod",
 				"label": "Zod",
 				"package": "zod",
-				"version": "0.0.3",
+				"version": "0.0.4",
 				"by_maintainer": false,
 				"note": null,
 				"notes": [
@@ -162,7 +209,7 @@
 				"id": "zod_compiled",
 				"label": "Zod compiled",
 				"package": "zod",
-				"version": "0.0.4",
+				"version": "0.0.5",
 				"by_maintainer": false,
 				"note": "Zod with each root through `z.compile`, its ahead-of-time mode.",
 				"notes": [
@@ -196,7 +243,7 @@
 				"id": "zod_mini",
 				"label": "Zod Mini",
 				"package": "zod",
-				"version": "0.0.5",
+				"version": "0.0.6",
 				"by_maintainer": false,
 				"note": "`zod/mini`.",
 				"notes": [
@@ -220,7 +267,7 @@
 				"id": "typebox",
 				"label": "TypeBox",
 				"package": "typebox",
-				"version": "0.0.6",
+				"version": "0.0.7",
 				"by_maintainer": false,
 				"note": "The `Check` of its compiled validator.",
 				"notes": [
@@ -246,7 +293,7 @@
 				"id": "valita",
 				"label": "Valita",
 				"package": "@badrap/valita",
-				"version": "0.0.7",
+				"version": "0.0.8",
 				"by_maintainer": false,
 				"note": null,
 				"notes": [
@@ -277,7 +324,7 @@
 				"id": "sury",
 				"label": "Sury",
 				"package": "sury",
-				"version": "0.0.8",
+				"version": "0.0.9",
 				"by_maintainer": false,
 				"note": null,
 				"notes": [
@@ -313,7 +360,7 @@
 				"id": "arktype",
 				"label": "ArkType",
 				"package": "arktype",
-				"version": "0.0.9",
+				"version": "0.0.10",
 				"by_maintainer": false,
 				"note": null,
 				"notes": [
@@ -367,7 +414,7 @@
 				"id": "arktype_aot",
 				"label": "ArkType precompiled",
 				"package": "arktype",
-				"version": "0.0.10",
+				"version": "0.0.11",
 				"by_maintainer": false,
 				"note": "ArkType with each definition precompiled by `@ark/aot` as the program is built, its ahead-of-time mode.",
 				"notes": [
@@ -446,6 +493,11 @@
 							"gzip": 5500,
 							"brotli": 4950
 						},
+						"fuz_schema_aot": {
+							"minified": 156,
+							"gzip": 60,
+							"brotli": 54
+						},
 						"valibot": {
 							"minified": 1300,
 							"gzip": 500,
@@ -505,6 +557,11 @@
 							"minified": 15600,
 							"gzip": 6000,
 							"brotli": 5400
+						},
+						"fuz_schema_aot": {
+							"minified": 1456,
+							"gzip": 560,
+							"brotli": 504
 						},
 						"valibot": {
 							"minified": 2600,
@@ -566,6 +623,11 @@
 							"gzip": 6150,
 							"brotli": 5535
 						},
+						"fuz_schema_aot": {
+							"minified": 1846,
+							"gzip": 710,
+							"brotli": 639
+						},
 						"valibot": {
 							"minified": 2990,
 							"gzip": 1150,
@@ -625,6 +687,11 @@
 							"minified": 17940,
 							"gzip": 6900,
 							"brotli": 6210
+						},
+						"fuz_schema_aot": {
+							"minified": 3796,
+							"gzip": 1460,
+							"brotli": 1314
 						},
 						"valibot": {
 							"minified": 4940,
@@ -686,6 +753,11 @@
 							"gzip": 7400,
 							"brotli": 6660
 						},
+						"fuz_schema_aot": {
+							"minified": 5096,
+							"gzip": 1960,
+							"brotli": 1764
+						},
 						"valibot": {
 							"minified": 6240,
 							"gzip": 2400,
@@ -744,6 +816,11 @@
 					"minified": 21320,
 					"gzip": 8200,
 					"brotli": 7380
+				},
+				"fuz_schema_aot": {
+					"minified": 7176,
+					"gzip": 2760,
+					"brotli": 2484
 				},
 				"valibot": {
 					"minified": 8320,
@@ -852,6 +929,12 @@
 					"memory_kb": 127700,
 					"check_s": 0.15
 				},
+				"fuz_schema_aot": {
+					"instantiations": 14000,
+					"types": 4752,
+					"memory_kb": 127000,
+					"check_s": 0.14
+				},
 				"valibot": {
 					"instantiations": 26600,
 					"types": 8952,
@@ -925,6 +1008,13 @@
 					"memory_kb": 126600,
 					"check_s": 0.13,
 					"reads_add": 636
+				},
+				"fuz_schema_aot": {
+					"instantiations": 12000,
+					"types": 4085,
+					"memory_kb": 126000,
+					"check_s": 0.12,
+					"reads_add": 700
 				},
 				"valibot": {
 					"instantiations": 22800,
@@ -1017,6 +1107,10 @@
 							"create_ns": 67.5,
 							"interned": false
 						},
+						"fuz_schema_aot": {
+							"none": "no_equivalent",
+							"why": "it writes a guard, and no parse"
+						},
 						"valibot": {
 							"valid_bytes": 14,
 							"invalid_bytes": 100,
@@ -1098,6 +1192,10 @@
 							"create_bytes": 1200,
 							"create_ns": 180,
 							"interned": false
+						},
+						"fuz_schema_aot": {
+							"none": "no_equivalent",
+							"why": "it writes a guard, and no parse"
 						},
 						"valibot": {
 							"valid_bytes": 72,
@@ -1181,6 +1279,10 @@
 							"create_ns": 213.75,
 							"interned": false
 						},
+						"fuz_schema_aot": {
+							"none": "no_equivalent",
+							"why": "it writes a guard, and no parse"
+						},
 						"valibot": {
 							"valid_bytes": 6480,
 							"invalid_bytes": 45000,
@@ -1263,6 +1365,10 @@
 							"create_ns": 382.5,
 							"interned": false
 						},
+						"fuz_schema_aot": {
+							"none": "no_equivalent",
+							"why": "it writes a guard, and no parse"
+						},
 						"valibot": {
 							"valid_bytes": 1080,
 							"invalid_bytes": 7500,
@@ -1344,6 +1450,10 @@
 							"create_bytes": 3300,
 							"create_ns": 495,
 							"interned": false
+						},
+						"fuz_schema_aot": {
+							"none": "no_equivalent",
+							"why": "it writes a guard, and no parse"
 						},
 						"valibot": {
 							"valid_bytes": 1296,
@@ -1444,6 +1554,14 @@
 							"further_schema_bytes": 1080,
 							"interned": false
 						},
+						"fuz_schema_aot": {
+							"heap_bytes": 19200,
+							"code_bytes": 6400,
+							"external_bytes": 0,
+							"total_bytes": 25600,
+							"further_schema_bytes": 576,
+							"interned": false
+						},
 						"valibot": {
 							"heap_bytes": 33600,
 							"code_bytes": 11200,
@@ -1535,6 +1653,14 @@
 							"external_bytes": 0,
 							"total_bytes": 102000,
 							"further_schema_bytes": 2295,
+							"interned": false
+						},
+						"fuz_schema_aot": {
+							"heap_bytes": 40800,
+							"code_bytes": 13600,
+							"external_bytes": 0,
+							"total_bytes": 54400,
+							"further_schema_bytes": 1224,
 							"interned": false
 						},
 						"valibot": {
@@ -1689,6 +1815,35 @@
 							"later_band_ms": 0.014,
 							"added_ms": 1.85,
 							"added_rss_kb": 4864,
+							"rss_band_kb": 120
+						},
+						"fuz_schema_aot": {
+							"stages": {
+								"import": {
+									"work_ms": 0.34,
+									"band_ms": 0.05
+								},
+								"create": {
+									"work_ms": 0.41,
+									"band_ms": 0.05
+								},
+								"first_parse": {
+									"work_ms": 0.47,
+									"band_ms": 0.05
+								},
+								"parse_10": {
+									"work_ms": 0.52,
+									"band_ms": 0.05
+								},
+								"parse_100": {
+									"work_ms": 0.65,
+									"band_ms": 0.05
+								}
+							},
+							"later_ms": 0.1,
+							"later_band_ms": 0.01,
+							"added_ms": 0.47,
+							"added_rss_kb": 822,
 							"rss_band_kb": 120
 						},
 						"valibot": {
@@ -2016,6 +2171,10 @@
 							"added_rss_kb": 4864,
 							"rss_band_kb": 120
 						},
+						"fuz_schema_aot": {
+							"none": "no_equivalent",
+							"why": "its build step inlines the package, so it has no entry that imports one"
+						},
 						"valibot": {
 							"stages": {
 								"import": {
@@ -2314,6 +2473,35 @@
 							"later_band_ms": 0.014,
 							"added_ms": 3.21,
 							"added_rss_kb": 4864,
+							"rss_band_kb": 120
+						},
+						"fuz_schema_aot": {
+							"stages": {
+								"import": {
+									"work_ms": 0.34,
+									"band_ms": 0.05
+								},
+								"create": {
+									"work_ms": 0.41,
+									"band_ms": 0.05
+								},
+								"first_parse": {
+									"work_ms": 1.49,
+									"band_ms": 0.05
+								},
+								"parse_10": {
+									"work_ms": 1.54,
+									"band_ms": 0.05
+								},
+								"parse_100": {
+									"work_ms": 1.67,
+									"band_ms": 0.05
+								}
+							},
+							"later_ms": 0.1,
+							"later_band_ms": 0.01,
+							"added_ms": 1.49,
+							"added_rss_kb": 822,
 							"rss_band_kb": 120
 						},
 						"valibot": {
@@ -2641,6 +2829,10 @@
 							"added_rss_kb": 4864,
 							"rss_band_kb": 120
 						},
+						"fuz_schema_aot": {
+							"none": "no_equivalent",
+							"why": "its build step inlines the package, so it has no entry that imports one"
+						},
 						"valibot": {
 							"stages": {
 								"import": {
@@ -2916,6 +3108,10 @@
 							"max_ns": 3.09,
 							"spread": 0.03
 						},
+						"fuz_schema_aot": {
+							"none": "no_equivalent",
+							"why": "it writes a guard, and no parse"
+						},
 						"valibot": {
 							"ns": 48,
 							"batch_ns": 45.6,
@@ -2999,6 +3195,10 @@
 							"max_ns": 31.93,
 							"spread": 0.03
 						},
+						"fuz_schema_aot": {
+							"none": "no_equivalent",
+							"why": "it writes a guard, and no parse"
+						},
 						"valibot": {
 							"ns": 100,
 							"batch_ns": 95,
@@ -3076,6 +3276,13 @@
 							"spread": 0.03
 						},
 						"fuz_schema_compiled": {
+							"ns": 2.6,
+							"batch_ns": 2.47,
+							"min_ns": 2.52,
+							"max_ns": 2.68,
+							"spread": 0.03
+						},
+						"fuz_schema_aot": {
 							"ns": 2.6,
 							"batch_ns": 2.47,
 							"min_ns": 2.52,
@@ -3165,6 +3372,10 @@
 							"max_ns": 31.93,
 							"spread": 0.03
 						},
+						"fuz_schema_aot": {
+							"none": "no_equivalent",
+							"why": "it writes a guard, and no parse"
+						},
 						"valibot": {
 							"ns": 100,
 							"batch_ns": 95,
@@ -3247,6 +3458,10 @@
 							"min_ns": 29.1,
 							"max_ns": 30.9,
 							"spread": 0.03
+						},
+						"fuz_schema_aot": {
+							"none": "no_equivalent",
+							"why": "it writes a guard, and no parse"
 						},
 						"valibot": {
 							"ns": 240,
@@ -3331,6 +3546,10 @@
 							"max_ns": 159.65,
 							"spread": 0.03
 						},
+						"fuz_schema_aot": {
+							"none": "no_equivalent",
+							"why": "it writes a guard, and no parse"
+						},
 						"valibot": {
 							"ns": 500,
 							"batch_ns": 475,
@@ -3408,6 +3627,13 @@
 							"spread": 0.03
 						},
 						"fuz_schema_compiled": {
+							"ns": 13,
+							"batch_ns": 12.35,
+							"min_ns": 12.61,
+							"max_ns": 13.39,
+							"spread": 0.03
+						},
+						"fuz_schema_aot": {
 							"ns": 13,
 							"batch_ns": 12.35,
 							"min_ns": 12.61,
@@ -3497,6 +3723,10 @@
 							"max_ns": 159.65,
 							"spread": 0.03
 						},
+						"fuz_schema_aot": {
+							"none": "no_equivalent",
+							"why": "it writes a guard, and no parse"
+						},
 						"valibot": {
 							"ns": 500,
 							"batch_ns": 475,
@@ -3579,6 +3809,10 @@
 							"min_ns": 1309.5,
 							"max_ns": 1390.5,
 							"spread": 0.03
+						},
+						"fuz_schema_aot": {
+							"none": "no_equivalent",
+							"why": "it writes a guard, and no parse"
 						},
 						"valibot": {
 							"ns": 21600,
@@ -3663,6 +3897,10 @@
 							"max_ns": 14368.5,
 							"spread": 0.03
 						},
+						"fuz_schema_aot": {
+							"none": "no_equivalent",
+							"why": "it writes a guard, and no parse"
+						},
 						"valibot": {
 							"ns": 45000,
 							"batch_ns": 42750,
@@ -3740,6 +3978,13 @@
 							"spread": 0.03
 						},
 						"fuz_schema_compiled": {
+							"ns": 1170,
+							"batch_ns": 1111.5,
+							"min_ns": 1134.9,
+							"max_ns": 1205.1,
+							"spread": 0.03
+						},
+						"fuz_schema_aot": {
 							"ns": 1170,
 							"batch_ns": 1111.5,
 							"min_ns": 1134.9,
@@ -3829,6 +4074,10 @@
 							"max_ns": 14368.5,
 							"spread": 0.03
 						},
+						"fuz_schema_aot": {
+							"none": "no_equivalent",
+							"why": "it writes a guard, and no parse"
+						},
 						"valibot": {
 							"ns": 45000,
 							"batch_ns": 42750,
@@ -3912,6 +4161,10 @@
 							"max_ns": 231.75,
 							"spread": 0.03
 						},
+						"fuz_schema_aot": {
+							"none": "no_equivalent",
+							"why": "it writes a guard, and no parse"
+						},
 						"valibot": {
 							"ns": 3600,
 							"batch_ns": 3420,
@@ -3992,6 +4245,10 @@
 							"max_ns": 2394.75,
 							"spread": 0.03
 						},
+						"fuz_schema_aot": {
+							"none": "no_equivalent",
+							"why": "it writes a guard, and no parse"
+						},
 						"valibot": {
 							"ns": 7500,
 							"batch_ns": 7125,
@@ -4070,6 +4327,13 @@
 							"batch_ns": 1638.75,
 							"min_ns": 1673.25,
 							"max_ns": 1776.75,
+							"spread": 0.03
+						},
+						"fuz_schema_aot": {
+							"ns": 195,
+							"batch_ns": 185.25,
+							"min_ns": 189.15,
+							"max_ns": 200.85,
 							"spread": 0.03
 						},
 						"valibot": {
@@ -4152,6 +4416,10 @@
 							"max_ns": 2394.75,
 							"spread": 0.03
 						},
+						"fuz_schema_aot": {
+							"none": "no_equivalent",
+							"why": "it writes a guard, and no parse"
+						},
 						"valibot": {
 							"ns": 7500,
 							"batch_ns": 7125,
@@ -4231,6 +4499,10 @@
 							"min_ns": 261.9,
 							"max_ns": 278.1,
 							"spread": 0.03
+						},
+						"fuz_schema_aot": {
+							"none": "no_equivalent",
+							"why": "it writes a guard, and no parse"
 						},
 						"valibot": {
 							"ns": 4320,
@@ -4315,6 +4587,10 @@
 							"max_ns": 2873.7,
 							"spread": 0.03
 						},
+						"fuz_schema_aot": {
+							"none": "no_equivalent",
+							"why": "it writes a guard, and no parse"
+						},
 						"valibot": {
 							"ns": 9000,
 							"batch_ns": 8550,
@@ -4392,6 +4668,13 @@
 							"spread": 0.03
 						},
 						"fuz_schema_compiled": {
+							"ns": 234,
+							"batch_ns": 222.3,
+							"min_ns": 226.98,
+							"max_ns": 241.02,
+							"spread": 0.03
+						},
+						"fuz_schema_aot": {
 							"ns": 234,
 							"batch_ns": 222.3,
 							"min_ns": 226.98,
@@ -4480,6 +4763,10 @@
 							"min_ns": 2706.3,
 							"max_ns": 2873.7,
 							"spread": 0.03
+						},
+						"fuz_schema_aot": {
+							"none": "no_equivalent",
+							"why": "it writes a guard, and no parse"
 						},
 						"valibot": {
 							"ns": 9000,

@@ -21,6 +21,7 @@ import type {
 } from '../../../benchmarks/results_schema.ts';
 import { format_bytes, format_ms, format_ns } from './benchmark_format.ts';
 import {
+	NO_EQUIVALENT_TEXT,
 	find_column_mode_of,
 	to_geomean_row,
 	to_matrix_row,
@@ -38,7 +39,7 @@ import { to_geomean, to_spread_band, type ValueBand } from './benchmark_ratio.ts
  * the same color in every chart. The ratio beside a bar carries the verdict,
  * colored by the ratio scale. There is one more than the roster of a full run
  * has, for a side of a harvested set that is no library of the roster: past
- * the ten hues, a lighter shade of two of them.
+ * the ten hues, a lighter shade of three of them.
  */
 export const LIB_COLORS: ReadonlyArray<string> = [
 	'var(--palette_d_40)',
@@ -52,7 +53,8 @@ export const LIB_COLORS: ReadonlyArray<string> = [
 	'var(--palette_b_40)',
 	'var(--palette_c_40)',
 	'var(--palette_g_70)',
-	'var(--palette_a_70)'
+	'var(--palette_a_70)',
+	'var(--palette_d_70)'
 ];
 
 /** The color of the library at `index` in the roster, cycling past the last. */
@@ -84,7 +86,7 @@ const is_missing = (cell: object): cell is BenchmarkMissing => 'none' in cell;
 /** What a cell with no number reads, by why it has none. */
 export const MISSING_TEXT: Readonly<Record<BenchmarkMissing['none'], string>> = {
 	uncompiled: 'not compiled',
-	no_equivalent: 'no equivalent',
+	no_equivalent: NO_EQUIVALENT_TEXT,
 	differs: 'other verdict'
 };
 
@@ -442,10 +444,12 @@ export const to_allocation_groups = (results: BenchmarkResults): Array<MatrixGro
 				unit: 'bytes',
 				direction: 'lower',
 				entries: to_entries(row.libs, (figures) =>
-					to_value_entry(figures[id], {
-						band: to_spread_band(figures[id], ALLOCATION_TOLERANCE),
-						...(id === 'create_bytes' ? to_interned_options(figures.interned) : {})
-					})
+					is_missing(figures)
+						? to_missing_entry(figures)
+						: to_value_entry(figures[id], {
+								band: to_spread_band(figures[id], ALLOCATION_TOLERANCE),
+								...(id === 'create_bytes' ? to_interned_options(figures.interned) : {})
+							})
 				)
 			})
 		)
@@ -480,7 +484,9 @@ export const to_creation_group = (results: BenchmarkResults): MatrixGroup | null
 				direction: 'lower',
 				compared: false,
 				entries: to_entries(row.libs, (figures) =>
-					to_value_entry(figures.create_ns, to_interned_options(figures.interned))
+					is_missing(figures)
+						? to_missing_entry(figures)
+						: to_value_entry(figures.create_ns, to_interned_options(figures.interned))
 				)
 			})
 		)

@@ -21,6 +21,10 @@
  * after compiled code has run to its first failure. It has a figure of every
  * scenario, and of every survey row but one of a shape that throws.
  *
+ * `fuz_schema_aot` is the guard `to_guard_source` writes, and no parse: a
+ * guard level with the compiled mode's, the smallest bundle, and no figure of
+ * a parse, its issues, or its allocation, which its cells say.
+ *
  * The factors bear out the README's claims, `src/test/readme_claims.ts`: each
  * library ahead or behind where a claim says it is, and Valita and Sury about
  * equal to the mode of their kind on valid input and as a guard.
@@ -32,7 +36,7 @@
  * @module
  */
 
-import { LIB_NAMES, type LibName } from '../../../benchmarks/lib_names.ts';
+import { LIB_NAMES, NO_PARSE, has_parse, type LibName } from '../../../benchmarks/lib_names.ts';
 import { RESULTS_LIB_INFO, RESULTS_STEPS } from '../../../benchmarks/results_plan.ts';
 import {
 	BENCHMARK_FULL_ARGS,
@@ -59,6 +63,7 @@ type Factors = Readonly<Record<LibName, number>>;
 const VALID: Factors = {
 	fuz_schema: 1,
 	fuz_schema_compiled: 0.15,
+	fuz_schema_aot: 0.15,
 	valibot: 2.4,
 	zod: 1.9,
 	zod_compiled: 0.4,
@@ -79,6 +84,7 @@ const VALID: Factors = {
 const INVALID: Factors = {
 	fuz_schema: 1.5,
 	fuz_schema_compiled: 1.55,
+	fuz_schema_aot: 1.55,
 	valibot: 5,
 	zod: 28,
 	zod_compiled: 10,
@@ -98,6 +104,7 @@ const INVALID: Factors = {
 const GUARD: Factors = {
 	fuz_schema: 1,
 	fuz_schema_compiled: 0.13,
+	fuz_schema_aot: 0.13,
 	valibot: 6.5,
 	zod: 1.6,
 	zod_compiled: 0.19,
@@ -115,6 +122,7 @@ const GUARD: Factors = {
 const ISSUES: Factors = {
 	fuz_schema: 1.5,
 	fuz_schema_compiled: 1.55,
+	fuz_schema_aot: 1.55,
 	valibot: 5,
 	zod: 28,
 	zod_compiled: 10,
@@ -130,6 +138,8 @@ const ISSUES: Factors = {
 const COLD_VALID: Factors = {
 	...VALID,
 	fuz_schema_compiled: 0.8,
+	// quicker to a first parse than either mode, as it compiles nothing and carries no library
+	fuz_schema_aot: 0.6,
 	sury: 1.2,
 	arktype: 1.6,
 	// quicker to a first parse than this library compiled, whose compiles it does not pay
@@ -138,6 +148,7 @@ const COLD_VALID: Factors = {
 const SIZE: Factors = {
 	fuz_schema: 1,
 	fuz_schema_compiled: 14,
+	fuz_schema_aot: 0.4,
 	valibot: 1.5,
 	zod: 24,
 	zod_compiled: 31,
@@ -154,6 +165,7 @@ const SIZE: Factors = {
 const HELD: Factors = {
 	fuz_schema: 1,
 	fuz_schema_compiled: 1.5,
+	fuz_schema_aot: 0.8,
 	valibot: 1.4,
 	zod: 22,
 	zod_compiled: 25,
@@ -168,6 +180,7 @@ const HELD: Factors = {
 const TYPES: Factors = {
 	fuz_schema: 1,
 	fuz_schema_compiled: 1.1,
+	fuz_schema_aot: 1,
 	valibot: 1.9,
 	zod: 7.7,
 	zod_compiled: 7.8,
@@ -255,14 +268,16 @@ const create_run = (): BenchmarkData['run'] => ({
 			scenario: scenario.name,
 			input,
 			libs: to_libs((lib) =>
-				lib === 'zod_compiled' && scenario.name === 'type_json'
-					? UNCOMPILED
-					: // one spread made wide: compiled Zod's guard of a flat object, level with TypeBox's
-						lib === 'zod_compiled' && scenario.name === 'object_flat' && input === 'guard'
-						? to_timing(scenario.ns * GUARD.typebox * 1.04, 0.08)
-						: to_timing(
-								scenario.ns * (ROW_FACTORS[`${scenario.name}:${input}`]?.[lib] ?? factors[lib])
-							)
+				!has_parse(lib) && input !== 'guard'
+					? { none: 'no_equivalent' as const, why: NO_PARSE }
+					: lib === 'zod_compiled' && scenario.name === 'type_json'
+						? UNCOMPILED
+						: // one spread made wide: compiled Zod's guard of a flat object, level with TypeBox's
+							lib === 'zod_compiled' && scenario.name === 'object_flat' && input === 'guard'
+							? to_timing(scenario.ns * GUARD.typebox * 1.04, 0.08)
+							: to_timing(
+									scenario.ns * (ROW_FACTORS[`${scenario.name}:${input}`]?.[lib] ?? factors[lib])
+								)
 			)
 		}))
 	)
@@ -504,6 +519,7 @@ const create_allocations = (): BenchmarkData['allocations'] => ({
 	rows: SCENARIOS.map((scenario) => ({
 		scenario: scenario.name,
 		libs: to_libs((lib) => {
+			if (!has_parse(lib)) return { none: 'no_equivalent' as const, why: NO_PARSE };
 			// This library compiled is taken to allocate a parse of an invalid input what the
 			// interpreter does, as that parse is the interpreter's, and less than it on a
 			// valid one. Building its schema allocates more, the compile.
@@ -595,7 +611,7 @@ const create_coldstart = (): BenchmarkData['coldstart'] => ({
 			form,
 			libs: to_libs((lib) => {
 				// a library a build step makes has no entry that imports its package
-				if (form === 'unbundled' && lib === 'arktype_aot') {
+				if (form === 'unbundled' && (lib === 'arktype_aot' || lib === 'fuz_schema_aot')) {
 					return {
 						none: 'no_equivalent' as const,
 						why: 'its build step inlines the package, so it has no entry that imports one'

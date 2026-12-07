@@ -160,12 +160,12 @@ describe('the roster', () => {
 		assert.strictEqual(libs.find((lib) => lib.id === 'typebox')!.version, 'missing');
 	});
 
-	test("marks this library as the maintainer's, as it is imported and compiled, and no other", () => {
+	test("marks this library as the maintainer's, in each of its modes, and no other", () => {
 		assert.deepStrictEqual(
 			to_results_libs({})
 				.filter((lib) => lib.by_maintainer)
 				.map((lib) => lib.id),
-			['fuz_schema', 'fuz_schema_compiled']
+			['fuz_schema', 'fuz_schema_compiled', 'fuz_schema_aot']
 		);
 	});
 

@@ -15,6 +15,7 @@ import {
 	benchmark_results_is_publishable,
 	benchmark_run_is_recorded,
 	describe_benchmark_run,
+	is_benchmark_missing,
 	order_keys_by_schema,
 	parse_benchmark_data,
 	parse_benchmark_results,
@@ -24,6 +25,7 @@ import {
 	assert_rejects,
 	load_fixture,
 	load_full_run,
+	to_allocation_figures,
 	to_measured
 } from './results_test_helpers.ts';
 
@@ -91,9 +93,9 @@ describe('the fixture run', () => {
 		];
 		for (const cell of cells) if ('none' in cell) reasons.add(cell.none);
 		assert.sameMembers([...reasons], ['uncompiled', 'no_equivalent', 'differs']);
-		const allocations = to_measured(results, 'allocations').rows.flatMap((row) =>
-			Object.values(row.libs)
-		);
+		const allocations = to_measured(results, 'allocations').rows
+			.flatMap((row) => Object.values(row.libs).filter((cell) => !is_benchmark_missing(cell)))
+			.map(to_allocation_figures);
 		// no library of the fixture keeps a definition's schema
 		assert.ok(allocations.every((figures) => !figures.interned));
 		assert.ok(allocations.some((figures) => figures.valid_bytes === 0));

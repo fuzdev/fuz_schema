@@ -174,7 +174,7 @@ dev server.
   `results_roster.test.ts` - the results file, `npm run results` with its
   steps against `package.json`, publishing, `results/README.md` against the
   commands, and a file's roster, with `results_test_helpers.ts`
-  (`remove_lib`, `load_fixture_without_compiled`).
+  (`remove_lib`, `load_fixture_without_modes`).
   `fixtures/results/fixture_run.json` is generated, by `update.task.ts`
   beside it from the invented numbers of `fixture_results.ts`, and
   `results_schema.test.ts` fails on a stale one
@@ -203,9 +203,11 @@ dev server.
     with each library's guard, parse, and count of issues, which no bundle
     reaches
   - `built_libs.ts` - the libraries a build step makes of another's modules,
-    as `arktype_aot` is of ArkType's by `@ark/aot`, built under
-    `node_modules/.cache` where stale, and where any library's module is,
-    which a script that imports one by name asks
+    as `arktype_aot` is of ArkType's by `@ark/aot` and `fuz_schema_aot` of
+    this library's by `to_guard_source`, a guard and no parse
+    (`GUARD_ONLY_LIBS`), built under `node_modules/.cache` where stale, and
+    where any library's module is, which a script that imports one by name
+    asks
   - `zod_compile.ts` - `compile_zod_root`, whether `z.compile` compiles a root
   - `run.ts`, `bundle.ts`, `allocations.ts`, `types.ts`, `wasm.ts`,
     `harvest.ts`, `survey.ts` with `survey_shapes.ts` - the scripts of the

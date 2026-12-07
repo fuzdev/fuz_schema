@@ -2,6 +2,7 @@ import { afterAll, assert, describe, test } from 'vitest';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import {
 	BUILT_LIBS,
@@ -14,6 +15,7 @@ import {
 } from '../benchmarks/built_libs.ts';
 import { has_entry_form, prepare_entry } from '../benchmarks/child.ts';
 import { LIB_NAMES } from '../benchmarks/lib_names.ts';
+import type { ScenarioSchemaModule } from '../benchmarks/scenario_schemas.ts';
 
 describe('the libraries whose modules are built', () => {
 	test('each is of the roster, and built from a library of it that is written', () => {
@@ -120,5 +122,42 @@ describe('build_lib', () => {
 			// the compiler ArkType runs as it is imported, which the build step leaves out
 			assert.notInclude(source, 'new Function', kind);
 		}
+	});
+});
+
+describe('build_lib of this library with its guards written', () => {
+	const dir = mkdtempSync(join(tmpdir(), 'fuz_schema_built_'));
+	afterAll(() => rmSync(dir, { recursive: true, force: true }));
+	const lib = 'fuz_schema_aot';
+
+	test('what it builds is each guard `to_guard_source` writes: it imports nothing, and has no parse', async () => {
+		assert.strictEqual(await build_lib(lib, dir), true);
+		for (const kind of LIB_MODULE_KINDS) {
+			const source = readFileSync(to_lib_module_path(lib, kind, dir), 'utf8');
+			// no guard of a scenario holds a format action, so none imports the library
+			assert.notMatch(source, /^import /m, kind);
+			assert.notInclude(source, 'new Function', kind);
+			assert.match(source, /^export \{[^}]*\b(?:scenario|schema)_string\b/m, kind);
+		}
+		const schemas: ScenarioSchemaModule = await import(
+			pathToFileURL(to_lib_module_path(lib, 'schemas', dir)).href
+		);
+		assert.strictEqual(schemas.to_output, undefined);
+		assert.throws(() => schemas.to_issues(schemas.schema_string()), /no parse/);
+	});
+
+	test('its key reads every file its modules are written from, and a fresh build is left', async () => {
+		await build_lib(lib, dir);
+		assert.strictEqual(await build_lib(lib, dir), false);
+		assert.sameMembers(
+			[...BUILT_LIBS[lib]!.inputs],
+			[
+				'lib/schema.ts',
+				'lib/compile.ts',
+				'benchmarks/libs/schemas/fuz_schema.ts',
+				'benchmarks/scenarios.ts',
+				'benchmarks/built_libs.ts'
+			]
+		);
 	});
 });

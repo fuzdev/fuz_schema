@@ -62,7 +62,7 @@ with a human steering the design.
 - Where the fastest parse of valid input matters most and code generated at runtime is not allowed:
   compiled Zod, TypeBox, Sury, and ArkType make code at runtime to be faster there, as a mean, as [`compile.ts`](#compiling-a-schema) does,
   and precompiled ArkType writes its validators as the program is built, see [Where it is behind](#where-it-is-behind).
-  Where runtime code is refused this library's interpreter runs, and `to_guard_source` writes a guard as a module ahead of time, which no benchmark measures.
+  Where runtime code is refused this library's interpreter runs, and `to_guard_source` writes a guard as a module ahead of time, which the benchmarks measure as a guard alone.
 - Where refusing invalid input fast matters most: TypeBox's check and ArkType are faster at it, and with the issues read precompiled ArkType still is, see [Where it is behind](#where-it-is-behind).
 - Where the output must be a fresh copy, or the input comes from code that isn't trusted, whose getter or `Proxy` can change a value between reads:
   see [What copy-on-write gives up](#what-copy-on-write-gives-up).
@@ -87,7 +87,7 @@ This library does either, so the comparisons pair like with like:
 
 | Library | Interprets | Generates code | Measured |
 | --- | --- | --- | --- |
-| fuz_schema | as it is imported | opt-in, [`compile.ts`](#compiling-a-schema) | in both modes |
+| fuz_schema | as it is imported | opt-in, [`compile.ts`](#compiling-a-schema), at runtime or for a guard written as the program is built | as it is imported, compiled, and with each guard written ahead of time, which has no parse |
 | Valibot | yes | no | interpreting |
 | Valita | yes | no | interpreting |
 | Zod Mini | yes | no | interpreting |

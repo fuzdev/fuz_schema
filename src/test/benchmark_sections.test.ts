@@ -39,16 +39,20 @@ import {
 	to_provenance_commands
 } from '#routes/docs/benchmarks/benchmark_provenance.ts';
 import { parse_benchmark_results } from '../benchmarks/results_schema.ts';
+import { has_parse } from '../benchmarks/lib_names.ts';
 import {
 	load_fixture,
+	to_allocation_figures,
 	to_coldstart_figures,
 	to_coldstart_measured,
 	to_measured
 } from './results_test_helpers.ts';
 
 const LIBS = load_fixture().meta.libs.map((lib) => lib.id);
-// every column but the compiled mode, which leads the fixture's guards
-const LIBS_INTERPRETED = LIBS.filter((lib) => lib !== 'fuz_schema_compiled');
+// every column but this library's compiled and AOT modes, which lead the fixture's guards
+const LIBS_INTERPRETED = LIBS.filter(
+	(lib) => lib !== 'fuz_schema_compiled' && lib !== 'fuz_schema_aot'
+);
 
 const find_row = (groups: ReadonlyArray<MatrixGroup>, key: string) => {
 	const row = groups.flatMap((group) => group.rows).find((r) => r.key === key);
@@ -66,13 +70,13 @@ describe('columns', () => {
 		assert.strictEqual(new Set(columns.map((column) => column.color)).size, columns.length);
 		assert.deepStrictEqual(
 			columns.filter((column) => column.by_maintainer).map((column) => column.id),
-			['fuz_schema', 'fuz_schema_compiled']
+			['fuz_schema', 'fuz_schema_compiled', 'fuz_schema_aot']
 		);
 		// and a color is left for a side of a harvested set that is no library of the roster
 		assert.isAbove(new Set(LIB_COLORS).size, columns.length);
 	});
 
-	test("the maintainer's columns are one library, and that library in another mode", () => {
+	test("the maintainer's columns are one library, and that library in its other modes", () => {
 		const columns = to_lib_columns(load_fixture().meta.libs);
 		const { libs, modes } = to_maintained_columns(columns);
 		assert.deepStrictEqual(
@@ -81,12 +85,17 @@ describe('columns', () => {
 		);
 		assert.deepStrictEqual(
 			modes.map(({ column, of }) => [column.id, of.id]),
-			[['fuz_schema_compiled', 'fuz_schema']]
+			[
+				['fuz_schema_compiled', 'fuz_schema'],
+				['fuz_schema_aot', 'fuz_schema']
+			]
 		);
 		// a mode is named for its library, whose label its own begins with
 		for (const { column, of } of modes) assert.ok(column.label.startsWith(`${of.label} `));
 		// a roster with no such mode, as a file written before the mode was entered has, names none
-		const without = columns.filter((column) => column.id !== 'fuz_schema_compiled');
+		const without = columns.filter(
+			(column) => column.id !== 'fuz_schema_compiled' && column.id !== 'fuz_schema_aot'
+		);
 		assert.deepStrictEqual(to_maintained_columns(without).modes, []);
 		assert.deepStrictEqual(
 			to_maintained_columns(without).libs.map((column) => column.id),
@@ -192,17 +201,18 @@ describe('to_time_groups', () => {
 		for (const row of invalid_rows) assert.strictEqual(of(row.key).level, 'spread', row.key);
 	});
 
-	// the rows of an input the mean covers: every library has a figure, or a root its
-	// compiler handed back, which another's time stands in for, and none is at the call floor
+	// the rows of an input the mean covers: every library with a figure of the input has
+	// one, or a root its compiler handed back, which another's time stands in for, and none
+	// is at the call floor. A library with no parse sits a parse's mean out
 	const to_covered = (input: 'valid' | 'invalid' | 'guard') => {
 		const data = to_measured(results, 'run');
 		const floor = to_run_call_floor(data);
 		return data.rows.filter(
 			(row) =>
 				row.input === input &&
-				Object.values(row.libs).every((cell) =>
-					'none' in cell ? cell.none === 'uncompiled' : cell.ns > floor
-				)
+				Object.entries(row.libs)
+					.filter(([lib]) => input === 'guard' || has_parse(lib))
+					.every(([, cell]) => ('none' in cell ? cell.none === 'uncompiled' : cell.ns > floor))
 		);
 	};
 
@@ -495,7 +505,8 @@ describe('memory', () => {
 		const data = to_measured(results, 'allocations');
 		assert.strictEqual(
 			matrix_row_value(find_row(groups, 'allocation:invalid_bytes:list'), 'zod'),
-			data.rows.find((row) => row.scenario === 'list')!.libs.zod!.invalid_bytes
+			to_allocation_figures(data.rows.find((row) => row.scenario === 'list')!.libs.zod)
+				.invalid_bytes
 		);
 	});
 
@@ -504,7 +515,7 @@ describe('memory', () => {
 		// of the scenarios that aren't recursive
 		const kept = load_fixture();
 		for (const row of to_measured(kept, 'allocations').rows) {
-			if (row.scenario !== 'type_json') row.libs.typebox!.interned = true;
+			if (row.scenario !== 'type_json') to_allocation_figures(row.libs.typebox).interned = true;
 		}
 		for (const row of to_measured(kept, 'heap').rows) {
 			if (row.scenario !== 'type_json') row.libs.typebox!.interned = true;
@@ -556,7 +567,7 @@ describe('memory', () => {
 				const libs = to_measured(close, 'allocations').rows.find(
 					(r) => r.scenario === 'list'
 				)!.libs;
-				libs.zod_mini![id] = libs.zod![id] * factor;
+				to_allocation_figures(libs.zod_mini)[id] = to_allocation_figures(libs.zod)[id] * factor;
 				const ratios = to_matrix_ratios(
 					find_row(to_allocation_groups(close), `allocation:${id}:list`),
 					LIBS,
@@ -626,7 +637,7 @@ describe('memory', () => {
 		for (const row of group.rows) {
 			assert.ok(!row.compared, row.key);
 			assert.ok(
-				LIBS.every((lib) => matrix_row_value(row, lib) !== null),
+				LIBS.filter(has_parse).every((lib) => matrix_row_value(row, lib) !== null),
 				row.key
 			);
 			assert.deepStrictEqual(to_matrix_ratios(row, LIBS, null), {}, row.key);
@@ -986,8 +997,8 @@ describe("the fixture's invented figures of this library compiled", () => {
 			assert.isAbove(compiled.total_bytes, ours.total_bytes, row.scenario);
 		}
 		for (const row of to_measured(fixture, 'allocations').rows) {
-			const [ours, compiled] = of(row.libs);
-			assert.isAbove(compiled.create_bytes, ours.create_bytes, row.scenario);
+			const [ours, compiled] = of(row.libs).map(to_allocation_figures);
+			assert.isAbove(compiled!.create_bytes, ours!.create_bytes, row.scenario);
 		}
 	});
 	test('costs the checker more than the interpreter', () => {

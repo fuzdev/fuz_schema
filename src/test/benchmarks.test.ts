@@ -13,7 +13,7 @@ import {
 } from '../benchmarks/scenario_schemas.ts';
 import { is_built_lib } from '../benchmarks/built_libs.ts';
 import { LIBS } from '../benchmarks/libs.ts';
-import { INTERNING_LIBS, LIB_NAMES } from '../benchmarks/lib_names.ts';
+import { GUARD_ONLY_LIBS, INTERNING_LIBS, LIB_NAMES, has_parse } from '../benchmarks/lib_names.ts';
 import * as fuz_schema_schemas from '../benchmarks/libs/schemas/fuz_schema.ts';
 import { find_uncompiled_scenarios } from '../benchmarks/libs/schemas/zod_compiled.ts';
 
@@ -79,7 +79,8 @@ const COUNTS_EVERY_OPTION: ReadonlyArray<string> = ['typebox'];
 // and none for a valid input.
 describe('benchmark issues parity', () => {
 	const reference = LIBS.find((lib) => lib.name === 'fuz_schema')!;
-	for (const lib of LIBS) {
+	// a library with no parse has no issues to count
+	for (const lib of LIBS.filter((lib) => has_parse(lib.name))) {
 		describe(lib.name, () => {
 			for (const scenario of SCENARIOS) {
 				test(scenario.name, () => {
@@ -175,11 +176,28 @@ describe('benchmark output parity', () => {
 		}
 	});
 
-	test('only typebox returns no output', () => {
+	test('only typebox and a library with no parse return no output', () => {
 		assert.deepEqual(
 			LIBS.filter((lib) => !lib.schemas.to_output).map((lib) => lib.name),
-			['typebox']
+			['fuz_schema_aot', 'typebox']
 		);
+		assert.deepEqual(GUARD_ONLY_LIBS, ['fuz_schema_aot']);
+	});
+
+	test('a library with no parse refuses to count issues, and gives the guard as its factory', () => {
+		for (const lib of LIBS.filter((lib) => !has_parse(lib.name))) {
+			for (const scenario of SCENARIOS) {
+				assert.throws(
+					() => to_scenario_issues(lib.schemas, scenario)(scenario.invalid),
+					/no parse/
+				);
+				const guard = to_scenario_guard(lib.schemas, scenario);
+				const run = lib.scenarios[`scenario_${scenario.name}`]();
+				for (const value of [scenario.valid, scenario.invalid]) {
+					assert.strictEqual(run(value), guard(value), `${lib.name} ${scenario.name}`);
+				}
+			}
+		}
 	});
 });
 
@@ -686,6 +704,8 @@ test('which scenarios a library hands back the schema of, built again', () => {
 		'fuz_schema string',
 		// the same constant, which a compile reads: its guard and parse are made anew
 		'fuz_schema_compiled string',
+		// its guards are made once, as their module loads
+		...SCENARIOS.map((scenario) => `fuz_schema_aot ${scenario.name}`),
 		// each library's `string` is one schema too
 		'valita string',
 		'sury string',
@@ -696,7 +716,7 @@ test('which scenarios a library hands back the schema of, built again', () => {
 		// its validators are made once, as their module loads
 		...SCENARIOS.map((scenario) => `arktype_aot ${scenario.name}`)
 	]);
-	assert.deepEqual(INTERNING_LIBS, ['arktype', 'arktype_aot']);
+	assert.deepEqual(INTERNING_LIBS, ['arktype', 'arktype_aot', 'fuz_schema_aot']);
 });
 
 describe('benchmark scenario inputs', () => {

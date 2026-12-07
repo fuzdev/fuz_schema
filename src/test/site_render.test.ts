@@ -33,7 +33,7 @@ import BenchmarksText from '#routes/docs/benchmarks/BenchmarksText.svelte';
 import SiteHarness from './SiteHarness.svelte';
 import {
 	load_fixture,
-	load_fixture_without_compiled,
+	load_fixture_without_modes,
 	load_full_run,
 	to_coldstart_measured,
 	to_measured
@@ -229,7 +229,7 @@ describe("what qualifies a library's figure is on the page as text, where the fi
 describe('a chart and a table mark what is not a difference', () => {
 	// without the compiled mode, which leads the fixture's guards, so Sury and precompiled ArkType,
 	// level with each other, are the best of a guard
-	const results = load_fixture_without_compiled();
+	const results = load_fixture_without_modes();
 	const columns = to_lib_columns(results.meta.libs);
 	const charts = to_headline_charts(results);
 	const guard = charts.find((chart) => chart.title === 'Answering only whether it matches')!;
@@ -395,7 +395,7 @@ describe('this library in its compiled mode is a column of its own, and reads as
 			about: chart.about
 		});
 	};
-	const without = to_lib_columns(load_fixture_without_compiled().meta.libs);
+	const without = to_lib_columns(load_fixture_without_modes().meta.libs);
 
 	test("its label begins with the library's, beside it, and it carries the library's mark", () => {
 		const text = render_text(BenchmarksTable, {
@@ -406,10 +406,10 @@ describe('this library in its compiled mode is a column of its own, and reads as
 		});
 		assert.include(
 			text,
-			"scenario fuz_schema maintainer's fuz_schema compiled maintainer's Valibot Zod"
+			"scenario fuz_schema maintainer's fuz_schema compiled maintainer's fuz_schema AOT maintainer's Valibot Zod"
 		);
 		// and no other column is marked
-		assert.lengthOf(text.match(/maintainer's/g)!, 2);
+		assert.lengthOf(text.match(/maintainer's/g)!, 3);
 	});
 
 	test('the introduction names one library compared with the others, and the mode as that library', () => {
@@ -499,7 +499,7 @@ describe('this library in its compiled mode is a column of its own, and reads as
 	});
 
 	test('a table of a file with no such column has no line of it', () => {
-		const older = load_fixture_without_compiled();
+		const older = load_fixture_without_modes();
 		const text = render_text(BenchmarksTable, {
 			columns: without,
 			groups: to_time_groups(older),
@@ -543,7 +543,7 @@ describe('this library in its compiled mode is a column of its own, and reads as
 			/Level with each other, their readings overlapping, in whatever order they are drawn: fuz_schema and fuz_schema compiled/
 		);
 		assert.notInclude(home, "maintainer's");
-		const older = to_home(load_fixture_without_compiled());
+		const older = to_home(load_fixture_without_modes());
 		assert.match(
 			older,
 			/Against Valibot, Zod, Zod compiled, Zod Mini, TypeBox, Valita, Sury, ArkType, ArkType precompiled, from one run/

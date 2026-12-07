@@ -15,7 +15,12 @@ import {
 	to_run_call_floor
 } from '#routes/docs/benchmarks/benchmark_sections.ts';
 import { to_geomean } from '#routes/docs/benchmarks/benchmark_ratio.ts';
+import { has_parse } from '../benchmarks/lib_names.ts';
+import type { BenchmarkFigureKind } from '../benchmarks/results_schema.ts';
 import { load_fixture, to_coldstart_figures, to_measured } from './results_test_helpers.ts';
+
+// the kinds of figure a parse has, which a library with no parse has none of
+const PARSE_KINDS: ReadonlyArray<BenchmarkFigureKind> = ['valid', 'invalid', 'issues'];
 
 const to_titles = (charts: ReturnType<typeof to_headline_charts>): Array<string> =>
 	charts.map((chart) => chart.title);
@@ -34,10 +39,16 @@ describe('to_headline_charts', () => {
 			'Memory held',
 			'Memory per further schema'
 		]);
-		for (const { row, section } of charts) {
+		for (const { row, section, about } of charts) {
 			assert.strictEqual(row.empty, null, row.key);
+			// a library with no parse has no number of one, and says so
+			const of_parse = about.some((kind) => PARSE_KINDS.includes(kind));
 			for (const { id } of results.meta.libs) {
-				assert.strictEqual(matrix_row_entry(row, id).kind, 'value', `${row.key} ${id}`);
+				assert.strictEqual(
+					matrix_row_entry(row, id).kind,
+					of_parse && !has_parse(id) ? 'none' : 'value',
+					`${row.key} ${id}`
+				);
 			}
 			assert.ok(Object.hasOwn(BENCHMARK_SECTION_TITLES, section));
 		}
@@ -83,8 +94,9 @@ describe('to_headline_charts', () => {
 			'Answering only whether it matches',
 			'Cold start'
 		]) {
-			const { row } = charts.find((chart) => chart.title === title)!;
-			for (const column of columns) {
+			const { row, about } = charts.find((chart) => chart.title === title)!;
+			const of_parse = about.some((kind) => PARSE_KINDS.includes(kind));
+			for (const column of columns.filter((column) => !of_parse || has_parse(column))) {
 				const entry = matrix_row_entry(row, column);
 				assert.ok(entry.kind === 'value' && entry.band !== null, `${title} ${column}`);
 				assert.isBelow(entry.band.low, entry.band.high, `${title} ${column}`);
@@ -95,7 +107,7 @@ describe('to_headline_charts', () => {
 		const guard = charts.find((chart) => chart.title === 'Answering only whether it matches')!;
 		const bars = to_matrix_bars(
 			guard.row,
-			columns.filter((column) => column !== 'fuz_schema_compiled'),
+			columns.filter((column) => column !== 'fuz_schema_compiled' && column !== 'fuz_schema_aot'),
 			null
 		);
 		const of = (column: string) => bars.find((bar) => bar.column === column)!.ratio!;
@@ -114,11 +126,15 @@ describe('to_headline_charts', () => {
 		const results = load_fixture();
 		const columns = results.meta.libs.map((lib) => lib.id);
 		for (const { row, title } of to_headline_charts(results)) {
-			const values = to_ranked_columns(row, columns).map((column) =>
-				matrix_row_value(row, column)!
+			const values = to_ranked_columns(row, columns).map((column) => matrix_row_value(row, column));
+			// the numbers best first, then the columns with none
+			const numbers = values.filter((value) => value !== null);
+			const sorted = numbers.toSorted((a, b) => (row.direction === 'lower' ? a - b : b - a));
+			assert.deepStrictEqual(values, [...sorted, ...values.slice(numbers.length)], title);
+			assert.ok(
+				values.slice(numbers.length).every((value) => value === null),
+				title
 			);
-			const sorted = values.toSorted((a, b) => (row.direction === 'lower' ? a - b : b - a));
-			assert.deepStrictEqual(values, sorted, title);
 		}
 		// a column with no number goes last, and equals keep the order given
 		const { row } = to_headline_charts(results)[0]!;
@@ -157,9 +173,10 @@ describe('to_headline_charts', () => {
 			r.libs.valibot!.total_bytes = r.libs.fuz_schema!.total_bytes + 900;
 		}
 		const of_close = to_headline_charts(close).find((chart) => chart.title === 'Memory held')!;
+		// without the AOT mode, which ships no library and holds the least
 		const ratios = to_matrix_bars(
 			of_close.row,
-			results.meta.libs.map((lib) => lib.id),
+			results.meta.libs.map((lib) => lib.id).filter((id) => id !== 'fuz_schema_aot'),
 			null
 		);
 		assert.strictEqual(ratios.find((bar) => bar.column === 'valibot')!.ratio!.level, 'spread');
@@ -250,10 +267,13 @@ describe('to_headline_charts', () => {
 			error: 'e'
 		};
 		assert.deepStrictEqual(to_titles(to_headline_charts(results)), ['Bundle size', 'Cold start']);
-		// and a mean no scenario is complete for has no number
+		// and a mean no scenario is complete for has no number: two libraries each lack a
+		// number of a row the other has one of
 		const partial = load_fixture();
-		for (const row of to_measured(partial, 'run').rows) {
-			if (row.input === 'guard') row.libs.zod_compiled = { none: 'differs', why: null };
+		for (const [i, row] of to_measured(partial, 'run').rows
+			.filter((row) => row.input === 'guard')
+			.entries()) {
+			row.libs[i % 2 ? 'zod_compiled' : 'valibot'] = { none: 'differs', why: null };
 		}
 		assert.notInclude(to_titles(to_headline_charts(partial)), 'Answering only whether it matches');
 	});

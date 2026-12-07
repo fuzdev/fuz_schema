@@ -27,6 +27,9 @@
  * schema of a definition and hands it back, which no flag turns off, is
  * marked instead, see `INTERNING_LIBS`.
  *
+ * **A library with no parse has no row.** `fuz_schema_aot` writes a guard
+ * and no parse, and is started in no process: its cells say so.
+ *
  * Usage (`npm run benchmark:allocations` passes the node flags it needs):
  *   npm run benchmark:allocations -- --lib fuz_schema --lib valibot --scenario union
  *
@@ -48,7 +51,9 @@ import {
 	INTERNED_MARK,
 	INTERNING_LIBS,
 	LIB_NAMES,
+	NO_PARSE,
 	format_interned_figure,
+	has_parse,
 	type LibName
 } from './lib_names.ts';
 import { build_libs, to_lib_module_url } from './built_libs.ts';
@@ -194,6 +199,7 @@ if (args.child) {
 	};
 	// each process reads every figure, and only its part's are kept
 	for (const lib of libs) {
+		if (!has_parse(lib)) continue;
 		const parsed = await measure_part(lib, 'parse');
 		const created = await measure_part(lib, 'create');
 		measured.push(
@@ -208,6 +214,10 @@ if (args.child) {
 	];
 	for (const scenario of scenarios) {
 		for (const lib of libs) {
+			if (!has_parse(lib)) {
+				rows.push([scenario.name, lib, '-', '-', '-', '-']);
+				continue;
+			}
 			const row = measured.find((r) => r.scenario === scenario.name && r.lib === lib)!;
 			rows.push([
 				scenario.name,
@@ -233,6 +243,12 @@ if (args.child) {
 				: '.')
 	);
 
+	if (libs.some((lib) => !has_parse(lib))) {
+		console.log(
+			'\n`fuz_schema_aot` is a guard `to_guard_source` wrote, and no parse: its rows are `-`.'
+		);
+	}
+
 	if (args.data !== undefined) {
 		// what the table above was printed from, unformatted
 		write_benchmark_data(args.data, 'allocations', {
@@ -240,6 +256,7 @@ if (args.child) {
 				scenario: scenario.name,
 				libs: Object.fromEntries(
 					libs.map((lib) => {
+						if (!has_parse(lib)) return [lib, { none: 'no_equivalent' as const, why: NO_PARSE }];
 						const row = measured.find((r) => r.scenario === scenario.name && r.lib === lib)!;
 						return [
 							lib,
