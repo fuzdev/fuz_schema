@@ -28,6 +28,7 @@
 		to_lib_columns,
 		to_run_call_floor,
 		to_section_data,
+		to_growth_groups,
 		to_guard_size_group,
 		to_size_group,
 		to_survey_columns,
@@ -69,6 +70,7 @@
 			: []
 	);
 	const guard_size_group = $derived(results ? to_guard_size_group(results) : null);
+	const growth_groups = $derived(results ? to_growth_groups(results) : []);
 	const time_groups = $derived(results ? to_time_groups(results) : []);
 	const run = $derived(results && to_section_data(results, 'run'));
 	const coldstart_groups = $derived(results ? to_coldstart_groups(results) : []);
@@ -167,6 +169,36 @@
 					{guard_size_group.label}, in bytes. Bytes of a bundle are exact, so any gap is a
 					difference.
 				</BenchmarksTable>
+			{/if}
+			{#if growth_groups.length}
+				<p>
+					How a bundle grows with what it holds: every scenario up to a row's in one bundle, a
+					scenario more each row, in the same order for every library. A library's own code is paid
+					once, and each schema adds its definition, or the code written for it where a library
+					writes code ahead of time, so the lines cross where one grows faster than another. A row's
+					scenario is a kind of schema of its own, so what it adds is that kind's cost in that
+					place.
+				</p>
+				<BenchmarksTable
+					{columns}
+					groups={[growth_groups[0]!]}
+					heading="scenarios"
+					label="Bundle size by scenarios held and library, minified and gzipped"
+					bars
+					about={['bundle']}
+				>
+					{growth_groups[0]!.label}, in bytes.
+				</BenchmarksTable>
+				<Details summary="What each scenario added">
+					<BenchmarksTable
+						{columns}
+						groups={[growth_groups[1]!]}
+						heading="scenario added"
+						label="Bundle bytes each scenario added, by library, minified and gzipped"
+					>
+						{growth_groups[1]!.label}, in bytes, the first row the scenario alone.
+					</BenchmarksTable>
+				</Details>
 			{/if}
 			<Details eager summary="The same in brotli's bytes, and uncompressed">
 				{#each size_groups.slice(1) as group (group.key)}

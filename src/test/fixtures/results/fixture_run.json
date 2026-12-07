@@ -874,6 +874,345 @@
 					"brotli": 9540
 				}
 			},
+			"growth": {
+				"rows": [
+					{
+						"added": "string",
+						"scenarios": 1,
+						"roots": 1,
+						"libs": {
+							"fuz_schema": {
+								"minified": 780,
+								"gzip": 300,
+								"brotli": 270
+							},
+							"fuz_schema_compiled": {
+								"minified": 14300,
+								"gzip": 5500,
+								"brotli": 4950
+							},
+							"fuz_schema_aot": {
+								"minified": 156,
+								"gzip": 60,
+								"brotli": 54
+							},
+							"valibot": {
+								"minified": 1300,
+								"gzip": 500,
+								"brotli": 450
+							},
+							"zod": {
+								"minified": 24700,
+								"gzip": 9500,
+								"brotli": 8550
+							},
+							"zod_compiled": {
+								"minified": 31980,
+								"gzip": 12300,
+								"brotli": 11070
+							},
+							"zod_mini": {
+								"minified": 5460,
+								"gzip": 2100,
+								"brotli": 1890
+							},
+							"typebox": {
+								"minified": 39260,
+								"gzip": 15100,
+								"brotli": 13590
+							},
+							"valita": {
+								"minified": 988,
+								"gzip": 380,
+								"brotli": 342
+							},
+							"sury": {
+								"minified": 16380,
+								"gzip": 6300,
+								"brotli": 5670
+							},
+							"arktype": {
+								"minified": 124540,
+								"gzip": 47900,
+								"brotli": 43110
+							},
+							"arktype_aot": {
+								"minified": 4940,
+								"gzip": 1900,
+								"brotli": 1710
+							}
+						}
+					},
+					{
+						"added": "object_flat",
+						"scenarios": 2,
+						"roots": 2,
+						"libs": {
+							"fuz_schema": {
+								"minified": 1716,
+								"gzip": 660,
+								"brotli": 594
+							},
+							"fuz_schema_compiled": {
+								"minified": 15236,
+								"gzip": 5860,
+								"brotli": 5274
+							},
+							"fuz_schema_aot": {
+								"minified": 1521,
+								"gzip": 585,
+								"brotli": 527
+							},
+							"valibot": {
+								"minified": 2236,
+								"gzip": 860,
+								"brotli": 774
+							},
+							"zod": {
+								"minified": 25636,
+								"gzip": 9860,
+								"brotli": 8874
+							},
+							"zod_compiled": {
+								"minified": 32916,
+								"gzip": 12660,
+								"brotli": 11394
+							},
+							"zod_mini": {
+								"minified": 6396,
+								"gzip": 2460,
+								"brotli": 2214
+							},
+							"typebox": {
+								"minified": 40196,
+								"gzip": 15460,
+								"brotli": 13914
+							},
+							"valita": {
+								"minified": 1924,
+								"gzip": 740,
+								"brotli": 666
+							},
+							"sury": {
+								"minified": 17316,
+								"gzip": 6660,
+								"brotli": 5994
+							},
+							"arktype": {
+								"minified": 125476,
+								"gzip": 48260,
+								"brotli": 43434
+							},
+							"arktype_aot": {
+								"minified": 6305,
+								"gzip": 2425,
+								"brotli": 2183
+							}
+						}
+					},
+					{
+						"added": "list",
+						"scenarios": 3,
+						"roots": 3,
+						"libs": {
+							"fuz_schema": {
+								"minified": 2488,
+								"gzip": 957,
+								"brotli": 861
+							},
+							"fuz_schema_compiled": {
+								"minified": 16008,
+								"gzip": 6157,
+								"brotli": 5541
+							},
+							"fuz_schema_aot": {
+								"minified": 2930,
+								"gzip": 1127,
+								"brotli": 1014
+							},
+							"valibot": {
+								"minified": 3008,
+								"gzip": 1157,
+								"brotli": 1041
+							},
+							"zod": {
+								"minified": 26408,
+								"gzip": 10157,
+								"brotli": 9141
+							},
+							"zod_compiled": {
+								"minified": 33688,
+								"gzip": 12957,
+								"brotli": 11661
+							},
+							"zod_mini": {
+								"minified": 7168,
+								"gzip": 2757,
+								"brotli": 2481
+							},
+							"typebox": {
+								"minified": 40968,
+								"gzip": 15757,
+								"brotli": 14181
+							},
+							"valita": {
+								"minified": 2696,
+								"gzip": 1037,
+								"brotli": 933
+							},
+							"sury": {
+								"minified": 18088,
+								"gzip": 6957,
+								"brotli": 6261
+							},
+							"arktype": {
+								"minified": 126248,
+								"gzip": 48557,
+								"brotli": 43701
+							},
+							"arktype_aot": {
+								"minified": 7714,
+								"gzip": 2967,
+								"brotli": 2670
+							}
+						}
+					},
+					{
+						"added": "type_json",
+						"scenarios": 4,
+						"roots": 4,
+						"libs": {
+							"fuz_schema": {
+								"minified": 3900,
+								"gzip": 1500,
+								"brotli": 1350
+							},
+							"fuz_schema_compiled": {
+								"minified": 17420,
+								"gzip": 6700,
+								"brotli": 6030
+							},
+							"fuz_schema_aot": {
+								"minified": 5470,
+								"gzip": 2104,
+								"brotli": 1894
+							},
+							"valibot": {
+								"minified": 4420,
+								"gzip": 1700,
+								"brotli": 1530
+							},
+							"zod": {
+								"minified": 27820,
+								"gzip": 10700,
+								"brotli": 9630
+							},
+							"zod_compiled": {
+								"minified": 35100,
+								"gzip": 13500,
+								"brotli": 12150
+							},
+							"zod_mini": {
+								"minified": 8580,
+								"gzip": 3300,
+								"brotli": 2970
+							},
+							"typebox": {
+								"minified": 42380,
+								"gzip": 16300,
+								"brotli": 14670
+							},
+							"valita": {
+								"minified": 4108,
+								"gzip": 1580,
+								"brotli": 1422
+							},
+							"sury": {
+								"minified": 19500,
+								"gzip": 7500,
+								"brotli": 6750
+							},
+							"arktype": {
+								"minified": 127660,
+								"gzip": 49100,
+								"brotli": 44190
+							},
+							"arktype_aot": {
+								"minified": 10254,
+								"gzip": 3944,
+								"brotli": 3550
+							}
+						}
+					},
+					{
+						"added": "app",
+						"scenarios": 5,
+						"roots": 14,
+						"libs": {
+							"fuz_schema": {
+								"minified": 5569,
+								"gzip": 2142,
+								"brotli": 1928
+							},
+							"fuz_schema_compiled": {
+								"minified": 19089,
+								"gzip": 7342,
+								"brotli": 6608
+							},
+							"fuz_schema_aot": {
+								"minified": 8658,
+								"gzip": 3330,
+								"brotli": 2997
+							},
+							"valibot": {
+								"minified": 6089,
+								"gzip": 2342,
+								"brotli": 2108
+							},
+							"zod": {
+								"minified": 29489,
+								"gzip": 11342,
+								"brotli": 10208
+							},
+							"zod_compiled": {
+								"minified": 36769,
+								"gzip": 14142,
+								"brotli": 12728
+							},
+							"zod_mini": {
+								"minified": 10249,
+								"gzip": 3942,
+								"brotli": 3548
+							},
+							"typebox": {
+								"minified": 44049,
+								"gzip": 16942,
+								"brotli": 15248
+							},
+							"valita": {
+								"minified": 5777,
+								"gzip": 2222,
+								"brotli": 2000
+							},
+							"sury": {
+								"minified": 21169,
+								"gzip": 8142,
+								"brotli": 7328
+							},
+							"arktype": {
+								"minified": 129329,
+								"gzip": 49742,
+								"brotli": 44768
+							},
+							"arktype_aot": {
+								"minified": 13442,
+								"gzip": 5170,
+								"brotli": 4653
+							}
+						}
+					}
+				]
+			},
 			"guards": {
 				"rows": [
 					{

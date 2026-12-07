@@ -14,7 +14,7 @@ and [this library ahead of time](#this-library-ahead-of-time).
 | Command | Measures |
 |---|---|
 | `npm run benchmark` | parse time per scenario, valid and invalid, each library's guard, and its parse of the invalid input with the issues read, a library to a process |
-| `npm run benchmark:bundle` | bundle size per scenario, minified and gzipped, then each library's guard alone, then this library's export by export |
+| `npm run benchmark:bundle` | bundle size per scenario, minified and gzipped, then each library's guard alone, then how a bundle grows a scenario at a time, then this library's export by export |
 | `npm run benchmark:allocations` | heap bytes per parse and per schema built, and the time to build one, two processes a library |
 | `npm run benchmark:coldstart` | a fresh process: import, build, first parse, peak memory |
 | `npm run benchmark:heap` | memory still held after building and parsing |
@@ -379,9 +379,10 @@ maintainer's, and lists it in `GUARD_ONLY_LIBS` (`lib_names.ts`). It is a
   It ships no runtime and writes each guard out, so it grows by more for
   each further schema than a bundle of definitions does: the scenarios, each
   one schema or a few, favor it, as they do precompiled ArkType's, see
-  [a built library](#a-built-library). Its guard bundles are in the guard
-  table beside every library's, and the landing page draws none of its
-  bundles.
+  [a built library](#a-built-library), and the growth table shows how far:
+  what its `app` step adds against this library's. Its guard bundles are in
+  the guard table beside every library's, and the landing page draws none
+  of its bundles.
 - **Its guards are made as their module loads**, and building a schema again
   hands back the guard made, so it is in `INTERNING_LIBS` and its figure per
   further schema is marked as precompiled ArkType's is.
@@ -413,7 +414,15 @@ maintainer's, and lists it in `GUARD_ONLY_LIBS` (`lib_names.ts`). It is a
   being its parse (`NO_GUARD_LIBS`), has no cell of it. Most reach the code
   their parse does, so the table is mostly of what a guard written ahead of
   time saves; precompiled ArkType's `allows` reaches more of its runtime
-  than a call of the type does.
+  than a call of the type does. Then how a bundle grows: every library's
+  scenarios bundled together a step at a time, in the order of the
+  scenarios, each step's bundle with how many roots it holds (`app` has
+  one for each of `APP_KEYS`). A step adds a scenario of its own kind, and
+  any of the library's code that kind is the first to reach, so the late
+  steps, `app` above all, are the nearest to what a further schema costs,
+  and the order is the same for every library. The lines cross where one
+  library grows faster than another: a library that writes code for each
+  schema ahead of time starts smallest and grows fastest.
 - **Allocation**: growth of V8's used heap across a sample of calls, per call,
   with no collection forced. A forced collection makes the engine throw away
   optimized code, and the calls sampled after it allocate more than the code

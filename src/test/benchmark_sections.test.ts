@@ -30,6 +30,7 @@ import {
 	to_survey_columns,
 	to_survey_groups,
 	to_survey_summary,
+	to_growth_groups,
 	to_guard_size_group,
 	to_time_groups,
 	to_types_group
@@ -142,6 +143,27 @@ describe('to_size_group', () => {
 		results.bundle = { status: 'skipped', reason: 'left out' };
 		assert.strictEqual(to_size_group(results, 'gzip'), null);
 		assert.strictEqual(to_section_data(results, 'bundle'), null);
+	});
+});
+
+describe('to_growth_groups', () => {
+	test('the totals a step at a time, and what each step added, the first the scenario alone', () => {
+		const results = load_fixture();
+		const [totals, steps] = to_growth_groups(results);
+		const { rows } = to_measured(results, 'bundle').growth!;
+		assert.strictEqual(totals!.rows.length, rows.length);
+		assert.include(totals!.rows[0]!.label, '1 root');
+		assert.include(totals!.rows.at(-1)!.label, `${rows.at(-1)!.roots} roots`);
+		for (const lib of LIBS) {
+			for (const [i, row] of rows.entries()) {
+				assert.strictEqual(matrix_row_value(totals!.rows[i]!, lib), row.libs[lib]!.gzip);
+				const before = i === 0 ? 0 : rows[i - 1]!.libs[lib]!.gzip;
+				assert.strictEqual(matrix_row_value(steps!.rows[i]!, lib), row.libs[lib]!.gzip - before);
+			}
+		}
+		// a file written before it was measured has none
+		delete to_measured(results, 'bundle').growth;
+		assert.deepStrictEqual(to_growth_groups(results), []);
 	});
 });
 

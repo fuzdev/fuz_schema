@@ -351,6 +351,24 @@ export const BundleData = s.object({
 	/** Every scenario in one bundle. */
 	all: s.record(BundleSizes),
 	/**
+	 * How a bundle grows: every scenario up to one in one bundle, a row a step
+	 * in the order of the scenarios, each with the scenario it adds and how
+	 * many scenarios and roots the bundle holds. A file written before the
+	 * script measured it has none.
+	 */
+	growth: s.optional(
+		s.object({
+			rows: s.array(
+				s.object({
+					added: NonEmptyString,
+					scenarios: PositiveInt,
+					roots: PositiveInt,
+					libs: s.record(BundleSizes)
+				})
+			)
+		})
+	),
+	/**
 	 * Each library's guard alone, from its builders module, by scenario and
 	 * every scenario in one: none of a library with no guard of its own. A
 	 * file written before the script measured them has none.
@@ -745,7 +763,10 @@ const to_lib_records = (
 			records.push({ path: ['bundle', 'data', 'rows', i, 'libs'], libs: row.libs })
 		);
 		records.push({ path: ['bundle', 'data', 'all'], libs: bundle.data.all });
-		const { guards } = bundle.data;
+		const { guards, growth } = bundle.data;
+		growth?.rows.forEach((row, i) =>
+			records.push({ path: ['bundle', 'data', 'growth', 'rows', i, 'libs'], libs: row.libs })
+		);
 		if (guards) {
 			guards.rows.forEach((row, i) =>
 				records.push({ path: ['bundle', 'data', 'guards', 'rows', i, 'libs'], libs: row.libs })

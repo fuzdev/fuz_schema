@@ -22,7 +22,7 @@ gro test      # run tests with vitest
 gro build     # build for production (static adapter)
 gro sync      # regenerate files and run svelte-kit sync
 npm run benchmark             # parse time, every library on every scenario, a library to a process
-npm run benchmark:bundle      # bundle size, gzip bytes, per scenario (and brotli), of a guard alone, and per export (add -- --raw for minified)
+npm run benchmark:bundle      # bundle size, gzip bytes, per scenario (and brotli), of a guard alone, as scenarios are added, and per export (add -- --raw for minified)
 npm run benchmark:allocations # heap bytes per parse and per schema creation
 npm run benchmark:types       # tsc instantiations and check time per library
 npm run benchmark:coldstart   # time and peak memory of a fresh process, per stage, to the 100th parse (gro build first)

@@ -40,6 +40,7 @@ export const remove_lib = (results: BenchmarkResults, id: string): void => {
 	const { bundle, types, allocations, heap, coldstart, run, survey } = results;
 	if (bundle.status === 'measured') {
 		records.push(bundle.data.all);
+		if (bundle.data.growth) records.push(...bundle.data.growth.rows.map((row) => row.libs));
 		if (bundle.data.guards) {
 			records.push(bundle.data.guards.all, ...bundle.data.guards.rows.map((row) => row.libs));
 		}

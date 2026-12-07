@@ -577,6 +577,22 @@ const create_bundle = (): BenchmarkData['bundle'] => {
 		// precompiled ArkType's validators are written for each schema, so its bundle of
 		// every scenario grows past this library compiled, which carries its compiler once
 		all: to_libs((lib) => to_sizes(lib === 'arktype_aot' ? 9000 : 3000, lib)),
+		// every scenario up to one in a bundle: the library's code once, and each scenario's
+		// bytes over it, so a library that writes code for each schema grows the fastest
+		growth: {
+			rows: SCENARIOS.map((scenario, i) => {
+				const held = SCENARIOS.slice(0, i + 1);
+				const bytes = held.reduce((sum, s) => sum + s.bytes, 0) / held.length;
+				return {
+					added: scenario.name,
+					scenarios: i + 1,
+					roots: held.reduce((count, s) => count + (s.name === 'app' ? 10 : 1), 0),
+					libs: to_libs((lib) =>
+						to_sizes(Math.round(bytes * (1 + i * (lib.endsWith('_aot') ? 0.5 : 0.2))), lib)
+					)
+				};
+			})
+		},
 		// a guard reaches about the code a parse does, a guard written ahead of time no
 		// library, and a library with no guard of its own has none
 		guards: {
