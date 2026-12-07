@@ -17,12 +17,15 @@
  * set against the libraries that interpret, `README_CLAIMS_INTERPRETERS`, and
  * with each schema compiled against those that generate code,
  * `README_CLAIMS_GENERATORS`. A claim whose `subject` is
- * `README_CLAIMS_COMPILED_SUBJECT` is of the compiled mode, and any other of
- * the library as it is imported. Neither mode is set against the other. Three
- * claims of the library as it is imported hold against every library, whatever
- * it does: its bundle, its cold start, and the memory it holds. The claims
- * come in three blocks: what each mode is ahead on in its tier, and then
- * where either is behind, across the tiers and inside them.
+ * `README_CLAIMS_COMPILED_SUBJECT` is of the compiled mode, one whose subject
+ * is `README_CLAIMS_AOT_SUBJECT` of the guards `to_guard_source` writes ahead
+ * of time, which have no parse, and any other of the library as it is
+ * imported. No mode is set against another. Three claims of the library as it
+ * is imported hold against every library, whatever it does: its bundle, its
+ * cold start, and the memory it holds, and the written guards are set against
+ * every library too, as a guard. The claims come in four blocks: what each
+ * mode is ahead on in its tier, what the written guards are, and then where
+ * any is behind, across the tiers and inside them.
  *
  * A direction holds only outside what the numbers range over, by the rules
  * the benchmarks page marks a difference by, through the functions it draws
@@ -97,6 +100,12 @@ export const README_CLAIMS_SUBJECT = 'fuz_schema';
 export const README_CLAIMS_COMPILED_SUBJECT = 'fuz_schema_compiled';
 
 /**
+ * The library's guards written ahead of time by `to_guard_source`, a guard
+ * and no parse, the subject of the claims of those guards.
+ */
+export const README_CLAIMS_AOT_SUBJECT = 'fuz_schema_aot';
+
+/**
  * The libraries that interpret a schema, which this library as it is imported
  * is set against. Zod as it is imported is among them, though it generates
  * code for an object schema where it may: it is what an import of it gives.
@@ -135,7 +144,8 @@ export interface ReadmeClaim {
 	sentence: string;
 	/**
 	 * The mode of this library the sentence is of, by id:
-	 * `README_CLAIMS_SUBJECT` when absent, the library as it is imported. A
+	 * `README_CLAIMS_SUBJECT` when absent, the library as it is imported,
+	 * `README_CLAIMS_COMPILED_SUBJECT`, or `README_CLAIMS_AOT_SUBJECT`. A
 	 * sentence is of one mode, so a file that lacks a mode fails only the
 	 * claims of it.
 	 */
@@ -435,6 +445,23 @@ export const README_CLAIMS_ABOUT_EQUAL_AS_A_GUARD: ReadonlyArray<string> = ['ark
  */
 export const README_CLAIMS_FASTER_WITH_ISSUES_READ: ReadonlyArray<string> = ['arktype_aot'];
 
+/**
+ * The libraries the claim of the written guards says are about equal to them
+ * as a guard, where it says they are faster than the rest it names.
+ */
+export const README_CLAIMS_AOT_ABOUT_EQUAL_AS_A_GUARD: ReadonlyArray<string> = ['sury'];
+
+/**
+ * The scenario the claim of the written guards' growth is of: added last to a
+ * bundle of every scenario before it, and its schemas, of kinds the bundle
+ * already holds, add more to the written guards than to any other library's
+ * bundle but those of `README_CLAIMS_AOT_GROWS_LESS_THAN`.
+ */
+export const README_CLAIMS_GROWTH_SCENARIO = 'app';
+
+/** The libraries whose bundle the claim of the written guards' growth says grows by more. */
+export const README_CLAIMS_AOT_GROWS_LESS_THAN: ReadonlyArray<string> = ['arktype_aot'];
+
 /** The forms of entry the cold start claims are of, as a row of the file names them. */
 export const README_CLAIMS_COLDSTART_FORMS: ReadonlyArray<string> = ['bundled', 'unbundled'];
 
@@ -472,6 +499,71 @@ const to_bundle_rows = (
 		...data.rows.map((row) => ({ name: row.scenario, libs: row.libs })),
 		{ name: 'every scenario together', libs: data.all }
 	];
+};
+
+/**
+ * The gzipped bundles of a guard alone, of every scenario and of all of them
+ * together, as rows. A library with no guard of its own, whose guard is its
+ * parse, has its parse's bundle in its place.
+ */
+const to_guard_bundle_rows = (
+	results: BenchmarkResults
+): Array<{ name: string; libs: Readonly<Record<string, { gzip: number }>> }> | string => {
+	const data = to_section_data(results, 'bundle');
+	if (!data?.guards) return 'the file has no bundle sizes of a guard alone';
+	const merge = (
+		parses: Readonly<Record<string, { gzip: number }>> | undefined,
+		guards: Readonly<Record<string, { gzip: number } | { none: string }>>
+	): Record<string, { gzip: number }> => {
+		const libs: Record<string, { gzip: number }> = { ...parses };
+		for (const [lib, sizes] of Object.entries(guards)) {
+			if ('gzip' in sizes) libs[lib] = sizes;
+		}
+		return libs;
+	};
+	return [
+		...data.guards.rows.map((row) => ({
+			name: row.scenario,
+			libs: merge(data.rows.find((r) => r.scenario === row.scenario)?.libs, row.libs)
+		})),
+		{ name: 'every scenario together', libs: merge(data.all, data.guards.all) }
+	];
+};
+
+/**
+ * Checks what the schemas of `README_CLAIMS_GROWTH_SCENARIO` add to a bundle
+ * of every scenario before them: more to `subject`'s than to each of
+ * `others`', but to each of `more` less. Bundle bytes are exact.
+ */
+const check_grows_most = (
+	results: BenchmarkResults,
+	others: ReadonlyArray<string>,
+	more: ReadonlyArray<string>,
+	subject: string
+): string | null => {
+	const rows = to_section_data(results, 'bundle')?.growth?.rows ?? [];
+	const index = rows.findIndex((row) => row.added === README_CLAIMS_GROWTH_SCENARIO);
+	if (index < 1) {
+		return `the file has no growth of a bundle with ${README_CLAIMS_GROWTH_SCENARIO} added to scenarios before it`;
+	}
+	const before = rows[index - 1]!;
+	const after = rows[index]!;
+	const added = (lib: string): number | null => {
+		const a = after.libs[lib];
+		const b = before.libs[lib];
+		return a && b ? a.gzip - b.gzip : null;
+	};
+	const ours = added(subject);
+	if (ours === null) return `${subject} has no growth of a bundle`;
+	for (const other of others) {
+		const theirs = added(other);
+		if (theirs === null) return `${other} has no growth of a bundle`;
+		const grows_more = more.includes(other);
+		if (grows_more ? !(theirs > ours) : !(ours > theirs)) {
+			return `${README_CLAIMS_GROWTH_SCENARIO} adds ${ours} gzipped bytes to ${subject}'s bundle and ${theirs} to ${other}'s`;
+		}
+	}
+	return null;
 };
 
 /**
@@ -695,6 +787,7 @@ const check_fewer_instantiations_uninferred = (
 };
 
 const COMPILED = README_CLAIMS_COMPILED_SUBJECT;
+const AOT = README_CLAIMS_AOT_SUBJECT;
 
 type Check = ReadmeClaim['check'];
 
@@ -733,8 +826,8 @@ const about_equal =
 
 /**
  * The claims, in the order the README makes them: what the library is ahead
- * on as it is imported, what its compiled mode is ahead on, and where either
- * is behind. Each sentence states a direction, or that two are about equal,
+ * on as it is imported, what its compiled mode is ahead on, what its guards
+ * written ahead of time are, and where any is behind. Each sentence states a direction, or that two are about equal,
  * and no figure: the numbers are on the benchmarks page, rendered from the
  * same file.
  */
@@ -963,6 +1056,45 @@ export const README_CLAIMS: ReadonlyArray<ReadmeClaim> = [
 			first_failure([
 				faster_as_a_mean('valid')(results, others, subject),
 				faster_as_a_mean('guard')(results, others, subject)
+			])
+	},
+	// written ahead of time
+	{
+		sentence:
+			"**Written ahead of time, size:** the smallest guard bundle of the libraries compared, minified and gzipped, for every scenario and for all of them together, though the schemas of `app`, added last to a bundle of every scenario, add more to it than to any of theirs but precompiled ArkType's, as its bytes grow with each schema.",
+		subject: AOT,
+		others: README_CLAIMS_EVERY_OTHER,
+		check: (
+			results: BenchmarkResults,
+			others: ReadonlyArray<string>,
+			subject: string
+		): string | null => {
+			const rows = to_guard_bundle_rows(results);
+			return first_failure([
+				typeof rows === 'string'
+					? rows
+					: check_least(rows, (sizes) => sizes.gzip, 'gzipped guard bundle', others, subject),
+				check_grows_most(results, others, README_CLAIMS_AOT_GROWS_LESS_THAN, subject)
+			]);
+		}
+	},
+	{
+		sentence:
+			'**Written ahead of time, as a guard:** faster than compiled Zod, TypeBox, ArkType, Valibot, Valita, Zod, and Zod Mini as a geometric mean over the scenarios each has a figure of, and about equal to Sury.',
+		subject: AOT,
+		others: ['zod_compiled', 'typebox', 'arktype', 'valibot', 'valita', 'zod', 'zod_mini', 'sury'],
+		check: (results, others, subject) =>
+			first_failure([
+				faster_as_a_mean('guard')(
+					results,
+					others.filter((other) => !README_CLAIMS_AOT_ABOUT_EQUAL_AS_A_GUARD.includes(other)),
+					subject
+				),
+				about_equal(['guard'])(
+					results,
+					others.filter((other) => README_CLAIMS_AOT_ABOUT_EQUAL_AS_A_GUARD.includes(other)),
+					subject
+				)
 			])
 	},
 	// where it is behind

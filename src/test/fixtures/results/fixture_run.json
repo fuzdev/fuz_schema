@@ -1004,9 +1004,9 @@
 								"brotli": 43434
 							},
 							"arktype_aot": {
-								"minified": 6305,
-								"gzip": 2425,
-								"brotli": 2183
+								"minified": 6734,
+								"gzip": 2590,
+								"brotli": 2331
 							}
 						}
 					},
@@ -1071,9 +1071,9 @@
 								"brotli": 43701
 							},
 							"arktype_aot": {
-								"minified": 7714,
-								"gzip": 2967,
-								"brotli": 2670
+								"minified": 8780,
+								"gzip": 3377,
+								"brotli": 3039
 							}
 						}
 					},
@@ -1138,9 +1138,9 @@
 								"brotli": 44190
 							},
 							"arktype_aot": {
-								"minified": 10254,
-								"gzip": 3944,
-								"brotli": 3550
+								"minified": 12449,
+								"gzip": 4788,
+								"brotli": 4309
 							}
 						}
 					},
@@ -1205,9 +1205,9 @@
 								"brotli": 44768
 							},
 							"arktype_aot": {
-								"minified": 13442,
-								"gzip": 5170,
-								"brotli": 4653
+								"minified": 17155,
+								"gzip": 6598,
+								"brotli": 5938
 							}
 						}
 					}
@@ -5060,10 +5060,10 @@
 							"spread": 0.03
 						},
 						"fuz_schema_aot": {
-							"ns": 195,
-							"batch_ns": 185.25,
-							"min_ns": 189.15,
-							"max_ns": 200.85,
+							"ns": 1725,
+							"batch_ns": 1638.75,
+							"min_ns": 1673.25,
+							"max_ns": 1776.75,
 							"spread": 0.03
 						},
 						"valibot": {

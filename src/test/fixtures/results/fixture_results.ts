@@ -218,7 +218,7 @@ const ROW_FACTORS: Readonly<Record<string, Partial<Factors>>> = {
 	'list:issues': { sury: 1.2 },
 	'type_json:valid': { typebox: 1.2 },
 	// compiled code is taken to gain least on the recursive scenario
-	'type_json:guard': { typebox: 1.2, zod: 1.25, fuz_schema_compiled: 1.15 }
+	'type_json:guard': { typebox: 1.2, zod: 1.25, fuz_schema_compiled: 1.15, fuz_schema_aot: 1.15 }
 };
 
 const UNCOMPILED: BenchmarkMissing = {
@@ -578,7 +578,8 @@ const create_bundle = (): BenchmarkData['bundle'] => {
 		// every scenario grows past this library compiled, which carries its compiler once
 		all: to_libs((lib) => to_sizes(lib === 'arktype_aot' ? 9000 : 3000, lib)),
 		// every scenario up to one in a bundle: the library's code once, and each scenario's
-		// bytes over it, so a library that writes code for each schema grows the fastest
+		// bytes over it, so a library that writes code for each schema grows the fastest,
+		// and precompiled ArkType, whose validators carry more, faster than the written guards
 		growth: {
 			rows: SCENARIOS.map((scenario, i) => {
 				const held = SCENARIOS.slice(0, i + 1);
@@ -588,7 +589,12 @@ const create_bundle = (): BenchmarkData['bundle'] => {
 					scenarios: i + 1,
 					roots: held.reduce((count, s) => count + (s.name === 'app' ? 10 : 1), 0),
 					libs: to_libs((lib) =>
-						to_sizes(Math.round(bytes * (1 + i * (lib.endsWith('_aot') ? 0.5 : 0.2))), lib)
+						to_sizes(
+							Math.round(
+								bytes * (1 + i * (lib === 'arktype_aot' ? 0.8 : lib.endsWith('_aot') ? 0.5 : 0.2))
+							),
+							lib
+						)
 					)
 				};
 			})

@@ -146,6 +146,19 @@ Zod with each root compiled by `z.compile`, TypeBox, Sury, and ArkType, as it is
 
 <!-- /claims -->
 
+### Written ahead of time
+
+With each guard written as a module by `to_guard_source`, as a build would write it, the code `compile_guard` makes and no parse,
+set against every library's guard, and against Valita's parse, which is its guard.
+
+<!-- claims: each bullet is held to results/latest.json by src/test/readme_measurements.test.ts -->
+
+- **Written ahead of time, size:** the smallest guard bundle of the libraries compared, minified and gzipped, for every scenario and for all of them together,
+  though the schemas of `app`, added last to a bundle of every scenario, add more to it than to any of theirs but precompiled ArkType's, as its bytes grow with each schema.
+- **Written ahead of time, as a guard:** faster than compiled Zod, TypeBox, ArkType, Valibot, Valita, Zod, and Zod Mini as a geometric mean over the scenarios each has a figure of, and about equal to Sury.
+
+<!-- /claims -->
+
 ### Where it is behind
 
 <!-- claims: each bullet is held to results/latest.json by src/test/readme_measurements.test.ts -->
