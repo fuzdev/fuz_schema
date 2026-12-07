@@ -1083,7 +1083,7 @@ export const README_CLAIMS: ReadonlyArray<ReadmeClaim> = [
 	},
 	{
 		sentence:
-			'**Precompiled ArkType,** whose validators are written as the program is built, has a smaller bundle than the compiled mode on most scenarios, each alone, though a larger one of all of them together, and a quicker cold start, bundled, to a first parse and to a hundredth, and less memory held, on every scenario measured.',
+			'**Precompiled ArkType,** whose validators are written as the program is built, has a smaller bundle than the compiled mode on most scenarios, each alone, though a larger one of all of them together, as its bytes grow with each schema where a compiler is paid for once, and a quicker cold start, bundled, to a first parse and to a hundredth, and less memory held, on every scenario measured.',
 		subject: COMPILED,
 		others: ['arktype_aot'],
 		check: (results, others, subject) =>

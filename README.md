@@ -161,7 +161,7 @@ Zod with each root compiled by `z.compile`, TypeBox, Sury, and ArkType, as it is
 - **TypeBox against the compiled mode** refuses invalid input faster too, as a geometric mean, and is faster on at least one scenario of valid input.
 - **ArkType and precompiled ArkType against the compiled mode** refuse invalid input faster too, as a geometric mean.
 - **Sury against the compiled mode** refuses invalid input faster on at least one scenario.
-- **Precompiled ArkType,** whose validators are written as the program is built, has a smaller bundle than the compiled mode on most scenarios, each alone, though a larger one of all of them together,
+- **Precompiled ArkType,** whose validators are written as the program is built, has a smaller bundle than the compiled mode on most scenarios, each alone, though a larger one of all of them together, as its bytes grow with each schema where a compiler is paid for once,
   and a quicker cold start, bundled, to a first parse and to a hundredth, and less memory held, on every scenario measured.
 - **TypeBox's check allocates** fewer heap bytes than a parse of this library on at least one scenario of each input,
   and TypeBox has fewer instantiations for a module, which infers nothing, though more once the types are inferred, read or not.
