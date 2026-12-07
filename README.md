@@ -77,7 +77,7 @@ with a human steering the design.
 
 ## Measurements
 
-The benchmarks in `src/benchmarks/` compare this library with Valibot, Valita, Zod, Zod Mini, TypeBox, Sury, and ArkType.
+The benchmarks in `src/benchmarks/` compare this library with Valibot, Valita, Zod, Zod Mini, TypeBox, Sury (formerly rescript-schema), and ArkType.
 [The benchmarks page](https://schema.fuz.dev/docs/benchmarks) has the numbers of every comparison, rendered from one published results file,
 [`results/latest.json`](results/latest.json), which names the machine, the versions, and the commit it came from.
 

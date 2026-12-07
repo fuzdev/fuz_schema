@@ -2,9 +2,9 @@
 
 Everything is in `src/benchmarks/`. The comparison libraries are Valibot, Zod,
 Zod with each root compiled (`zod_compiled`), Zod Mini, TypeBox, Valita,
-Sury, ArkType, and ArkType with each definition precompiled by `@ark/aot`
-(`arktype_aot`), which has no module of its own: it is [built](#a-built-library)
-from ArkType's.
+Sury (formerly rescript-schema), ArkType, and ArkType with each definition
+precompiled by `@ark/aot` (`arktype_aot`), which has no module of its own: it
+is [built](#a-built-library) from ArkType's.
 This library is entered twice, as it is imported (`fuz_schema`) and with each
 schema compiled (`fuz_schema_compiled`), which is the same library in another
 mode and no other, see [this library compiled](#this-library-compiled).
@@ -916,6 +916,36 @@ module, the version of a package that builds it, or the build itself changed.
   modules for it: the same instantiations, and a check time measured again.
 - **`ark emit`, its form without a bundler, is not measured.** It writes one
   module of a source module's validators that imports `arktype/runtime`.
+- **Its bytes grow with every schema, and the scenarios are small.** A
+  library that compiles as it runs ships its compiler once and each schema as
+  a short definition; a precompiled one ships each validator written out, so
+  its bundle grows by more for each further schema, and by more again for a
+  union or a recursive type, whose written validators are long. Each scenario
+  alone is one schema, or `app`'s few, which favors it: on `app` and the
+  `all` column its bundle is larger than this library compiled, and an app
+  of many schemas is further along. Cold start and memory held load that module, so they pay for each
+  validator too. A parse's time doesn't: both kinds run generated code.
+
+### Typia, not benchmarked
+
+Typia writes its validators from TypeScript types as the program is built,
+through the `ttsc` compiler. It was run through every benchmark scenario in a
+copy of this repo, typia 15.5.0 on Node 26.13, and left out:
+
+- **It adds no new result.** Its validators were about level with Sury and
+  this library compiled on valid input and as a guard, and slower than both
+  on invalid input, where this library as it is imported was faster too. Its
+  bundles grow with each schema as precompiled ArkType's do.
+- **Its build is the heaviest in the set.** `ttsc` needs TypeScript 7 and
+  compiles a Go plugin on its first build, and the toolchain is far larger
+  than any other devDependency.
+- **Several of its figures would not be like for like.** It has no
+  transforms or defaults, so `object_copy` would only be a check, and it
+  strips no keys. A type has no runtime schema to create, so creation, memory
+  per further schema, and the type benchmark have nothing to measure. Its
+  validators are calls run as their module loads, which a bundler can't
+  drop, so a module of many ships them all.
+- **Its issues hold the value that failed**, which this library's never do.
 
 ### A chart scaled without a library
 
