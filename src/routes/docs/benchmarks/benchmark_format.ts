@@ -88,7 +88,7 @@ export const to_text_segments = (text: string): Array<TextSegment> =>
 		.filter((segment) => segment.text !== '');
 
 /** How many characters of a commit hash the page prints. */
-export const COMMIT_LABEL_LENGTH = 10;
+const COMMIT_LABEL_LENGTH = 10;
 
 /** A commit hash shortened for display. */
 export const format_commit = (hash: string): string => hash.slice(0, COMMIT_LABEL_LENGTH);

@@ -26,24 +26,9 @@ import {
 	to_heap_groups,
 	to_guard_only_libs,
 	to_size_group,
-	to_time_groups
+	to_time_groups,
+	type BenchmarkSectionId
 } from './benchmark_sections.ts';
-
-/**
- * The titles of the benchmarks page's sections, which its in-page anchors and
- * the landing page's links slugify, so a rename can't orphan a link.
- */
-export const BENCHMARK_SECTION_TITLES = {
-	size: 'Bundle size',
-	time: 'Parse time',
-	coldstart: 'Cold start',
-	memory: 'Memory',
-	types: 'Type-checking cost',
-	survey: 'Survey',
-	harvest: 'Harvested sets',
-	method: 'How it was measured'
-} as const;
-export type BenchmarkSectionId = keyof typeof BENCHMARK_SECTION_TITLES;
 
 /** A headline figure drawn as bars, with what its heading says and the section it summarizes. */
 export interface HeadlineChart {
@@ -60,7 +45,7 @@ export interface HeadlineChart {
 }
 
 /** The form of entry the cold-start headline reads: the chunk a bundler makes. */
-export const HEADLINE_COLDSTART_FORM = 'bundled';
+const HEADLINE_COLDSTART_FORM = 'bundled';
 
 /**
  * The headline figures: the bundle of every scenario gzipped, parse time on

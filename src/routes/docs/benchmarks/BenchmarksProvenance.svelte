@@ -9,6 +9,7 @@
 	const {
 		results
 	}: {
+		/** The run the page renders, whose machine, versions, and commands are said. */
 		results: BenchmarkResults;
 	} = $props();
 

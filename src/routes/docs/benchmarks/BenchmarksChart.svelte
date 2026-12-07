@@ -1,15 +1,15 @@
 <script lang="ts">
-	import { format_ratio } from './benchmark_format.ts';
 	import {
+		format_matrix_ratio,
 		to_matrix_bars,
 		to_matrix_level_pairs,
+		to_matrix_ratio_color,
 		to_off_scale,
 		to_ranked_columns,
 		type MatrixColumn,
 		type MatrixRow
 	} from './benchmark_matrix.ts';
 	import { BenchmarkPointer } from './benchmark_pointer.svelte.ts';
-	import { RATIO_LEVEL_COLOR, to_ratio_color } from './benchmark_ratio.ts';
 	import BenchmarksNotes from './BenchmarksNotes.svelte';
 
 	const {
@@ -22,6 +22,7 @@
 	}: {
 		/** The libraries shown: the bars are ranked best first, and the notes keep this order. */
 		columns: ReadonlyArray<MatrixColumn>;
+		/** The figures drawn, a bar for each library shown, with ratios against the row's baseline. */
 		row: MatrixRow;
 		/** What the chart measures, as a heading. */
 		title: string;
@@ -116,18 +117,10 @@
 					<span
 						class="bar-ratio"
 						role="cell"
-						style:color={bar.ratio === undefined
-							? undefined
-							: bar.ratio.level === null
-								? to_ratio_color(bar.ratio.ratio)
-								: RATIO_LEVEL_COLOR}
+						style:color={bar.ratio && to_matrix_ratio_color(bar.ratio)}
 					>
 						{#if bar.ratio !== undefined}
-							{bar.ratio.level === 'spread'
-								? '≈'
-								: bar.ratio.level === 'floor'
-									? '~'
-									: ''}{format_ratio(bar.ratio.ratio)}
+							{format_matrix_ratio(bar.ratio)}
 						{/if}
 					</span>
 				</div>

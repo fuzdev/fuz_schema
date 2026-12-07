@@ -2,14 +2,16 @@
 	import type { Snippet } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 
-	import { format_percent, format_ratio } from './benchmark_format.ts';
+	import { format_percent } from './benchmark_format.ts';
 	import {
 		format_matrix_entry,
+		format_matrix_ratio,
 		format_matrix_value,
 		matrix_row_baseline,
 		matrix_row_entry,
 		matrix_row_scale,
 		matrix_row_value,
+		to_matrix_ratio_color,
 		to_matrix_ratios,
 		to_off_scale,
 		type MatrixColumn,
@@ -19,7 +21,6 @@
 		type MatrixRow
 	} from './benchmark_matrix.ts';
 	import { BenchmarkPointer } from './benchmark_pointer.svelte.ts';
-	import { RATIO_LEVEL_COLOR, to_ratio_color } from './benchmark_ratio.ts';
 	import BenchmarksLabel from './BenchmarksLabel.svelte';
 	import BenchmarksNotes from './BenchmarksNotes.svelte';
 
@@ -28,7 +29,6 @@
 		groups,
 		heading,
 		label,
-		colored = true,
 		bars = false,
 		fold = false,
 		about = [],
@@ -36,13 +36,12 @@
 	}: {
 		/** The libraries shown, in column order. */
 		columns: ReadonlyArray<MatrixColumn>;
+		/** The rows, a group to each heading, with its summary row if it has one. */
 		groups: ReadonlyArray<MatrixGroup>;
 		/** The heading of the first column: what a row is. */
 		heading: string;
 		/** The accessible name of the table's scrolling region. */
 		label: string;
-		/** Whether ratios tint their cells. */
-		colored?: boolean;
 		/**
 		 * Whether each number draws a bar beneath it, on one scale across its row,
 		 * so a row's libraries compare by eye as well as by ratio.
@@ -113,10 +112,6 @@
 					: [entry.why];
 		return lines.join('\n') || undefined;
 	};
-
-	const format_cell_ratio = (ratio: MatrixRatio): string =>
-		(ratio.level === 'spread' ? '≈' : ratio.level === 'floor' ? '~' : '') +
-		format_ratio(ratio.ratio);
 
 	const to_ratio_title = (ratio: MatrixRatio): string | undefined =>
 		ratio.level === 'spread'
@@ -192,7 +187,7 @@
 									{@const entry = matrix_row_entry(row, column.id)}
 									{@const ratio = ratios[column.id]}
 									<!-- a ratio that is no difference is tinted as level, whatever it reads -->
-									{@const tinted = colored && ratio !== undefined}
+									{@const tinted = ratio !== undefined}
 									<td
 										class={[
 											'benchmarks-num',
@@ -203,11 +198,7 @@
 												text_70: entry.kind === 'none'
 											}
 										]}
-										style:--ratio_color={tinted
-											? ratio.level === null
-												? to_ratio_color(ratio.ratio)
-												: RATIO_LEVEL_COLOR
-											: undefined}
+										style:--ratio_color={tinted ? to_matrix_ratio_color(ratio) : undefined}
 										data-column={entry.kind === 'value' ? column.id : undefined}
 										title={to_title(entry)}
 									>
@@ -223,7 +214,7 @@
 											{/if}
 											{#if ratio !== undefined}
 												<small class="ratio" title={to_ratio_title(ratio)}>
-													{format_cell_ratio(ratio)}
+													{format_matrix_ratio(ratio)}
 												</small>
 											{/if}
 											{#if bars && max > 0}

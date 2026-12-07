@@ -115,6 +115,12 @@ describe('columns', () => {
 		// of a harvested set's sides
 		assert.strictEqual(of('zod_mini'), 'zod');
 		assert.strictEqual(of('zod_jitless'), 'zod');
+		// the longest id it begins with, whatever the order of the columns
+		assert.strictEqual(of('zod_mini_compiled'), 'zod_mini');
+		assert.strictEqual(
+			find_column_mode_of({ id: 'zod_mini_compiled' }, columns.toReversed())?.id,
+			'zod_mini'
+		);
 		for (const id of ['fuz_schema', 'valibot', 'zod', 'typebox']) {
 			assert.strictEqual(of(id), undefined, id);
 		}

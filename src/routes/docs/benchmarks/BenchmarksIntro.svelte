@@ -2,7 +2,7 @@
 	import { docs_slugify } from '@fuzdev/fuz_ui/docs_helpers.svelte.ts';
 
 	import { list_separator } from './benchmark_format.ts';
-	import { BENCHMARK_SECTION_TITLES } from './benchmark_headline.ts';
+	import { BENCHMARK_SECTION_TITLES } from './benchmark_sections.ts';
 	import { to_maintained_columns, type MatrixColumn } from './benchmark_matrix.ts';
 	import BenchmarksLabel from './BenchmarksLabel.svelte';
 

@@ -35,6 +35,22 @@ import {
 import { to_geomean, to_spread_band, type ValueBand } from './benchmark_ratio.ts';
 
 /**
+ * The titles of the benchmarks page's sections, which its in-page anchors and
+ * the landing page's links slugify, so a rename can't orphan a link.
+ */
+export const BENCHMARK_SECTION_TITLES = {
+	size: 'Bundle size',
+	time: 'Parse time',
+	coldstart: 'Cold start',
+	memory: 'Memory',
+	types: 'Type-checking cost',
+	survey: 'Survey',
+	harvest: 'Harvested sets',
+	method: 'How it was measured'
+} as const;
+export type BenchmarkSectionId = keyof typeof BENCHMARK_SECTION_TITLES;
+
+/**
  * One color per library, by its place in the roster, so a library's bars are
  * the same color in every chart. The ratio beside a bar carries the verdict,
  * colored by the ratio scale. There is one more than the roster of a full run
@@ -58,7 +74,7 @@ export const LIB_COLORS: ReadonlyArray<string> = [
 ];
 
 /** The color of the library at `index` in the roster, cycling past the last. */
-export const to_lib_color = (index: number): string => LIB_COLORS[index % LIB_COLORS.length]!;
+const to_lib_color = (index: number): string => LIB_COLORS[index % LIB_COLORS.length]!;
 
 /** The roster as columns, in its order. */
 export const to_lib_columns = (libs: ReadonlyArray<BenchmarkLib>): Array<MatrixColumn> =>
@@ -84,7 +100,7 @@ export const to_section_data = <TId extends BenchmarkId>(
 const is_missing = (cell: object): cell is BenchmarkMissing => 'none' in cell;
 
 /** What a cell with no number reads, by why it has none. */
-export const MISSING_TEXT: Readonly<Record<BenchmarkMissing['none'], string>> = {
+const MISSING_TEXT: Readonly<Record<BenchmarkMissing['none'], string>> = {
 	uncompiled: 'not compiled',
 	no_equivalent: NO_EQUIVALENT_TEXT,
 	differs: 'other verdict'
@@ -308,16 +324,6 @@ export const to_run_call_floor = (data: BenchmarkData['run']): number =>
 	CALL_FLOOR_CALLS * data.call.max_ns;
 
 /**
- * The library a column that has no figure of an uncompiled root runs there:
- * the column its id is a mode of, `zod` for `zod_compiled`, the longest id
- * the column's begins with.
- */
-const find_uncompiled_stand_in = (column: string, columns: ReadonlyArray<string>): string | null =>
-	columns
-		.filter((other) => column.startsWith(`${other}_`))
-		.sort((a, b) => b.length - a.length)[0] ?? null;
-
-/**
  * Parse time: a group for each of `TIME_INPUTS`, led by the geometric mean
  * over the scenarios every library has a figure of, then a row a scenario.
  * A row carries the call floor, read as the survey reads its own, and each
@@ -368,7 +374,8 @@ export const to_time_groups = (results: BenchmarkResults): Array<MatrixGroup> =>
 			const entries = { ...row.entries };
 			for (const [column, cell] of Object.entries(of_input[i]!.libs)) {
 				if (!is_missing(cell) || cell.none !== 'uncompiled') continue;
-				const stand_in = find_uncompiled_stand_in(column, columns);
+				// the library a mode with no figure of an uncompiled root runs there: the one it is a mode of
+				const stand_in = find_column_mode_of({ id: column }, results.meta.libs)?.id ?? null;
 				const entry = stand_in === null ? undefined : row.entries[stand_in];
 				if (entry?.kind !== 'value') continue;
 				entries[column] = entry;
@@ -746,7 +753,7 @@ export interface SurveySummaryRow {
 }
 
 /** The kinds of work the survey has a row of, in the order the script summarizes them. */
-export const to_survey_kinds = (data: BenchmarkData['survey']): Array<string> =>
+const to_survey_kinds = (data: BenchmarkData['survey']): Array<string> =>
 	data.kinds.filter((kind) => data.rows.some((row) => row.does === kind));
 
 /** The name of the summary row over every survey row. */

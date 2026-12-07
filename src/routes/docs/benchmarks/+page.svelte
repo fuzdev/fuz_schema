@@ -14,10 +14,10 @@
 	import { tome_get_by_slug } from '@fuzdev/fuz_ui/tome.ts';
 
 	import { format_bytes, format_list, format_ns, format_percent } from './benchmark_format.ts';
-	import { BENCHMARK_SECTION_TITLES as TITLES } from './benchmark_headline.ts';
 	import { to_maintained_columns } from './benchmark_matrix.ts';
 	import {
 		ALLOCATION_TOLERANCE,
+		BENCHMARK_SECTION_TITLES as TITLES,
 		HEAP_FURTHER_TOLERANCE_BYTES,
 		HEAP_TOTAL_TOLERANCE_BYTES,
 		SIZE_MEASURES,

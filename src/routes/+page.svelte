@@ -8,7 +8,7 @@
 	import { logo_fuz_schema } from '@fuzdev/fuz_ui/logos.ts';
 
 	import { format_date, format_list } from './docs/benchmarks/benchmark_format.ts';
-	import { BENCHMARK_SECTION_TITLES } from './docs/benchmarks/benchmark_headline.ts';
+	import { BENCHMARK_SECTION_TITLES } from './docs/benchmarks/benchmark_sections.ts';
 	import { to_maintained_columns } from './docs/benchmarks/benchmark_matrix.ts';
 	import BenchmarksChart from './docs/benchmarks/BenchmarksChart.svelte';
 	import type { PageProps } from './$types.js';

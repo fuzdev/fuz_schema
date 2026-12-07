@@ -23,12 +23,15 @@ import {
 	format_count,
 	format_ms,
 	format_ns,
+	format_ratio,
 	format_seconds
 } from './benchmark_format.ts';
 import {
 	bands_overlap,
+	RATIO_LEVEL_COLOR,
 	to_geomean,
 	to_ratio,
+	to_ratio_color,
 	to_spread_band,
 	values_are_within_spread,
 	type RatioDirection,
@@ -117,20 +120,28 @@ export const to_column_notes = (
 
 /**
  * The column another is a mode of: the one whose id it starts with, before an
- * underscore, as `zod_compiled` is of `zod` and `fuz_schema_compiled` of
- * `fuz_schema`. A library in another mode is a column of its own, and is not
- * another library.
+ * underscore, the longest if several, as `zod_compiled` is of `zod` and
+ * `fuz_schema_compiled` of `fuz_schema`. A library in another mode is a column
+ * of its own, and is not another library.
  *
  * It reads the id alone, so `zod_mini` is of `zod` by it too: it is asked only
- * of the maintainer's columns, among themselves, and of a harvested set's
- * sides, where an id that begins with another's is a mode of it.
+ * of the maintainer's columns, among themselves, of a harvested set's sides,
+ * and of a column with no figure of a root its compiler handed back, where an
+ * id that begins with another's is a mode of it.
  *
  * @returns the column it is a mode of, or null for a library as it is imported
  */
-export const find_column_mode_of = (
+export const find_column_mode_of = <T extends Pick<MatrixColumn, 'id'>>(
 	column: Pick<MatrixColumn, 'id'>,
-	columns: ReadonlyArray<MatrixColumn>
-): MatrixColumn | null => columns.find((other) => column.id.startsWith(`${other.id}_`)) ?? null;
+	columns: ReadonlyArray<T>
+): T | null =>
+	columns.reduce<T | null>(
+		(found, other) =>
+			column.id.startsWith(`${other.id}_`) && (found === null || other.id.length > found.id.length)
+				? other
+				: found,
+		null
+	);
 
 /** A column that is a library in another mode, with the library's column. */
 export interface MatrixColumnMode {
@@ -382,6 +393,14 @@ export interface MatrixRatio {
 	level: 'spread' | 'floor' | null;
 }
 
+/** A ratio as a table, a chart, or the survey summary prints it: `≈` marks one level, `~` one at the call floor. */
+export const format_matrix_ratio = (ratio: Pick<MatrixRatio, 'ratio' | 'level'>): string =>
+	(ratio.level === 'spread' ? '≈' : ratio.level === 'floor' ? '~' : '') + format_ratio(ratio.ratio);
+
+/** The color of a ratio: its level's on the scale where it is a difference, and the level one where it is not, whatever it reads. */
+export const to_matrix_ratio_color = (ratio: Pick<MatrixRatio, 'ratio' | 'level'>): string =>
+	ratio.level === null ? to_ratio_color(ratio.ratio) : RATIO_LEVEL_COLOR;
+
 /**
  * Each column's ratio against the row's baseline. A number that can't be
  * ranked has no ratio, and a row where fewer than two of the columns have a
@@ -456,14 +475,11 @@ export const to_geomean_row = (
 	const first = rows[0];
 	if (!first) return null;
 	const entries: Record<string, MatrixEntry> = {};
-	// a column with no equivalent of any row sits the mean out, saying so, and leaves the
-	// others their rows. Any other gap, a root uncompiled or a row not measured, still keeps
-	// the row out of every column's mean
+	// a column with no number on any row, whatever its reason, sits the mean out, saying so
+	// as its first row does, and leaves the others their rows. A gap on only some rows still
+	// keeps those rows out of every column's mean
 	const shown = columns.filter((column) => {
-		const sits_out = rows.every((row) => {
-			const entry = matrix_row_entry(row, column);
-			return entry.kind === 'none' && entry.text === NO_EQUIVALENT_TEXT;
-		});
+		const sits_out = rows.every((row) => matrix_row_entry(row, column).kind === 'none');
 		if (sits_out) entries[column] = matrix_row_entry(first, column);
 		return !sits_out;
 	});

@@ -4,6 +4,7 @@
 	const {
 		column
 	}: {
+		/** The library named, marked when the benchmarks' maintainer maintains it too. */
 		column: Pick<MatrixColumn, 'label' | 'by_maintainer'>;
 	} = $props();
 </script>

@@ -2,6 +2,7 @@ import { assert, describe, test } from 'vitest';
 
 import {
 	format_matrix_entry,
+	format_matrix_ratio,
 	matrix_row_baseline,
 	matrix_row_is_complete,
 	matrix_rows_max,
@@ -14,6 +15,7 @@ import {
 	to_column_notes,
 	to_geomean_row,
 	to_matrix_bars,
+	to_matrix_ratio_color,
 	to_matrix_ratios,
 	to_matrix_row,
 	to_off_scale,
@@ -22,7 +24,11 @@ import {
 	type MatrixEntry,
 	type MatrixRow
 } from '#routes/docs/benchmarks/benchmark_matrix.ts';
-import { bands_overlap } from '#routes/docs/benchmarks/benchmark_ratio.ts';
+import {
+	bands_overlap,
+	RATIO_LEVEL_COLOR,
+	to_ratio_color
+} from '#routes/docs/benchmarks/benchmark_ratio.ts';
 
 const COLUMNS = ['a', 'b', 'c'];
 
@@ -151,6 +157,18 @@ describe('to_matrix_ratios', () => {
 	});
 });
 
+describe('format_matrix_ratio and to_matrix_ratio_color', () => {
+	test('a ratio that is no difference is marked, and colored as level whatever it reads', () => {
+		assert.strictEqual(format_matrix_ratio({ ratio: 1.5, level: null }), '1.50×');
+		assert.strictEqual(format_matrix_ratio({ ratio: 1.5, level: 'spread' }), '≈1.50×');
+		assert.strictEqual(format_matrix_ratio({ ratio: 1.5, level: 'floor' }), '~1.50×');
+		assert.strictEqual(to_matrix_ratio_color({ ratio: 40, level: null }), to_ratio_color(40));
+		assert.notStrictEqual(to_ratio_color(40), RATIO_LEVEL_COLOR);
+		assert.strictEqual(to_matrix_ratio_color({ ratio: 40, level: 'spread' }), RATIO_LEVEL_COLOR);
+		assert.strictEqual(to_matrix_ratio_color({ ratio: 40, level: 'floor' }), RATIO_LEVEL_COLOR);
+	});
+});
+
 describe('to_geomean_row', () => {
 	const rows = [
 		to_row({ a: 2, b: 4, c: 10 }, { key: 'one' }),
@@ -190,7 +208,7 @@ describe('to_geomean_row', () => {
 		assert.strictEqual(to_geomean_row([], COLUMNS, 'mean', 'every row'), null);
 	});
 
-	test('a column with no equivalent of any row sits the mean out, saying so', () => {
+	test('a column with no number on any row sits the mean out, saying so', () => {
 		const none: MatrixEntry = { kind: 'none', text: NO_EQUIVALENT_TEXT, why: 'no parse' };
 		const rows_of = (b: MatrixEntry) => [
 			to_row({ a: 2, b, c: 10 }, { key: 'one' }),
@@ -201,11 +219,17 @@ describe('to_geomean_row', () => {
 		assert.include(mean.note, '2 of 2 rows');
 		assert.deepStrictEqual(mean.entries.b, none);
 		assert.approximately((mean.entries.a as { value: number }).value, 4, 1e-12);
-		// any other gap, as a root uncompiled or a column not measured, keeps every row out
-		assert.isNotNull(to_geomean_row(rows_of(NONE), COLUMNS, 'mean', 'every row')!.empty);
-		assert.isNotNull(
-			to_geomean_row(rows.slice(0, 2), [...COLUMNS, 'd'], 'mean', 'every row')!.empty
-		);
+		// whatever its reason: a root uncompiled on every row, as `z.compile` hands back a harvested
+		// set's, or a column not measured
+		const uncompiled = to_geomean_row(rows_of(NONE), COLUMNS, 'mean', 'every row')!;
+		assert.strictEqual(uncompiled.empty, null);
+		assert.deepStrictEqual(uncompiled.entries.b, NONE);
+		const unmeasured = to_geomean_row(rows.slice(0, 2), [...COLUMNS, 'd'], 'mean', 'every row')!;
+		assert.strictEqual(unmeasured.empty, null);
+		assert.strictEqual(unmeasured.entries.d!.kind, 'none');
+		// a gap on some rows but not all keeps those rows out of every column's mean
+		const some = [to_row({ a: 2, b: NONE, c: 10 }, { key: 'one' }), ...rows.slice(0, 2)];
+		assert.include(to_geomean_row(some, COLUMNS, 'mean', 'every row')!.note, '2 of 3 rows');
 	});
 
 	test('a row with a time at its call floor is left out too, for every column', () => {

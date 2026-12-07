@@ -1,9 +1,6 @@
 import { assert, describe, test } from 'vitest';
 
-import {
-	BENCHMARK_SECTION_TITLES,
-	to_headline_charts
-} from '#routes/docs/benchmarks/benchmark_headline.ts';
+import { to_headline_charts } from '#routes/docs/benchmarks/benchmark_headline.ts';
 import {
 	matrix_row_entry,
 	matrix_row_value,
@@ -11,6 +8,7 @@ import {
 	to_ranked_columns
 } from '#routes/docs/benchmarks/benchmark_matrix.ts';
 import {
+	BENCHMARK_SECTION_TITLES,
 	HEAP_TOTAL_TOLERANCE_BYTES,
 	to_run_call_floor
 } from '#routes/docs/benchmarks/benchmark_sections.ts';

@@ -1,7 +1,10 @@
 <script lang="ts">
 	import { format_ratio } from './benchmark_format.ts';
-	import type { MatrixColumn } from './benchmark_matrix.ts';
-	import { RATIO_LEVEL_COLOR, to_ratio_color } from './benchmark_ratio.ts';
+	import {
+		format_matrix_ratio,
+		to_matrix_ratio_color,
+		type MatrixColumn
+	} from './benchmark_matrix.ts';
 	import { SURVEY_ALL, type SurveySummaryRow } from './benchmark_sections.ts';
 	import BenchmarksLabel from './BenchmarksLabel.svelte';
 
@@ -10,6 +13,7 @@
 		subject,
 		others
 	}: {
+		/** A row for each kind of work the survey's rows do, and one for all of them. */
 		rows: ReadonlyArray<SurveySummaryRow>;
 		/** The library every row is of. */
 		subject: MatrixColumn;
@@ -50,15 +54,16 @@
 							{@const tinted = cell.ratio !== null}
 							<td
 								class={['benchmarks-num', { tinted }]}
-								style:--ratio_color={tinted
-									? cell.level
-										? RATIO_LEVEL_COLOR
-										: to_ratio_color(cell.ratio!)
-									: undefined}
+								style:--ratio_color={cell.ratio === null
+									? undefined
+									: to_matrix_ratio_color({
+											ratio: cell.ratio,
+											level: cell.level ? 'spread' : null
+										})}
 							>
 								{cell.ratio === null
 									? 'at the call floor'
-									: (cell.level ? '≈' : '') + format_ratio(cell.ratio)}
+									: format_matrix_ratio({ ratio: cell.ratio, level: cell.level ? 'spread' : null })}
 								{#if cell.band !== null && cell.band.low !== cell.band.high}
 									<small class="text_70">
 										{format_ratio(cell.band.low)} to {format_ratio(cell.band.high)}
