@@ -16,11 +16,12 @@ import {
 } from '#routes/docs/benchmarks/benchmark_sections.ts';
 import { to_geomean } from '#routes/docs/benchmarks/benchmark_ratio.ts';
 import { has_parse } from '../benchmarks/lib_names.ts';
-import type { BenchmarkFigureKind } from '../benchmarks/results_schema.ts';
-import { load_fixture, to_coldstart_figures, to_measured } from './results_test_helpers.ts';
-
-// the kinds of figure a parse has, which a library with no parse has none of
-const PARSE_KINDS: ReadonlyArray<BenchmarkFigureKind> = ['valid', 'invalid', 'issues'];
+import {
+	load_fixture,
+	remove_lib,
+	to_coldstart_figures,
+	to_measured
+} from './results_test_helpers.ts';
 
 const to_titles = (charts: ReturnType<typeof to_headline_charts>): Array<string> =>
 	charts.map((chart) => chart.title);
@@ -39,16 +40,10 @@ describe('to_headline_charts', () => {
 			'Memory held',
 			'Memory per further schema'
 		]);
-		for (const { row, section, about } of charts) {
+		for (const { row, section, columns } of charts) {
 			assert.strictEqual(row.empty, null, row.key);
-			// a library with no parse has no number of one, and says so
-			const of_parse = about.some((kind) => PARSE_KINDS.includes(kind));
-			for (const { id } of results.meta.libs) {
-				assert.strictEqual(
-					matrix_row_entry(row, id).kind,
-					of_parse && !has_parse(id) ? 'none' : 'value',
-					`${row.key} ${id}`
-				);
+			for (const id of columns) {
+				assert.strictEqual(matrix_row_entry(row, id).kind, 'value', `${row.key} ${id}`);
 			}
 			assert.ok(Object.hasOwn(BENCHMARK_SECTION_TITLES, section));
 		}
@@ -94,9 +89,8 @@ describe('to_headline_charts', () => {
 			'Answering only whether it matches',
 			'Cold start'
 		]) {
-			const { row, about } = charts.find((chart) => chart.title === title)!;
-			const of_parse = about.some((kind) => PARSE_KINDS.includes(kind));
-			for (const column of columns.filter((column) => !of_parse || has_parse(column))) {
+			const { row, columns: drawn } = charts.find((chart) => chart.title === title)!;
+			for (const column of drawn) {
 				const entry = matrix_row_entry(row, column);
 				assert.ok(entry.kind === 'value' && entry.band !== null, `${title} ${column}`);
 				assert.isBelow(entry.band.low, entry.band.high, `${title} ${column}`);
@@ -253,6 +247,31 @@ describe('to_headline_charts', () => {
 			to_geomean(to_measured(results, 'heap').rows.map((row) => row.libs.zod!.total_bytes))!,
 			1e-6
 		);
+	});
+
+	test('a library with no parse is drawn in the chart of a guard alone', () => {
+		const results = load_fixture();
+		const ids = results.meta.libs.map((lib) => lib.id);
+		for (const chart of to_headline_charts(results)) {
+			assert.deepStrictEqual(
+				chart.columns,
+				chart.about.includes('guard') ? ids : ids.filter(has_parse),
+				chart.title
+			);
+		}
+		// a mean of the rest is the same with it or without it
+		const without = load_fixture();
+		remove_lib(without, 'fuz_schema_aot');
+		for (const [i, chart] of to_headline_charts(without).entries()) {
+			const of_it = to_headline_charts(results)[i]!;
+			for (const id of chart.columns) {
+				assert.deepStrictEqual(
+					matrix_row_value(of_it.row, id),
+					matrix_row_value(chart.row, id),
+					`${chart.title} ${id}`
+				);
+			}
+		}
 	});
 
 	test('a figure the file has no number for is left out', () => {

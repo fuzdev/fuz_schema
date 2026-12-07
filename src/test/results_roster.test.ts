@@ -31,10 +31,7 @@ import BenchmarksIntro from '#routes/docs/benchmarks/BenchmarksIntro.svelte';
 import BenchmarksProvenance from '#routes/docs/benchmarks/BenchmarksProvenance.svelte';
 import BenchmarksSurveySummary from '#routes/docs/benchmarks/BenchmarksSurveySummary.svelte';
 import BenchmarksTable from '#routes/docs/benchmarks/BenchmarksTable.svelte';
-import { LIB_NAMES, has_parse } from '../benchmarks/lib_names.ts';
-
-// the kinds of figure a parse has, which a library with no parse has none of
-const PARSE_KINDS: ReadonlyArray<string> = ['valid', 'invalid', 'issues'];
+import { LIB_NAMES } from '../benchmarks/lib_names.ts';
 import { RESULTS_LIB_INFO } from '../benchmarks/results_plan.ts';
 import {
 	is_benchmark_missing,
@@ -240,18 +237,14 @@ describe('each kind of file renders', () => {
 			assert.isAbove(charts.length, 0);
 			for (const chart of charts) {
 				// a number for every library, but one a chart sets aside and says why
-				for (const column of columns) {
-					const entry = matrix_row_entry(chart.row, column.id);
+				for (const id of chart.columns) {
+					const entry = matrix_row_entry(chart.row, id);
 					assert.ok(
 						entry.kind === 'value' ||
 							(chart.title === 'Memory per further schema' &&
 								entry.text === 'not ranked' &&
-								entry.why !== null) ||
-							// a library with no parse has no number of one
-							(!has_parse(column.id) &&
-								chart.about.some((kind) => PARSE_KINDS.includes(kind)) &&
-								entry.text === 'no equivalent'),
-						`${chart.title} ${column.id}`
+								entry.why !== null),
+						`${chart.title} ${id}`
 					);
 				}
 			}

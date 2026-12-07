@@ -370,7 +370,9 @@ maintainer's, and lists it in `GUARD_ONLY_LIBS` (`lib_names.ts`). It is a
   scenario's guard where another library's are of its parse, and its cells of
   a parse's time, of its issues, and of `benchmark:allocations` say it has no
   equivalent. A mean of the page leaves it out where it has none of any row,
-  and is over the other libraries' rows, as they have them.
+  and is over the other libraries' rows, as they have them. The landing page
+  draws it in the chart of a guard alone, as a bar of a guard's bundle, cold
+  start, or memory beside the others' of a parse would read as the same work.
 - **A bundle is the written guards alone.** A guard of a schema with no format
   action imports nothing of the library, and no scenario has one, so a bundle
   holds the scenario's guards and not `parse`, the compiler, or the library.

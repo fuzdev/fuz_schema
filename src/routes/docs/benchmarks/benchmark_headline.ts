@@ -8,6 +8,12 @@
  * figure of, or the one bundle of every scenario. So a figure this library
  * trails on is drawn like one it leads.
  *
+ * A library with no parse, which has a guard alone, is drawn in the chart of
+ * a guard and in no other: its bundle, cold start, and memory are of a guard
+ * where every other library's are of a parse, which a bar beside theirs would
+ * read as the same work. The benchmarks page has its every figure, with what
+ * each is of.
+ *
  * @module
  */
 
@@ -18,6 +24,7 @@ import {
 	TIME_INPUTS,
 	to_coldstart_groups,
 	to_heap_groups,
+	to_section_data,
 	to_size_group,
 	to_time_groups
 } from './benchmark_sections.ts';
@@ -48,6 +55,8 @@ export interface HeadlineChart {
 	about: Array<BenchmarkFigureKind>;
 	/** The section of the benchmarks page that has every row behind the figure. */
 	section: BenchmarkSectionId;
+	/** The ids of the libraries it draws, in the roster's order: every one, or every one with a parse. */
+	columns: Array<string>;
 }
 
 /** The form of entry the cold-start headline reads: the chunk a bundler makes. */
@@ -68,7 +77,19 @@ export const HEADLINE_COLDSTART_FORM = 'bundled';
  * keep their chart.
  */
 export const to_headline_charts = (results: BenchmarkResults): Array<HeadlineChart> => {
-	const columns = results.meta.libs.map((lib) => lib.id);
+	const all = results.meta.libs.map((lib) => lib.id);
+	// a library with no parse: every cell of a parse it has says it has no equivalent
+	const parses = to_section_data(results, 'run')?.rows.filter((row) => row.input !== 'guard') ?? [];
+	const guard_only = all.filter(
+		(id) =>
+			parses.length > 0 &&
+			parses.every((row) => {
+				const cell = row.libs[id];
+				return cell !== undefined && 'none' in cell && cell.none === 'no_equivalent';
+			})
+	);
+	// every chart draws these, and a guard's every library
+	const columns = all.filter((id) => !guard_only.includes(id));
 	const charts: Array<HeadlineChart> = [];
 	const to_note = (unit: string, row: MatrixRow): string =>
 		row.note ? `${unit}, ${row.note}` : unit;
@@ -80,7 +101,8 @@ export const to_headline_charts = (results: BenchmarkResults): Array<HeadlineCha
 			title: 'Bundle size',
 			note: 'bytes of every scenario in one bundle, minified and gzipped',
 			about: ['bundle'],
-			section: 'size'
+			section: 'size',
+			columns
 		});
 	}
 
@@ -95,7 +117,8 @@ export const to_headline_charts = (results: BenchmarkResults): Array<HeadlineCha
 				title: label,
 				note: to_note('time per call', row),
 				about: [id],
-				section: 'time'
+				section: 'time',
+				columns: id === 'guard' ? all : columns
 			});
 		}
 	}
@@ -115,7 +138,8 @@ export const to_headline_charts = (results: BenchmarkResults): Array<HeadlineCha
 				coldstart
 			),
 			about: ['coldstart'],
-			section: 'coldstart'
+			section: 'coldstart',
+			columns
 		});
 	}
 
@@ -130,7 +154,8 @@ export const to_headline_charts = (results: BenchmarkResults): Array<HeadlineCha
 				memory
 			),
 			about: ['heap'],
-			section: 'memory'
+			section: 'memory',
+			columns
 		});
 	}
 
@@ -163,7 +188,8 @@ export const to_headline_charts = (results: BenchmarkResults): Array<HeadlineCha
 				further
 			),
 			about: ['heap'],
-			section: 'memory'
+			section: 'memory',
+			columns
 		});
 	}
 

@@ -73,7 +73,7 @@
 			<div class="charts">
 				{#each benchmarks.charts as chart (chart.row.key)}
 					<BenchmarksChart
-						columns={benchmarks.columns}
+						columns={benchmarks.columns.filter((column) => chart.columns.includes(column.id))}
 						row={chart.row}
 						title={chart.title}
 						note={chart.note}
