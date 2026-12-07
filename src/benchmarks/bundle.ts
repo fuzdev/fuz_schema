@@ -6,6 +6,12 @@
  * plus whatever library code it reaches after tree shaking. The `all` column
  * bundles every scenario together, showing how the shared cost amortizes.
  *
+ * Then each library's guard alone, the same way: an entry that imports a
+ * scenario's schema from the library's builders module and makes its guard,
+ * `to_guard`, which its guard rows time. A library with no guard of its own,
+ * `NO_GUARD_LIBS`, has none, and a library with no parse is a guard in both
+ * tables.
+ *
  * Then this library alone, whole and export by export, see `LibrarySizes`.
  *
  * The scenario table is printed in gzipped bytes, then again in brotli's, which
@@ -23,6 +29,7 @@ import { SCENARIOS } from './scenarios.ts';
 import { BASELINE_LIB, LIBS } from './libs.ts';
 import { COMPARED_LIB_PACKAGES, format_benchmark_header } from './machine.ts';
 import {
+	build_guard_bundle,
 	build_scenario_bundle,
 	measure_library_sizes,
 	to_brotli_size,
@@ -30,7 +37,8 @@ import {
 	type BundleSize
 } from './bundle_size.ts';
 import { format_table } from './measure.ts';
-import type { BundleSizes } from './results_schema.ts';
+import type { BenchmarkMissing, BundleSizes } from './results_schema.ts';
+import { NO_GUARD, has_guard } from './lib_names.ts';
 
 const Args = s.object({
 	_: s.with_default_fn(s.array(s.string), () => []),
@@ -68,6 +76,19 @@ for (const lib of LIBS) {
 	rows.push({ lib: lib.name, sizes, brotli });
 }
 
+// each library's guard alone, by column, for those with a guard of their own
+const guard_measured: Record<string, Array<BundleSizes>> = {};
+for (const lib of LIBS.filter((lib) => has_guard(lib.name))) {
+	guard_measured[lib.name] = [];
+	for (const column of columns) {
+		const code = await build_guard_bundle(
+			lib.name,
+			SCENARIOS.filter((scenario) => column.includes(scenario.name))
+		);
+		guard_measured[lib.name]!.push({ ...to_bundle_size(code), brotli: to_brotli_size(code) });
+	}
+}
+
 const baseline = rows.find((r) => r.lib === BASELINE_LIB)!;
 
 const format_cell = (size: number, baseline_size: number): string =>
@@ -90,6 +111,28 @@ if (!raw) {
 			...rows.map((r) => [r.lib, ...r.brotli.map((s, i) => format_cell(s, baseline.brotli[i]!))])
 		])
 	);
+}
+
+const guard_baseline = guard_measured[BASELINE_LIB]!;
+console.log(
+	`\na guard alone, each library's \`to_guard\` of the scenario's schemas, ${raw ? 'minified' : 'minified + gzip'} bytes (vs ${BASELINE_LIB})\n`
+);
+console.log(
+	format_table([
+		['lib', ...headers],
+		...LIBS.map((lib) => {
+			const sizes = guard_measured[lib.name];
+			return [
+				lib.name,
+				...headers.map((_, i) =>
+					sizes ? format_cell(sizes[i]![metric], guard_baseline[i]![metric]) : '-'
+				)
+			];
+		})
+	])
+);
+if (LIBS.some((lib) => !has_guard(lib.name))) {
+	console.log(`\n\`-\` is a library where ${NO_GUARD}.`);
 }
 
 const format_signed = (bytes: number): string => `${bytes >= 0 ? '+' : ''}${bytes}`;
@@ -122,9 +165,20 @@ if (data_path !== undefined) {
 	// what the tables above were printed from, unformatted, in every measure
 	const to_libs = (column: number): Record<string, BundleSizes> =>
 		Object.fromEntries(LIBS.map((lib) => [lib.name, measured[lib.name]![column]!]));
+	const to_guard_libs = (column: number): Record<string, BundleSizes | BenchmarkMissing> =>
+		Object.fromEntries(
+			LIBS.map((lib) => [
+				lib.name,
+				guard_measured[lib.name]?.[column] ?? { none: 'no_equivalent' as const, why: NO_GUARD }
+			])
+		);
 	write_benchmark_data(data_path, 'bundle', {
 		rows: SCENARIOS.map((scenario, i) => ({ scenario: scenario.name, libs: to_libs(i) })),
 		all: to_libs(SCENARIOS.length),
+		guards: {
+			rows: SCENARIOS.map((scenario, i) => ({ scenario: scenario.name, libs: to_guard_libs(i) })),
+			all: to_guard_libs(SCENARIOS.length)
+		},
 		library: {
 			measure: metric,
 			parse: library.parse,

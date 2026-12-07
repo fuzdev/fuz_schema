@@ -179,6 +179,38 @@ export const to_size_group = (
 };
 
 /**
+ * Each library's guard alone, gzipped: what a page that only asks whether a
+ * value matches ships, from the library's builders, a row a scenario after
+ * the row of every scenario in one bundle. A library with no guard of its own
+ * has a cell that says so.
+ *
+ * @returns the group, or null for a file with no guard bundles
+ */
+export const to_guard_size_group = (results: BenchmarkResults): MatrixGroup | null => {
+	const guards = to_section_data(results, 'bundle')?.guards;
+	if (!guards) return null;
+	const to_row = (key: string, label: string, libs: (typeof guards)['all']): MatrixRow =>
+		to_matrix_row({
+			key: `size:guard:${key}`,
+			label,
+			unit: 'bytes',
+			direction: 'lower',
+			entries: to_entries(libs, (cell) =>
+				is_missing(cell) ? to_missing_entry(cell) : to_value_entry(cell.gzip)
+			)
+		});
+	return {
+		key: 'size:guard',
+		label: 'A guard alone, minified and gzipped',
+		note: null,
+		rows: [
+			{ ...to_row('all', 'every scenario in one bundle', guards.all), kind: 'summary' },
+			...guards.rows.map((row) => to_row(row.scenario, row.scenario, row.libs))
+		]
+	};
+};
+
+/**
  * The four questions a scenario is timed on, with how the page names each.
  * `invalid` reads only whether the parse failed, and `issues` the list of
  * issues too, which a library that works them out when they are read has not

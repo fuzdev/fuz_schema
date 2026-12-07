@@ -30,6 +30,7 @@ import {
 	to_survey_columns,
 	to_survey_groups,
 	to_survey_summary,
+	to_guard_size_group,
 	to_time_groups,
 	to_types_group
 } from '#routes/docs/benchmarks/benchmark_sections.ts';
@@ -39,7 +40,7 @@ import {
 	to_provenance_commands
 } from '#routes/docs/benchmarks/benchmark_provenance.ts';
 import { parse_benchmark_results } from '../benchmarks/results_schema.ts';
-import { has_parse } from '../benchmarks/lib_names.ts';
+import { has_guard, has_parse } from '../benchmarks/lib_names.ts';
 import {
 	load_fixture,
 	to_allocation_figures,
@@ -141,6 +142,29 @@ describe('to_size_group', () => {
 		results.bundle = { status: 'skipped', reason: 'left out' };
 		assert.strictEqual(to_size_group(results, 'gzip'), null);
 		assert.strictEqual(to_section_data(results, 'bundle'), null);
+	});
+});
+
+describe('to_guard_size_group', () => {
+	test('a guard alone, every scenario in one first, and a library with no guard says so', () => {
+		const results = load_fixture();
+		const group = to_guard_size_group(results)!;
+		const guards = to_measured(results, 'bundle').guards!;
+		assert.strictEqual(group.rows[0]!.kind, 'summary');
+		assert.strictEqual(group.rows.length, guards.rows.length + 1);
+		for (const row of group.rows) {
+			for (const lib of LIBS) {
+				const entry = matrix_row_entry(row, lib);
+				assert.strictEqual(entry.kind, has_guard(lib) ? 'value' : 'none', `${row.key} ${lib}`);
+			}
+		}
+		assert.strictEqual(
+			matrix_row_value(group.rows[0]!, 'fuz_schema_aot'),
+			(guards.all.fuz_schema_aot as { gzip: number }).gzip
+		);
+		// a file written before the guards were measured has no such group
+		delete to_measured(results, 'bundle').guards;
+		assert.strictEqual(to_guard_size_group(results), null);
 	});
 });
 

@@ -60,6 +60,19 @@ export const has_parse = (lib: string): boolean => !GUARD_ONLY_LIBS.includes(lib
 /** Why a library of `GUARD_ONLY_LIBS` has no figure of a parse, as a results file's cell says it. */
 export const NO_PARSE = 'it writes a guard, and no parse';
 
+/**
+ * The libraries with no guard of their own, as Valita has none: their guard
+ * rows are their parse, and a bundle of a guard has no equivalent of theirs,
+ * which their cells say.
+ */
+export const NO_GUARD_LIBS: ReadonlyArray<LibName> = ['valita'];
+
+/** Whether a library has a guard of its own, apart from its parse. */
+export const has_guard = (lib: string): boolean => !NO_GUARD_LIBS.includes(lib as LibName);
+
+/** Why a library of `NO_GUARD_LIBS` has no bundle of a guard, as a results file's cell says it. */
+export const NO_GUARD = 'it has no guard of its own: its guard is its parse';
+
 /** What marks a figure of a library in `INTERNING_LIBS` that its keeping flatters. */
 export const INTERNED_MARK = '†';
 

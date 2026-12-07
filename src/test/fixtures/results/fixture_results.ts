@@ -36,7 +36,14 @@
  * @module
  */
 
-import { LIB_NAMES, NO_PARSE, has_parse, type LibName } from '../../../benchmarks/lib_names.ts';
+import {
+	LIB_NAMES,
+	NO_GUARD,
+	NO_PARSE,
+	has_guard,
+	has_parse,
+	type LibName
+} from '../../../benchmarks/lib_names.ts';
 import { RESULTS_LIB_INFO, RESULTS_STEPS } from '../../../benchmarks/results_plan.ts';
 import {
 	BENCHMARK_FULL_ARGS,
@@ -553,6 +560,15 @@ const create_bundle = (): BenchmarkData['bundle'] => {
 		const gzip = Math.round(bytes + 400 * (SIZE[lib] - 1));
 		return { minified: Math.round(gzip * 2.6), gzip, brotli: Math.round(gzip * 0.9) };
 	};
+	const to_guard_sizes = (
+		bytes: number,
+		lib: LibName
+	): NonNullable<BenchmarkData['bundle']['guards']>['all'][string] => {
+		if (!has_guard(lib)) return { none: 'no_equivalent', why: NO_GUARD };
+		const sizes = to_sizes(bytes, lib);
+		const gzip = Math.round(sizes.gzip * 0.97);
+		return { minified: Math.round(gzip * 2.6), gzip, brotli: Math.round(gzip * 0.9) };
+	};
 	return {
 		rows: SCENARIOS.map((scenario) => ({
 			scenario: scenario.name,
@@ -561,6 +577,15 @@ const create_bundle = (): BenchmarkData['bundle'] => {
 		// precompiled ArkType's validators are written for each schema, so its bundle of
 		// every scenario grows past this library compiled, which carries its compiler once
 		all: to_libs((lib) => to_sizes(lib === 'arktype_aot' ? 9000 : 3000, lib)),
+		// a guard reaches about the code a parse does, a guard written ahead of time no
+		// library, and a library with no guard of its own has none
+		guards: {
+			rows: SCENARIOS.map((scenario) => ({
+				scenario: scenario.name,
+				libs: to_libs((lib) => to_guard_sizes(scenario.bytes, lib))
+			})),
+			all: to_libs((lib) => to_guard_sizes(lib === 'arktype_aot' ? 9000 : 3000, lib))
+		},
 		library: {
 			measure: 'gzip',
 			parse: 170,

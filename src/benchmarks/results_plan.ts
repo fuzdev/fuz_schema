@@ -216,6 +216,10 @@ export const RESULTS_LIB_INFO: Readonly<
 				text: "Its bundle holds the written guards alone, as a guard of a schema with no format action imports nothing of the library, and its process builds and runs a scenario's guard where another library's parses. It has no entry that imports its package: it is measured bundled alone."
 			},
 			{
+				about: ['bundle'],
+				text: 'It ships no library and writes each guard out, so its bundle grows by more for each further schema than one of definitions does: the scenarios, each one schema or a few, favor it.'
+			},
+			{
 				about: ['heap'],
 				text: 'Its guards are made once as their module loads, and building a schema again hands the one made back, which a figure marked `†` is of.'
 			},

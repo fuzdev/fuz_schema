@@ -5,7 +5,8 @@
  * the type benchmark reads the inferred types of, and what
  * `src/test/benchmarks.test.ts` holds to the factories' verdicts, and to
  * their text. The factories keep their own text, so a scenario's bundle is its
- * schema and its one runner, and no bundle reaches a builder.
+ * schema and its one runner, and the bundle of a guard alone is of a builder and
+ * `to_guard`.
  *
  * @module
  */

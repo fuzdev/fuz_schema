@@ -38,7 +38,12 @@ export const remove_lib = (results: BenchmarkResults, id: string): void => {
 	results.meta.libs = results.meta.libs.filter((lib) => lib.id !== id);
 	const records: Array<Record<string, unknown>> = [];
 	const { bundle, types, allocations, heap, coldstart, run, survey } = results;
-	if (bundle.status === 'measured') records.push(bundle.data.all);
+	if (bundle.status === 'measured') {
+		records.push(bundle.data.all);
+		if (bundle.data.guards) {
+			records.push(bundle.data.guards.all, ...bundle.data.guards.rows.map((row) => row.libs));
+		}
+	}
 	if (types.status === 'measured') records.push(types.data.modules, types.data.with_reads);
 	for (const section of [bundle, allocations, heap, coldstart, run, survey]) {
 		if (section.status === 'measured') records.push(...section.data.rows.map((row) => row.libs));

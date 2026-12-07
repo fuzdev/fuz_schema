@@ -14,7 +14,7 @@ and [this library ahead of time](#this-library-ahead-of-time).
 | Command | Measures |
 |---|---|
 | `npm run benchmark` | parse time per scenario, valid and invalid, each library's guard, and its parse of the invalid input with the issues read, a library to a process |
-| `npm run benchmark:bundle` | bundle size per scenario, minified and gzipped, then this library's export by export |
+| `npm run benchmark:bundle` | bundle size per scenario, minified and gzipped, then each library's guard alone, then this library's export by export |
 | `npm run benchmark:allocations` | heap bytes per parse and per schema built, and the time to build one, two processes a library |
 | `npm run benchmark:coldstart` | a fresh process: import, build, first parse, peak memory |
 | `npm run benchmark:heap` | memory still held after building and parsing |
@@ -376,6 +376,12 @@ maintainer's, and lists it in `GUARD_ONLY_LIBS` (`lib_names.ts`). It is a
 - **A bundle is the written guards alone.** A guard of a schema with no format
   action imports nothing of the library, and no scenario has one, so a bundle
   holds the scenario's guards and not `parse`, the compiler, or the library.
+  It ships no runtime and writes each guard out, so it grows by more for
+  each further schema than a bundle of definitions does: the scenarios, each
+  one schema or a few, favor it, as they do precompiled ArkType's, see
+  [a built library](#a-built-library). Its guard bundles are in the guard
+  table beside every library's, and the landing page draws none of its
+  bundles.
 - **Its guards are made as their module loads**, and building a schema again
   hands back the guard made, so it is in `INTERNING_LIBS` and its figure per
   further schema is marked as precompiled ArkType's is.
@@ -400,7 +406,14 @@ maintainer's, and lists it in `GUARD_ONLY_LIBS` (`lib_names.ts`). It is a
   [below](#the-whole-library) for this library's own table. The scenario table
   is printed again in brotli's bytes at its highest quality, which no rule
   reads and `sizes.json` doesn't keep. `--raw` prints the minified bytes in
-  place of the gzipped, and leaves the brotli table out.
+  place of the gzipped, and leaves the brotli table out. A guard's table
+  follows: an entry that imports a scenario's schemas from the library's
+  builders module, `libs/schemas/`, and makes each one's guard, `to_guard`,
+  what its guard rows time. A library with no guard of its own, Valita's
+  being its parse (`NO_GUARD_LIBS`), has no cell of it. Most reach the code
+  their parse does, so the table is mostly of what a guard written ahead of
+  time saves; precompiled ArkType's `allows` reaches more of its runtime
+  than a call of the type does.
 - **Allocation**: growth of V8's used heap across a sample of calls, per call,
   with no collection forced. A forced collection makes the engine throw away
   optimized code, and the calls sampled after it allocate more than the code

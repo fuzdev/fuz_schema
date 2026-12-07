@@ -10,6 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { rolldown } from 'rolldown';
 
 import { load_build_plugins, to_lib_source_path, to_source_lib } from './built_libs.ts';
+import type { Scenario } from './scenarios.ts';
 
 const ENTRY_ID = 'virtual:entry';
 const SCHEMA_ID = '#lib/schema.ts';
@@ -119,6 +120,29 @@ export const build_bundle = async (
  * @param lib - basename of a module in `libs/`
  * @returns the code of the one chunk
  */
+/**
+ * A bundle of each scenario's guard, from the library's builders module,
+ * `libs/schemas/`: what its guard rows time, its `to_guard` of each schema
+ * the scenario builds, the schemas of a scenario of many each guarded. A
+ * built library's builders are its source library's through its build
+ * step's plugins, as its scenarios are.
+ */
+export const build_guard_bundle = async (
+	lib: string,
+	scenarios: ReadonlyArray<Pick<Scenario, 'name' | 'many_schemas'>>
+): Promise<string> => {
+	const path = to_lib_source_path(to_source_lib(lib), 'schemas');
+	const names = scenarios.map((scenario) => `schema_${scenario.name}`);
+	const guards = scenarios.map((scenario) =>
+		scenario.many_schemas
+			? `...Object.values(schema_${scenario.name}()).map(to_guard)`
+			: `to_guard(schema_${scenario.name}())`
+	);
+	const entry = `import {to_guard, ${names.join(', ')}} from ${JSON.stringify(path)};
+export const guards = [${guards.join(', ')}];`;
+	return build_bundle(entry, SCHEMA_PATH, `${lib}'s guards`, {}, await load_build_plugins(lib));
+};
+
 export const build_scenario_bundle = async (
 	lib: string,
 	scenario_names: Array<string>,

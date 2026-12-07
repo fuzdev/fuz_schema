@@ -22,7 +22,7 @@ gro test      # run tests with vitest
 gro build     # build for production (static adapter)
 gro sync      # regenerate files and run svelte-kit sync
 npm run benchmark             # parse time, every library on every scenario, a library to a process
-npm run benchmark:bundle      # bundle size, gzip bytes, per scenario (and brotli) and per export (add -- --raw for minified)
+npm run benchmark:bundle      # bundle size, gzip bytes, per scenario (and brotli), of a guard alone, and per export (add -- --raw for minified)
 npm run benchmark:allocations # heap bytes per parse and per schema creation
 npm run benchmark:types       # tsc instantiations and check time per library
 npm run benchmark:coldstart   # time and peak memory of a fresh process, per stage, to the 100th parse (gro build first)
@@ -200,8 +200,8 @@ dev server.
   - `scenarios.ts`, `libs/`, `libs.ts`, `lib_names.ts` - the scenarios, one
     module per library, and the libraries' names, which import none of them
   - `libs/schemas/`, `scenario_schemas.ts` - the scenarios again as builders,
-    with each library's guard, parse, and count of issues, which no bundle
-    reaches
+    with each library's guard, parse, and count of issues, which only the
+    bundle of a guard alone reaches
   - `built_libs.ts` - the libraries a build step makes of another's modules,
     as `arktype_aot` is of ArkType's by `@ark/aot` and `fuz_schema_aot` of
     this library's by `to_guard_source`, a guard and no parse

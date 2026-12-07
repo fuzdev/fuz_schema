@@ -150,6 +150,12 @@
 					},
 					{
 						"about": [
+							"bundle"
+						],
+						"text": "It ships no library and writes each guard out, so its bundle grows by more for each further schema than one of definitions does: the scenarios, each one schema or a few, favor it."
+					},
+					{
+						"about": [
 							"heap"
 						],
 						"text": "Its guards are made once as their module loads, and building a schema again hands the one made back, which a figure marked `†` is of."
@@ -866,6 +872,391 @@
 					"minified": 27560,
 					"gzip": 10600,
 					"brotli": 9540
+				}
+			},
+			"guards": {
+				"rows": [
+					{
+						"scenario": "string",
+						"libs": {
+							"fuz_schema": {
+								"minified": 757,
+								"gzip": 291,
+								"brotli": 262
+							},
+							"fuz_schema_compiled": {
+								"minified": 13871,
+								"gzip": 5335,
+								"brotli": 4802
+							},
+							"fuz_schema_aot": {
+								"minified": 151,
+								"gzip": 58,
+								"brotli": 52
+							},
+							"valibot": {
+								"minified": 1261,
+								"gzip": 485,
+								"brotli": 437
+							},
+							"zod": {
+								"minified": 23959,
+								"gzip": 9215,
+								"brotli": 8294
+							},
+							"zod_compiled": {
+								"minified": 31021,
+								"gzip": 11931,
+								"brotli": 10738
+							},
+							"zod_mini": {
+								"minified": 5296,
+								"gzip": 2037,
+								"brotli": 1833
+							},
+							"typebox": {
+								"minified": 38082,
+								"gzip": 14647,
+								"brotli": 13182
+							},
+							"valita": {
+								"none": "no_equivalent",
+								"why": "it has no guard of its own: its guard is its parse"
+							},
+							"sury": {
+								"minified": 15889,
+								"gzip": 6111,
+								"brotli": 5500
+							},
+							"arktype": {
+								"minified": 120804,
+								"gzip": 46463,
+								"brotli": 41817
+							},
+							"arktype_aot": {
+								"minified": 4792,
+								"gzip": 1843,
+								"brotli": 1659
+							}
+						}
+					},
+					{
+						"scenario": "object_flat",
+						"libs": {
+							"fuz_schema": {
+								"minified": 2018,
+								"gzip": 776,
+								"brotli": 698
+							},
+							"fuz_schema_compiled": {
+								"minified": 15132,
+								"gzip": 5820,
+								"brotli": 5238
+							},
+							"fuz_schema_aot": {
+								"minified": 1412,
+								"gzip": 543,
+								"brotli": 489
+							},
+							"valibot": {
+								"minified": 2522,
+								"gzip": 970,
+								"brotli": 873
+							},
+							"zod": {
+								"minified": 25220,
+								"gzip": 9700,
+								"brotli": 8730
+							},
+							"zod_compiled": {
+								"minified": 32282,
+								"gzip": 12416,
+								"brotli": 11174
+							},
+							"zod_mini": {
+								"minified": 6557,
+								"gzip": 2522,
+								"brotli": 2270
+							},
+							"typebox": {
+								"minified": 39343,
+								"gzip": 15132,
+								"brotli": 13619
+							},
+							"valita": {
+								"none": "no_equivalent",
+								"why": "it has no guard of its own: its guard is its parse"
+							},
+							"sury": {
+								"minified": 17150,
+								"gzip": 6596,
+								"brotli": 5936
+							},
+							"arktype": {
+								"minified": 122065,
+								"gzip": 46948,
+								"brotli": 42253
+							},
+							"arktype_aot": {
+								"minified": 6053,
+								"gzip": 2328,
+								"brotli": 2095
+							}
+						}
+					},
+					{
+						"scenario": "list",
+						"libs": {
+							"fuz_schema": {
+								"minified": 2397,
+								"gzip": 922,
+								"brotli": 830
+							},
+							"fuz_schema_compiled": {
+								"minified": 15512,
+								"gzip": 5966,
+								"brotli": 5369
+							},
+							"fuz_schema_aot": {
+								"minified": 1791,
+								"gzip": 689,
+								"brotli": 620
+							},
+							"valibot": {
+								"minified": 2902,
+								"gzip": 1116,
+								"brotli": 1004
+							},
+							"zod": {
+								"minified": 25600,
+								"gzip": 9846,
+								"brotli": 8861
+							},
+							"zod_compiled": {
+								"minified": 32661,
+								"gzip": 12562,
+								"brotli": 11306
+							},
+							"zod_mini": {
+								"minified": 6937,
+								"gzip": 2668,
+								"brotli": 2401
+							},
+							"typebox": {
+								"minified": 39723,
+								"gzip": 15278,
+								"brotli": 13750
+							},
+							"valita": {
+								"none": "no_equivalent",
+								"why": "it has no guard of its own: its guard is its parse"
+							},
+							"sury": {
+								"minified": 17529,
+								"gzip": 6742,
+								"brotli": 6068
+							},
+							"arktype": {
+								"minified": 122444,
+								"gzip": 47094,
+								"brotli": 42385
+							},
+							"arktype_aot": {
+								"minified": 6432,
+								"gzip": 2474,
+								"brotli": 2227
+							}
+						}
+					},
+					{
+						"scenario": "type_json",
+						"libs": {
+							"fuz_schema": {
+								"minified": 4287,
+								"gzip": 1649,
+								"brotli": 1484
+							},
+							"fuz_schema_compiled": {
+								"minified": 17402,
+								"gzip": 6693,
+								"brotli": 6024
+							},
+							"fuz_schema_aot": {
+								"minified": 3682,
+								"gzip": 1416,
+								"brotli": 1274
+							},
+							"valibot": {
+								"minified": 4792,
+								"gzip": 1843,
+								"brotli": 1659
+							},
+							"zod": {
+								"minified": 27490,
+								"gzip": 10573,
+								"brotli": 9516
+							},
+							"zod_compiled": {
+								"minified": 34551,
+								"gzip": 13289,
+								"brotli": 11960
+							},
+							"zod_mini": {
+								"minified": 8827,
+								"gzip": 3395,
+								"brotli": 3056
+							},
+							"typebox": {
+								"minified": 41613,
+								"gzip": 16005,
+								"brotli": 14405
+							},
+							"valita": {
+								"none": "no_equivalent",
+								"why": "it has no guard of its own: its guard is its parse"
+							},
+							"sury": {
+								"minified": 19419,
+								"gzip": 7469,
+								"brotli": 6722
+							},
+							"arktype": {
+								"minified": 124335,
+								"gzip": 47821,
+								"brotli": 43039
+							},
+							"arktype_aot": {
+								"minified": 8323,
+								"gzip": 3201,
+								"brotli": 2881
+							}
+						}
+					},
+					{
+						"scenario": "app",
+						"libs": {
+							"fuz_schema": {
+								"minified": 5548,
+								"gzip": 2134,
+								"brotli": 1921
+							},
+							"fuz_schema_compiled": {
+								"minified": 18663,
+								"gzip": 7178,
+								"brotli": 6460
+							},
+							"fuz_schema_aot": {
+								"minified": 4943,
+								"gzip": 1901,
+								"brotli": 1711
+							},
+							"valibot": {
+								"minified": 6053,
+								"gzip": 2328,
+								"brotli": 2095
+							},
+							"zod": {
+								"minified": 28751,
+								"gzip": 11058,
+								"brotli": 9952
+							},
+							"zod_compiled": {
+								"minified": 35812,
+								"gzip": 13774,
+								"brotli": 12397
+							},
+							"zod_mini": {
+								"minified": 10088,
+								"gzip": 3880,
+								"brotli": 3492
+							},
+							"typebox": {
+								"minified": 42874,
+								"gzip": 16490,
+								"brotli": 14841
+							},
+							"valita": {
+								"none": "no_equivalent",
+								"why": "it has no guard of its own: its guard is its parse"
+							},
+							"sury": {
+								"minified": 20680,
+								"gzip": 7954,
+								"brotli": 7159
+							},
+							"arktype": {
+								"minified": 125596,
+								"gzip": 48306,
+								"brotli": 43475
+							},
+							"arktype_aot": {
+								"minified": 9584,
+								"gzip": 3686,
+								"brotli": 3317
+							}
+						}
+					}
+				],
+				"all": {
+					"fuz_schema": {
+						"minified": 7566,
+						"gzip": 2910,
+						"brotli": 2619
+					},
+					"fuz_schema_compiled": {
+						"minified": 20680,
+						"gzip": 7954,
+						"brotli": 7159
+					},
+					"fuz_schema_aot": {
+						"minified": 6960,
+						"gzip": 2677,
+						"brotli": 2409
+					},
+					"valibot": {
+						"minified": 8070,
+						"gzip": 3104,
+						"brotli": 2794
+					},
+					"zod": {
+						"minified": 30768,
+						"gzip": 11834,
+						"brotli": 10651
+					},
+					"zod_compiled": {
+						"minified": 37830,
+						"gzip": 14550,
+						"brotli": 13095
+					},
+					"zod_mini": {
+						"minified": 12106,
+						"gzip": 4656,
+						"brotli": 4190
+					},
+					"typebox": {
+						"minified": 44892,
+						"gzip": 17266,
+						"brotli": 15539
+					},
+					"valita": {
+						"none": "no_equivalent",
+						"why": "it has no guard of its own: its guard is its parse"
+					},
+					"sury": {
+						"minified": 22698,
+						"gzip": 8730,
+						"brotli": 7857
+					},
+					"arktype": {
+						"minified": 127613,
+						"gzip": 49082,
+						"brotli": 44174
+					},
+					"arktype_aot": {
+						"minified": 26733,
+						"gzip": 10282,
+						"brotli": 9254
+					}
 				}
 			},
 			"library": {

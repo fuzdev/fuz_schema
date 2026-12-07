@@ -350,6 +350,17 @@ export const BundleData = s.object({
 	rows: s.array(s.object({ scenario: NonEmptyString, libs: s.record(BundleSizes) })),
 	/** Every scenario in one bundle. */
 	all: s.record(BundleSizes),
+	/**
+	 * Each library's guard alone, from its builders module, by scenario and
+	 * every scenario in one: none of a library with no guard of its own. A
+	 * file written before the script measured them has none.
+	 */
+	guards: s.optional(
+		s.object({
+			rows: s.array(s.object({ scenario: NonEmptyString, libs: s.record(to_cell(BundleSizes)) })),
+			all: s.record(to_cell(BundleSizes))
+		})
+	),
 	/** This library alone, in bytes of `measure`. */
 	library: s.object({
 		measure: s.one_of(['gzip', 'minified']),
@@ -734,6 +745,13 @@ const to_lib_records = (
 			records.push({ path: ['bundle', 'data', 'rows', i, 'libs'], libs: row.libs })
 		);
 		records.push({ path: ['bundle', 'data', 'all'], libs: bundle.data.all });
+		const { guards } = bundle.data;
+		if (guards) {
+			guards.rows.forEach((row, i) =>
+				records.push({ path: ['bundle', 'data', 'guards', 'rows', i, 'libs'], libs: row.libs })
+			);
+			records.push({ path: ['bundle', 'data', 'guards', 'all'], libs: guards.all });
+		}
 	}
 	if (types.status === 'measured') {
 		records.push({ path: ['types', 'data', 'modules'], libs: types.data.modules });

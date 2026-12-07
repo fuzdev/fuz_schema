@@ -28,6 +28,7 @@
 		to_lib_columns,
 		to_run_call_floor,
 		to_section_data,
+		to_guard_size_group,
 		to_size_group,
 		to_survey_columns,
 		to_survey_groups,
@@ -67,6 +68,7 @@
 				)
 			: []
 	);
+	const guard_size_group = $derived(results ? to_guard_size_group(results) : null);
 	const time_groups = $derived(results ? to_time_groups(results) : []);
 	const run = $derived(results && to_section_data(results, 'run'));
 	const coldstart_groups = $derived(results ? to_coldstart_groups(results) : []);
@@ -147,6 +149,25 @@
 					{group.label}, in bytes. Bytes of a bundle are exact, so any gap is a difference.
 				</BenchmarksTable>
 			{/each}
+			{#if guard_size_group}
+				<p>
+					A page that only asks whether a value matches ships a guard: each library's own, of the
+					same schemas, as its guard rows time it. Most reach the code their parse does, and a guard
+					written ahead of time ships no library at all, so it is smallest where an app has few
+					schemas, and grows with each it writes out.
+				</p>
+				<BenchmarksTable
+					{columns}
+					groups={[guard_size_group]}
+					heading="scenario"
+					label="Bundle size of a guard by scenario and library, minified and gzipped"
+					bars
+					about={['bundle', 'guard']}
+				>
+					{guard_size_group.label}, in bytes. Bytes of a bundle are exact, so any gap is a
+					difference.
+				</BenchmarksTable>
+			{/if}
 			<Details eager summary="The same in brotli's bytes, and uncompressed">
 				{#each size_groups.slice(1) as group (group.key)}
 					<BenchmarksTable
