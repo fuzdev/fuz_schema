@@ -473,6 +473,17 @@ export const README_CLAIMS_AOT_ABOUT_AS_FAST_OR_FASTER: ReadonlyArray<string> = 
 	'arktype_aot'
 ];
 
+/**
+ * The scenario the claim of the written guards' growth is of: added last to a
+ * bundle of every scenario's guards before it, and its schemas, of kinds the
+ * bundle already holds, add more to the written guards than to any other
+ * library's guards but those of `README_CLAIMS_AOT_GROWS_LESS_THAN`.
+ */
+export const README_CLAIMS_GROWTH_SCENARIO = 'app';
+
+/** The libraries whose guards the claim of the written guards' growth says grow by more. */
+export const README_CLAIMS_AOT_GROWS_LESS_THAN: ReadonlyArray<string> = ['arktype_aot'];
+
 /** The forms of entry the cold start claims are of, as a row of the file names them. */
 export const README_CLAIMS_COLDSTART_FORMS: ReadonlyArray<string> = ['bundled', 'unbundled'];
 
@@ -539,6 +550,48 @@ const to_guard_bundle_rows = (
 		})),
 		{ name: 'every scenario together', libs: merge(data.all, data.guards.all) }
 	];
+};
+
+/**
+ * Checks what the schemas of `README_CLAIMS_GROWTH_SCENARIO` add to a bundle of
+ * every scenario's guards before them: more to `subject`'s than to each of
+ * `others`', but to each of `more` less. A library with no guard of its own,
+ * whose guard is its parse, is read by its parse's bundle. Bundle bytes are exact.
+ */
+const check_guards_grow_most = (
+	results: BenchmarkResults,
+	others: ReadonlyArray<string>,
+	more: ReadonlyArray<string>,
+	subject: string
+): string | null => {
+	const data = to_section_data(results, 'bundle');
+	const guards = data?.guards?.growth?.rows ?? [];
+	const parses = data?.growth?.rows ?? [];
+	const index = guards.findIndex((row) => row.added === README_CLAIMS_GROWTH_SCENARIO);
+	if (index < 1 || parses[index]?.added !== README_CLAIMS_GROWTH_SCENARIO) {
+		return `the file has no growth of a bundle of guards with ${README_CLAIMS_GROWTH_SCENARIO} added to scenarios before it`;
+	}
+	const gzip_of = (row: number, lib: string): number | null => {
+		const guard = guards[row]!.libs[lib];
+		if (guard && 'gzip' in guard) return guard.gzip;
+		return guard ? (parses[row]!.libs[lib]?.gzip ?? null) : null;
+	};
+	const added = (lib: string): number | null => {
+		const after = gzip_of(index, lib);
+		const before = gzip_of(index - 1, lib);
+		return after === null || before === null ? null : after - before;
+	};
+	const ours = added(subject);
+	if (ours === null) return `${subject} has no growth of a bundle of guards`;
+	for (const other of others) {
+		const theirs = added(other);
+		if (theirs === null) return `${other} has no growth of a bundle of guards`;
+		const grows_more = more.includes(other);
+		if (grows_more ? !(theirs > ours) : !(ours > theirs)) {
+			return `${README_CLAIMS_GROWTH_SCENARIO} adds ${ours} gzipped bytes to ${subject}'s guards and ${theirs} to ${other}'s`;
+		}
+	}
+	return null;
 };
 
 /**
@@ -1036,7 +1089,7 @@ export const README_CLAIMS: ReadonlyArray<ReadmeClaim> = [
 	// written ahead of time
 	{
 		sentence:
-			'**Written ahead of time, size:** the smallest guard bundle of the libraries compared, minified and gzipped, for every scenario and for all of them together.',
+			"**Written ahead of time, size:** the smallest guard bundle of the libraries compared, minified and gzipped, for every scenario and for all of them together, though the schemas of `app`, added last to a bundle of every scenario's guards, add more to it than to any of theirs but precompiled ArkType's, as its bytes grow with each schema.",
 		subject: AOT,
 		others: README_CLAIMS_EVERY_OTHER,
 		check: (
@@ -1045,9 +1098,12 @@ export const README_CLAIMS: ReadonlyArray<ReadmeClaim> = [
 			subject: string
 		): string | null => {
 			const rows = to_guard_bundle_rows(results);
-			return typeof rows === 'string'
-				? rows
-				: check_least(rows, (sizes) => sizes.gzip, 'gzipped guard bundle', others, subject);
+			return first_failure([
+				typeof rows === 'string'
+					? rows
+					: check_least(rows, (sizes) => sizes.gzip, 'gzipped guard bundle', others, subject),
+				check_guards_grow_most(results, others, README_CLAIMS_AOT_GROWS_LESS_THAN, subject)
+			]);
 		}
 	},
 	{

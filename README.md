@@ -154,7 +154,8 @@ It is set against every other library's guard, Valita's being its parse.
 
 <!-- claims: each bullet is held to results/latest.json by src/test/readme_measurements.test.ts -->
 
-- **Written ahead of time, size:** the smallest guard bundle of the libraries compared, minified and gzipped, for every scenario and for all of them together.
+- **Written ahead of time, size:** the smallest guard bundle of the libraries compared, minified and gzipped, for every scenario and for all of them together,
+  though the schemas of `app`, added last to a bundle of every scenario's guards, add more to it than to any of theirs but precompiled ArkType's, as its bytes grow with each schema.
 - **Written ahead of time, as a guard:** faster than compiled Zod, TypeBox, ArkType, Valibot, Valita, Zod, and Zod Mini as a geometric mean over the scenarios each has a figure of,
   and about as fast as Sury and precompiled ArkType or faster.
 

@@ -6,6 +6,7 @@ import {
 	README_CLAIMS_ABOUT_EQUAL,
 	README_CLAIMS_ABOUT_EQUAL_AS_A_GUARD,
 	README_CLAIMS_AOT_ABOUT_AS_FAST_OR_FASTER,
+	README_CLAIMS_AOT_GROWS_LESS_THAN,
 	README_CLAIMS_AOT_SUBJECT,
 	README_CLAIMS_COMPILED_FEWER_BYTES_ON_INVALID,
 	README_CLAIMS_COMPILED_STARTS_SLOWER_THAN,
@@ -568,14 +569,44 @@ describe('the claims', () => {
 		}
 	});
 
-	test("the written guards' size claim reads a library with no guard of its own by its parse", () => {
+	test("each half of the written guards' size claim is read, and a library with no guard by its parse", () => {
 		const claim = README_CLAIMS.find((c) =>
 			c.sentence.startsWith('**Written ahead of time, size:**')
 		)!;
-		const results = load_fixture();
-		assert.ok('none' in to_measured(results, 'bundle').guards!.all.valita!);
-		to_measured(results, 'bundle').rows[1]!.libs.valita!.gzip = 1;
-		assert.include(check_readme_claim(claim, results), 'valita');
+		const others = to_claim_others(claim, load_fixture());
+		// a library with no guard of its own is read by its parse's bundle
+		const parse = load_fixture();
+		assert.ok('none' in to_measured(parse, 'bundle').guards!.all.valita!);
+		to_measured(parse, 'bundle').rows[1]!.libs.valita!.gzip = 1;
+		assert.include(check_readme_claim(claim, parse, others), 'valita');
+		// the schemas of the last scenario made to add more to a library's guards than to the
+		// written guards, and a library with no guard by its parse's growth
+		assert.deepStrictEqual(README_CLAIMS_AOT_GROWS_LESS_THAN, ['arktype_aot']);
+		for (const lib of others) {
+			const results = load_fixture();
+			const bundle = to_measured(results, 'bundle');
+			const guards = bundle.guards!.growth!.rows;
+			const added_to = (lib: string) => {
+				const last = guards.at(-1)!.libs[lib]!;
+				return 'gzip' in last ? guards : bundle.growth!.rows;
+			};
+			const ours = added_to(README_CLAIMS_AOT_SUBJECT);
+			const added =
+				(ours.at(-1)!.libs[README_CLAIMS_AOT_SUBJECT] as { gzip: number }).gzip -
+				(ours.at(-2)!.libs[README_CLAIMS_AOT_SUBJECT] as { gzip: number }).gzip;
+			const rows = added_to(lib);
+			const last = rows.at(-1)!.libs[lib] as { gzip: number };
+			const before = (rows.at(-2)!.libs[lib] as { gzip: number }).gzip;
+			// one that grows by more made to grow by less, and the rest by more
+			last.gzip = README_CLAIMS_AOT_GROWS_LESS_THAN.includes(lib)
+				? before + added - 1
+				: before + added + 1;
+			assert.include(check_readme_claim(claim, results, others), `to ${lib}'s`, lib);
+		}
+		// a file with no growth of guards
+		const none = load_fixture();
+		delete to_measured(none, 'bundle').guards!.growth;
+		assert.include(check_readme_claim(claim, none, others), 'no growth of a bundle of guards');
 	});
 
 	test('the written guards are about as fast as the libraries it names for that or faster, and faster than the rest', () => {

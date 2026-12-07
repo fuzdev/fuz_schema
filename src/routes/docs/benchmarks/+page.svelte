@@ -283,11 +283,6 @@
 						parser, which still copies.
 					</li>
 					<li>A root <code>z.compile</code> hands back uncompiled reads <em>not compiled</em>.</li>
-					<li>
-						This library's row of invalid input is <code>parse</code>, which builds its issues
-						whether or not they are read. A caller that wants only whether a value matches uses
-						<code>is</code>, which builds none and stops at the first failure.
-					</li>
 					{#if run?.rows.some((row) => row.input === 'issues')}
 						<li>
 							A row of invalid input reads only whether the parse failed, which is what a caller
