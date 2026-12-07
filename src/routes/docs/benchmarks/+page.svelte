@@ -13,13 +13,14 @@
 	import { site_context } from '@fuzdev/fuz_ui/site.svelte.ts';
 	import { tome_get_by_slug } from '@fuzdev/fuz_ui/tome.ts';
 
-	import { format_bytes, format_ns, format_percent } from './benchmark_format.ts';
+	import { format_bytes, format_list, format_ns, format_percent } from './benchmark_format.ts';
 	import { BENCHMARK_SECTION_TITLES as TITLES } from './benchmark_headline.ts';
 	import { to_maintained_columns } from './benchmark_matrix.ts';
 	import {
 		ALLOCATION_TOLERANCE,
 		HEAP_FURTHER_TOLERANCE_BYTES,
 		HEAP_TOTAL_TOLERANCE_BYTES,
+		SIZE_MEASURES,
 		to_allocation_groups,
 		to_coldstart_groups,
 		to_creation_group,
@@ -29,6 +30,7 @@
 		to_run_call_floor,
 		to_section_data,
 		to_growth_groups,
+		to_guard_only_libs,
 		to_guard_size_group,
 		to_size_group,
 		to_survey_columns,
@@ -61,16 +63,20 @@
 	const columns = $derived(results ? to_lib_columns(results.meta.libs) : []);
 	// the maintainer's columns that are its library in another mode, as a file has them
 	const modes = $derived(to_maintained_columns(columns).modes);
+	// the columns of a table of what a parse costs: a library with no parse is a guard,
+	// which beside a parse would read as the same work, so it is in the tables of guards alone
+	const guard_only = $derived(results ? to_guard_only_libs(results) : []);
+	const parse_columns = $derived(columns.filter((column) => !guard_only.includes(column.id)));
 
 	const size_groups = $derived(
-		results
-			? (['gzip', 'brotli', 'minified'] as const).flatMap(
-					(measure) => to_size_group(results, measure) ?? []
-				)
-			: []
+		results ? SIZE_MEASURES.flatMap((measure) => to_size_group(results, measure) ?? []) : []
 	);
 	const guard_size_group = $derived(results ? to_guard_size_group(results) : null);
-	const growth_groups = $derived(results ? to_growth_groups(results) : []);
+	const growth = $derived(results ? to_growth_groups(results, 'parse') : null);
+	const guard_growth = $derived(results ? to_growth_groups(results, 'guard') : null);
+	// a file with no growth of guards shows a guard's growth beside the parses', where it is
+	// the one figure of how a written guard grows
+	const growth_columns = $derived(guard_growth ? parse_columns : columns);
 	const time_groups = $derived(results ? to_time_groups(results) : []);
 	const run = $derived(results && to_section_data(results, 'run'));
 	const coldstart_groups = $derived(results ? to_coldstart_groups(results) : []);
@@ -112,20 +118,19 @@
 			<BenchmarksIntro {columns} />
 			<p>
 				Every figure here is rendered from one results file, of one run. Beside a number is its
-				ratio to the least in its row, or the most where higher is better, which reads
-				<code>1.00×</code>: <code>2.00×</code> is twice as slow or twice as large. Hover a number to
-				compare its row against that library instead, and click or tap it to keep that. A ratio
-				marked <code>≈</code> is inside what the two numbers range over, and one marked
-				<code>~</code> has a time at the call floor: neither is a difference, and each is colored as
-				level whatever it reads. Where a number is level with the row's least, the least is marked
-				<code>≈</code> too: the readings don't tell the two apart, and neither is the better. For
-				two numbers of a row, what they range over is the two spreads together, the <code>±</code>
-				beside each. A geometric mean has a band in place of a spread, printed under it, from the
-				mean of its rows' least readings to the mean of their most, and two means whose bands
-				overlap are level. Each table says how its own figures are compared. A cell with no number
-				says why it has none, and a number marked <code>†</code> is not ranked, nor is its row until
-				a library is hovered or tapped. Bytes are in decimal units throughout: <code>1 kB</code> is
-				1,000 bytes.
+				ratio to the least in its row, which reads <code>1.00×</code>: <code>2.00×</code> is twice
+				as slow or twice as large. Hover a number to compare its row against that library instead,
+				and click or tap it to keep that. A ratio marked <code>≈</code> is inside what the two
+				numbers range over, and one marked <code>~</code> has a time at the call floor: neither is a
+				difference, and each is colored as level whatever it reads. Where a number is level with the
+				row's least, the least is marked <code>≈</code> too: the readings don't tell the two apart,
+				and neither is the better. For two numbers of a row, what they range over is the two spreads
+				together, the <code>±</code> beside each. A geometric mean has a band in place of a spread,
+				printed under it, from the mean of its rows' least readings to the mean of their most, and
+				two means whose bands overlap are level. Each table says how its own figures are compared. A
+				cell with no number says why it has none, and a number marked <code>†</code> is not ranked,
+				nor is its row until a library is hovered or tapped. Bytes are in decimal units throughout:
+				<code>1 kB</code> is 1,000 bytes.
 			</p>
 			<BenchmarksLegend />
 		</section>
@@ -141,7 +146,7 @@
 			</p>
 			{#each size_groups.slice(0, 1) as group (group.key)}
 				<BenchmarksTable
-					{columns}
+					columns={parse_columns}
 					groups={[group]}
 					heading="scenario"
 					label="Bundle size by scenario and library, {group.label.toLowerCase()}"
@@ -154,9 +159,9 @@
 			{#if guard_size_group}
 				<p>
 					A page that only asks whether a value matches ships a guard: each library's own, of the
-					same schemas, as its guard rows time it. Most reach the code their parse does, and a guard
-					written ahead of time ships no library at all, so it is smallest where an app has few
-					schemas, and grows with each it writes out.
+					same schemas, as its guard rows time it. Most libraries' guards reach the code their parse
+					does. A guard written ahead of time ships none of the library where its schema has no
+					format action, as none here does, and grows by more with each schema it writes out.
 				</p>
 				<BenchmarksTable
 					{columns}
@@ -164,13 +169,13 @@
 					heading="scenario"
 					label="Bundle size of a guard by scenario and library, minified and gzipped"
 					bars
-					about={['bundle', 'guard']}
+					about={['bundle']}
 				>
 					{guard_size_group.label}, in bytes. Bytes of a bundle are exact, so any gap is a
 					difference.
 				</BenchmarksTable>
 			{/if}
-			{#if growth_groups.length}
+			{#if growth}
 				<p>
 					How a bundle grows with what it holds: every scenario up to a row's in one bundle, a
 					scenario more each row, in the same order for every library. A library's own code is paid
@@ -180,30 +185,43 @@
 					place.
 				</p>
 				<BenchmarksTable
-					{columns}
-					groups={[growth_groups[0]!]}
+					columns={growth_columns}
+					groups={[growth.totals]}
 					heading="scenarios"
 					label="Bundle size by scenarios held and library, minified and gzipped"
 					bars
 					about={['bundle']}
 				>
-					{growth_groups[0]!.label}, in bytes.
+					{growth.totals.label}, in bytes.
 				</BenchmarksTable>
 				<Details summary="What each scenario added">
 					<BenchmarksTable
-						{columns}
-						groups={[growth_groups[1]!]}
+						columns={growth_columns}
+						groups={[growth.steps]}
 						heading="scenario added"
 						label="Bundle bytes each scenario added, by library, minified and gzipped"
 					>
-						{growth_groups[1]!.label}, in bytes, the first row the scenario alone.
+						{growth.steps.label}, in bytes, the first row the scenario alone.
+					</BenchmarksTable>
+				</Details>
+			{/if}
+			{#if guard_growth}
+				<Details summary="How a bundle of guards grows">
+					<BenchmarksTable
+						{columns}
+						groups={[guard_growth.totals, guard_growth.steps]}
+						heading="scenarios"
+						label="Bundle size of guards by scenarios held and library, minified and gzipped"
+						about={['bundle']}
+					>
+						The same of each library's guards, in bytes: the totals, then what each scenario added.
 					</BenchmarksTable>
 				</Details>
 			{/if}
 			<Details eager summary="The same in brotli's bytes, and uncompressed">
 				{#each size_groups.slice(1) as group (group.key)}
 					<BenchmarksTable
-						{columns}
+						columns={parse_columns}
 						groups={[group]}
 						heading="scenario"
 						label="Bundle size by scenario and library, {group.label.toLowerCase()}"
@@ -257,19 +275,14 @@
 				<p>Notes:</p>
 				<ul>
 					<li>
-						The guard sets aside a difference the parse rows carry: on a valid input a strict schema
-						of this library returns the input itself, where Valibot, Zod, Zod Mini, and Sury return
-						a copy of it, so a parse row there compares a check with a check and a copy.
+						On a valid input a strict schema of this library returns the input itself, where
+						Valibot, Zod, Zod Mini, and Sury return a copy of it, so a parse row there compares a
+						check with a check and a copy. A guard that builds no output sets that aside, but
+						Valibot's <code>is</code>, Zod's and Zod Mini's <code>z.validate</code>, and this
+						library's <code>is</code> of a <code>strip_object</code> given a key to drop run the
+						parser, which still copies.
 					</li>
-					<li>
-						TypeBox's rows are a <code>Check</code> of its compiled validator in every table: it
-						stops at the first failure and builds no issues and no output.
-					</li>
-					<li>
-						Compiled Zod is each scenario's root through <code>z.compile</code>, which generates a
-						parser for a valid input and hands an invalid one to Zod's regular parser. A root it
-						hands back uncompiled has no figure, and reads <em>not compiled</em>.
-					</li>
+					<li>A root <code>z.compile</code> hands back uncompiled reads <em>not compiled</em>.</li>
 					<li>
 						This library's row of invalid input is <code>parse</code>, which builds its issues
 						whether or not they are read. A caller that wants only whether a value matches uses
@@ -280,9 +293,8 @@
 							A row of invalid input reads only whether the parse failed, which is what a caller
 							that branches on it pays. A library that works its issues out when they are read has
 							built none by then. The last group is the same parse with its issues counted, so each
-							library has found every failure and where it is, and TypeBox's row there is its
-							<code>Errors</code> after a <code>Check</code> that fails. The text of an issue is not
-							in the count: some libraries write it in the parse, and the rest when it is asked for.
+							library has found every failure and where it is. The text of an issue is not in the
+							count: some libraries write it in the parse, and the rest when it is asked for.
 						</li>
 					{/if}
 					{#if run}
@@ -309,7 +321,7 @@
 				from <code>node_modules</code>, as a server without a bundler does.
 			</p>
 			<BenchmarksTable
-				{columns}
+				columns={parse_columns}
 				groups={coldstart_groups}
 				heading="work inside a fresh process"
 				label="Cold start by scenario, form of entry, and library"
@@ -322,15 +334,15 @@
 			</BenchmarksTable>
 			{#if creation_group}
 				<BenchmarksTable
-					{columns}
+					columns={parse_columns}
 					groups={[creation_group]}
 					heading="scenario"
 					label="Time to build a schema by scenario and library"
 					about={['creation']}
 				>
-					Building a scenario's schema again in a warm process, timed once in one process a library.
-					One timing has no measure of what it ranges over, so the figures are shown and not
-					compared.
+					Building a scenario's schema again and again in a warm process, one timing in one process
+					a library. One timing has no measure of what it ranges over, so the figures are shown and
+					not compared.
 				</BenchmarksTable>
 			{/if}
 			<aside>
@@ -365,13 +377,12 @@
 			<p>
 				What a parse allocates, and what a library still holds once its schemas are built.
 				Allocation is the growth of V8's heap across a sample of calls, with no collection forced.
-				It is exact for the code the engine is running when it is sampled, and which code that is is
-				settled per process, and not always the same way: a row repeats within about a percent from
-				process to process, and can settle at one of a few figures, tens of bytes to a couple of
-				kilobytes apart, each process at one of them.
+				It is exact for the code the engine runs when it is sampled, which each process settles, not
+				always the same way: a row repeats within about a percent, or settles at one of a few
+				figures, tens of bytes to a couple of kilobytes apart.
 			</p>
 			<BenchmarksTable
-				{columns}
+				columns={parse_columns}
 				groups={allocation_groups}
 				heading="scenario"
 				label="Heap bytes allocated by scenario and library"
@@ -387,7 +398,7 @@
 				depend on Node's version and the machine's architecture.
 			</p>
 			<BenchmarksTable
-				{columns}
+				columns={parse_columns}
 				groups={heap_groups}
 				heading="scenario"
 				label="Retained heap by scenario and library"
@@ -493,8 +504,8 @@
 			<p>
 				A harvested set is a consumer's own schemas and its own data, copied in as a snapshot: the
 				schemas as the consumer wrote them, in Valibot or Zod, against the same schemas in this
-				library, on that set's documents. Every row is held to one verdict and one output on both
-				sides before it is measured.
+				library, on that set's documents. Every row is held to one verdict and one output on every
+				side before it is measured.
 			</p>
 			{#each harvest_sets as set (set.name)}
 				<TomeSection>
@@ -530,25 +541,19 @@
 				<p>Notes:</p>
 				<ul>
 					<li>
-						It isn't like for like. Valibot and Zod return a fresh copy of what they read, and this
-						library returns its input wherever nothing changed, so a matching row compares a copy
-						with a check.
-					</li>
-					<li>
-						Zod is up to three columns: as it is imported, where it generates a parser for each
-						object schema on its first parse; its interpreter, which is all it has where the
-						environment refuses eval; and each root through <code>z.compile</code>, which has no
-						figure of a row whose root it hands back uncompiled.
+						Zod is up to three columns: as it is imported, its interpreter, which is all it has
+						where the environment refuses eval, and each root through <code>z.compile</code>.
 					</li>
 					<li>
 						The sets are all from projects of this library's maintainer, not a sample of the
 						ecosystem.
 					</li>
-					{#each modes as { column, of } (column.id)}
+					{#if modes.length}
 						<li>
-							The sets have no side of {column.label}: {of.label} is here as it is imported.
+							The sets have no side of {format_list(modes.map(({ column }) => column.label))}:
+							{modes[0]!.of.label} is here as it is imported.
 						</li>
-					{/each}
+					{/if}
 				</ul>
 			</aside>
 		</TomeSection>
@@ -558,11 +563,11 @@
 			<BenchmarksProvenance {results} />
 			<ul>
 				<li>
-					<strong>Bundle bytes and instantiations are exact.</strong> Bundle sizes and
-					<code>tsc</code>'s instantiations are the same on any machine for the same sources and
-					tools. Allocation is exact for the code the engine is running, which a process settles and
-					not always the same way, so a row repeats within about a percent, and a retained total to
-					about a kilobyte: the tables compare each with that much either side.
+					<strong>Bundle bytes and instantiations are exact:</strong> the same sources and tools
+					give the same figures on any machine. Allocation is exact for the code the engine is
+					running, which a process settles and not always the same way, so a row repeats within
+					about a percent, and a retained total to about a kilobyte: the tables compare each with
+					that much either side.
 				</li>
 				<li>
 					<strong>Times are one machine's.</strong> They come from the machine named above, on one

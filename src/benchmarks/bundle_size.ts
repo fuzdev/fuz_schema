@@ -113,19 +113,14 @@ export const build_bundle = async (
 };
 
 /**
- * Bundles and minifies an entry that imports the named scenario factories
- * from one library module, so the bundle holds the schemas' definitions plus
- * whatever library code they reach after tree shaking.
- *
- * @param lib - basename of a module in `libs/`
- * @returns the code of the one chunk
- */
-/**
  * A bundle of each scenario's guard, from the library's builders module,
  * `libs/schemas/`: what its guard rows time, its `to_guard` of each schema
  * the scenario builds, the schemas of a scenario of many each guarded. A
  * built library's builders are its source library's through its build
  * step's plugins, as its scenarios are.
+ *
+ * @param lib - basename of a module in `libs/`
+ * @returns the code of the one chunk
  */
 export const build_guard_bundle = async (
 	lib: string,
@@ -143,6 +138,14 @@ export const guards = [${guards.join(', ')}];`;
 	return build_bundle(entry, SCHEMA_PATH, `${lib}'s guards`, {}, await load_build_plugins(lib));
 };
 
+/**
+ * Bundles and minifies an entry that imports the named scenario factories
+ * from one library module, so the bundle holds the schemas' definitions plus
+ * whatever library code they reach after tree shaking.
+ *
+ * @param lib - basename of a module in `libs/`
+ * @returns the code of the one chunk
+ */
 export const build_scenario_bundle = async (
 	lib: string,
 	scenario_names: Array<string>,

@@ -210,40 +210,76 @@ export const to_guard_size_group = (results: BenchmarkResults): MatrixGroup | nu
 	};
 };
 
+/** What a growth table is of: every library's parse, or every library's guard. */
+export type GrowthOf = 'parse' | 'guard';
+
+/** A growth table: its totals a step at a time, and what each step added. */
+export interface GrowthGroups {
+	totals: MatrixGroup;
+	steps: MatrixGroup;
+}
+
 /**
  * How a bundle grows, gzipped: every scenario up to a row's in one bundle,
  * in the order of the scenarios, then what each row added to the one before,
- * its first row the scenario alone. A row is labeled with the scenario it
- * adds and the roots the bundle then holds. A step's scenario is of a kind of
- * its own, so what it adds is of that kind in that place.
+ * its first row the scenario alone, of each library's parse or of its guard.
+ * A row is labeled with the scenario it adds and the roots the bundle then
+ * holds. A step's scenario is of a kind of its own, so what it adds is of
+ * that kind in that place. A library with no guard of its own has a cell of
+ * the guards that says so.
  *
- * @returns the totals and the steps, none for a file that didn't measure it
+ * @returns the totals and the steps, or null for a file that didn't measure them
  */
-export const to_growth_groups = (results: BenchmarkResults): Array<MatrixGroup> => {
-	const growth = to_section_data(results, 'bundle')?.growth;
-	if (!growth) return [];
+export const to_growth_groups = (results: BenchmarkResults, of: GrowthOf): GrowthGroups | null => {
+	const data = to_section_data(results, 'bundle');
+	const growth = of === 'parse' ? data?.growth : data?.guards?.growth;
+	if (!growth) return null;
+	const whose = of === 'parse' ? 'scenario' : "scenario's guards";
 	const to_label = (row: (typeof growth)['rows'][number]): string =>
 		`${row.scenarios === 1 ? '' : '+ '}${row.added}, ${row.roots} ${row.roots === 1 ? 'root' : 'roots'}`;
-	const to_group = (step: boolean): MatrixGroup => ({
-		key: step ? 'size:growth_step' : 'size:growth',
-		label: step
-			? 'What each scenario added, minified and gzipped'
-			: 'Every scenario up to the row, in one bundle, minified and gzipped',
-		note: null,
-		rows: growth.rows.map((row, i) =>
-			to_matrix_row({
-				key: `size:${step ? 'growth_step' : 'growth'}:${row.added}`,
-				label: to_label(row),
-				unit: 'bytes',
-				direction: 'lower',
-				entries: to_entries(row.libs, (sizes, lib) => {
-					const before = step && i > 0 ? growth.rows[i - 1]!.libs[lib] : undefined;
-					return to_value_entry(sizes.gzip - (before?.gzip ?? 0));
+	const to_group = (step: boolean): MatrixGroup => {
+		const key = `size:${of === 'parse' ? '' : 'guard_'}${step ? 'growth_step' : 'growth'}`;
+		return {
+			key,
+			label: step
+				? `What each ${whose} added, minified and gzipped`
+				: `Every ${whose} up to the row, in one bundle, minified and gzipped`,
+			note: null,
+			rows: growth.rows.map((row, i) =>
+				to_matrix_row({
+					key: `${key}:${row.added}`,
+					label: to_label(row),
+					unit: 'bytes',
+					direction: 'lower',
+					entries: to_entries(row.libs, (cell, lib) => {
+						if (is_missing(cell)) return to_missing_entry(cell);
+						const before = step && i > 0 ? growth.rows[i - 1]!.libs[lib] : undefined;
+						return to_value_entry(cell.gzip - (before && !is_missing(before) ? before.gzip : 0));
+					})
 				})
+			)
+		};
+	};
+	return { totals: to_group(false), steps: to_group(true) };
+};
+
+/**
+ * The libraries a file has no parse of: every cell of a parse it has says it
+ * has no equivalent, as a guard written ahead of time has none. A table of
+ * what a parse costs leaves them out, as a guard beside a parse would read as
+ * the same work. None for a file with no parse times.
+ */
+export const to_guard_only_libs = (results: BenchmarkResults): Array<string> => {
+	const parses = to_section_data(results, 'run')?.rows.filter((row) => row.input !== 'guard') ?? [];
+	if (!parses.length) return [];
+	return results.meta.libs
+		.map((lib) => lib.id)
+		.filter((id) =>
+			parses.every((row) => {
+				const cell = row.libs[id];
+				return cell !== undefined && 'none' in cell && cell.none === 'no_equivalent';
 			})
-		)
-	});
-	return [to_group(false), to_group(true)];
+		);
 };
 
 /**

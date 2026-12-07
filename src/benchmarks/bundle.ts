@@ -14,8 +14,9 @@
  *
  * Then how a bundle grows: every library's scenarios bundled together a step
  * at a time, in the order of `SCENARIOS`, each step adding one scenario, its
- * roots counted (`app` has one for each of `APP_KEYS`). The scenarios are of
- * different kinds, so a step's bytes are of the kind it adds, in that place.
+ * roots counted (`app` has one for each of `APP_KEYS`), and the same of each
+ * library's guards, as a guard alone is. The scenarios are of different
+ * kinds, so a step's bytes are of the kind it adds, in that place.
  *
  * Then this library alone, whole and export by export, see `LibrarySizes`.
  *
@@ -112,6 +113,21 @@ for (const lib of LIBS) {
 		growth_measured[lib.name]!.push({ ...to_bundle_size(code), brotli: to_brotli_size(code) });
 	}
 }
+// the same of each library's guards, for those with a guard of their own
+const guard_growth_measured: Record<string, Array<BundleSizes>> = {};
+for (const lib of LIBS.filter((lib) => has_guard(lib.name))) {
+	guard_growth_measured[lib.name] = [];
+	for (const step of growth_steps) {
+		const code = await build_guard_bundle(
+			lib.name,
+			SCENARIOS.filter((scenario) => step.names.includes(scenario.name))
+		);
+		guard_growth_measured[lib.name]!.push({
+			...to_bundle_size(code),
+			brotli: to_brotli_size(code)
+		});
+	}
+}
 
 const baseline = rows.find((r) => r.lib === BASELINE_LIB)!;
 
@@ -162,26 +178,34 @@ if (LIBS.some((lib) => !has_guard(lib.name))) {
 console.log(
 	`\nhow a bundle grows: the scenarios together, one more each step, ${raw ? 'minified' : 'minified + gzip'} bytes, and what the step added\n`
 );
-console.log(
-	format_table([
-		['lib', ...growth_steps.map((step) => `+${step.added} (${step.roots})`)],
-		...LIBS.map((lib) => {
-			const sizes = growth_measured[lib.name]!;
-			return [
-				lib.name,
-				...sizes.map((size, i) =>
-					i === 0
-						? String(size[metric])
-						: `${size[metric]} (+${size[metric] - sizes[i - 1]![metric]})`
-				)
-			];
-		})
-	])
-);
+// a library's sizes a step at a time, each with what its step added, or `-` where it has none
+const format_growth = (
+	growth: Readonly<Record<string, ReadonlyArray<BundleSizes>>>
+): Array<Array<string>> => [
+	['lib', ...growth_steps.map((step) => `+${step.added} (${step.roots})`)],
+	...LIBS.map((lib) => {
+		const sizes = growth[lib.name];
+		return [
+			lib.name,
+			...growth_steps.map((_, i) =>
+				!sizes
+					? '-'
+					: i === 0
+						? String(sizes[i]![metric])
+						: `${sizes[i]![metric]} (+${sizes[i]![metric] - sizes[i - 1]![metric]})`
+			)
+		];
+	})
+];
+console.log(format_table(format_growth(growth_measured)));
 console.log(
 	'\na column is every scenario up to it in one bundle, with how many roots it holds; a step adds\n' +
 		'one scenario, of its own kind, so its bytes are of that kind in that place.'
 );
+console.log(
+	`\nhow a bundle of guards grows, the same way, ${raw ? 'minified' : 'minified + gzip'} bytes\n`
+);
+console.log(format_table(format_growth(guard_growth_measured)));
 
 const format_signed = (bytes: number): string => `${bytes >= 0 ? '+' : ''}${bytes}`;
 
@@ -233,7 +257,23 @@ if (data_path !== undefined) {
 		},
 		guards: {
 			rows: SCENARIOS.map((scenario, i) => ({ scenario: scenario.name, libs: to_guard_libs(i) })),
-			all: to_guard_libs(SCENARIOS.length)
+			all: to_guard_libs(SCENARIOS.length),
+			growth: {
+				rows: growth_steps.map((step, i) => ({
+					added: step.added,
+					scenarios: step.scenarios,
+					roots: step.roots,
+					libs: Object.fromEntries(
+						LIBS.map((lib) => [
+							lib.name,
+							guard_growth_measured[lib.name]?.[i] ?? {
+								none: 'no_equivalent' as const,
+								why: NO_GUARD
+							}
+						])
+					)
+				}))
+			}
 		},
 		library: {
 			measure: metric,

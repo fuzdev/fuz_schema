@@ -7,7 +7,7 @@
 	import Svg from '@fuzdev/fuz_ui/Svg.svelte';
 	import { logo_fuz_schema } from '@fuzdev/fuz_ui/logos.ts';
 
-	import { format_date } from './docs/benchmarks/benchmark_format.ts';
+	import { format_date, format_list } from './docs/benchmarks/benchmark_format.ts';
 	import { BENCHMARK_SECTION_TITLES } from './docs/benchmarks/benchmark_headline.ts';
 	import { to_maintained_columns } from './docs/benchmarks/benchmark_matrix.ts';
 	import BenchmarksChart from './docs/benchmarks/BenchmarksChart.svelte';
@@ -54,21 +54,24 @@
 			<h2>Measured</h2>
 			<p>
 				Against
-				{benchmarks.columns
-					.filter((column) => !column.by_maintainer)
-					.map((column) => column.label)
-					.join(', ')}, from one run on {benchmarks.machine} on
-				{format_date(benchmarks.generated_at)}.
-				{#each modes as { column, of } (column.id)}
-					{column.label} is {of.label} in another mode, and not another library.
-				{/each}
+				{format_list(
+					benchmarks.columns.filter((column) => !column.by_maintainer).map((column) => column.label)
+				)}, from one run on {benchmarks.machine} on {format_date(benchmarks.generated_at)}.
+				{#if modes.length}
+					{format_list(modes.map(({ column }) => column.label))}
+					{modes.length === 1
+						? `is ${modes[0]!.of.label} in another mode, and not another library.`
+						: `are ${modes[0]!.of.label} in its other modes, and not other libraries.`}
+				{/if}
 				The charts set every library side by side, and the libraries are of two kinds: some
 				interpret a schema, as fuz_schema does as it is imported, and some generate code for one, at
-				startup or as the program is built, which costs bytes and memory and runs faster after. The
-				<a href="https://github.com/fuzdev/fuz_schema#measurements">README's claims</a> set each
-				mode against the libraries of its kind. Each heading links to the rows behind its figure,
-				and <a href={resolve('/docs/benchmarks')}>the benchmarks page</a> says how each was
-				measured.
+				startup or as the program is built, to check valid input faster, at a cost in bytes, and at
+				startup in memory and a compile. The
+				<a href="https://github.com/fuzdev/fuz_schema#measurements">README's claims</a> set
+				fuz_schema as it is imported against the libraries that interpret, compiled against those
+				that generate code, and its guards written ahead of time against every library's guard. Each
+				heading links to the rows behind its figure, and
+				<a href={resolve('/docs/benchmarks')}>the benchmarks page</a> says how each was measured.
 			</p>
 			<div class="charts">
 				{#each benchmarks.charts as chart (chart.row.key)}

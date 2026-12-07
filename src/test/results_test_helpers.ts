@@ -43,6 +43,9 @@ export const remove_lib = (results: BenchmarkResults, id: string): void => {
 		if (bundle.data.growth) records.push(...bundle.data.growth.rows.map((row) => row.libs));
 		if (bundle.data.guards) {
 			records.push(bundle.data.guards.all, ...bundle.data.guards.rows.map((row) => row.libs));
+			if (bundle.data.guards.growth) {
+				records.push(...bundle.data.guards.growth.rows.map((row) => row.libs));
+			}
 		}
 	}
 	if (types.status === 'measured') records.push(types.data.modules, types.data.with_reads);

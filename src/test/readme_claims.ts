@@ -346,6 +346,25 @@ const check_geomean_is_about_equal = (
 };
 
 /**
+ * Checks that `subject` is about as fast as another or faster, as geometric
+ * means: the faster, or the slower by no more than `README_CLAIMS_ABOUT_EQUAL`.
+ * What a sentence says where the two are near the line, which a next run can
+ * put either side of it.
+ */
+const check_geomean_is_about_equal_or_faster = (
+	results: BenchmarkResults,
+	input: TimeInput,
+	other: string,
+	subject: string
+): string | null => {
+	const means = to_geomeans(results, input, other, subject);
+	if (typeof means === 'string') return means;
+	return means.ours <= means.theirs || means_are_about_equal(means.ours, means.theirs)
+		? null
+		: `on ${input} rows ${subject} takes ${means.ratio} times what ${other} does, as a geometric mean: it is slower, past about equal`;
+};
+
+/**
  * Checks that `subject`'s bytes are under each of `others`' on every row
  * of a group, by more than what the two figures range over, the tolerance the
  * page gives the group's figures. A zero is a figure here: a parse that
@@ -446,21 +465,13 @@ export const README_CLAIMS_ABOUT_EQUAL_AS_A_GUARD: ReadonlyArray<string> = ['ark
 export const README_CLAIMS_FASTER_WITH_ISSUES_READ: ReadonlyArray<string> = ['arktype_aot'];
 
 /**
- * The libraries the claim of the written guards says are about equal to them
- * as a guard, where it says they are faster than the rest it names.
+ * The libraries the claim of the written guards says they are about as fast
+ * as or faster than, where it says they are faster than the rest it names.
  */
-export const README_CLAIMS_AOT_ABOUT_EQUAL_AS_A_GUARD: ReadonlyArray<string> = ['sury'];
-
-/**
- * The scenario the claim of the written guards' growth is of: added last to a
- * bundle of every scenario before it, and its schemas, of kinds the bundle
- * already holds, add more to the written guards than to any other library's
- * bundle but those of `README_CLAIMS_AOT_GROWS_LESS_THAN`.
- */
-export const README_CLAIMS_GROWTH_SCENARIO = 'app';
-
-/** The libraries whose bundle the claim of the written guards' growth says grows by more. */
-export const README_CLAIMS_AOT_GROWS_LESS_THAN: ReadonlyArray<string> = ['arktype_aot'];
+export const README_CLAIMS_AOT_ABOUT_AS_FAST_OR_FASTER: ReadonlyArray<string> = [
+	'sury',
+	'arktype_aot'
+];
 
 /** The forms of entry the cold start claims are of, as a row of the file names them. */
 export const README_CLAIMS_COLDSTART_FORMS: ReadonlyArray<string> = ['bundled', 'unbundled'];
@@ -528,42 +539,6 @@ const to_guard_bundle_rows = (
 		})),
 		{ name: 'every scenario together', libs: merge(data.all, data.guards.all) }
 	];
-};
-
-/**
- * Checks what the schemas of `README_CLAIMS_GROWTH_SCENARIO` add to a bundle
- * of every scenario before them: more to `subject`'s than to each of
- * `others`', but to each of `more` less. Bundle bytes are exact.
- */
-const check_grows_most = (
-	results: BenchmarkResults,
-	others: ReadonlyArray<string>,
-	more: ReadonlyArray<string>,
-	subject: string
-): string | null => {
-	const rows = to_section_data(results, 'bundle')?.growth?.rows ?? [];
-	const index = rows.findIndex((row) => row.added === README_CLAIMS_GROWTH_SCENARIO);
-	if (index < 1) {
-		return `the file has no growth of a bundle with ${README_CLAIMS_GROWTH_SCENARIO} added to scenarios before it`;
-	}
-	const before = rows[index - 1]!;
-	const after = rows[index]!;
-	const added = (lib: string): number | null => {
-		const a = after.libs[lib];
-		const b = before.libs[lib];
-		return a && b ? a.gzip - b.gzip : null;
-	};
-	const ours = added(subject);
-	if (ours === null) return `${subject} has no growth of a bundle`;
-	for (const other of others) {
-		const theirs = added(other);
-		if (theirs === null) return `${other} has no growth of a bundle`;
-		const grows_more = more.includes(other);
-		if (grows_more ? !(theirs > ours) : !(ours > theirs)) {
-			return `${README_CLAIMS_GROWTH_SCENARIO} adds ${ours} gzipped bytes to ${subject}'s bundle and ${theirs} to ${other}'s`;
-		}
-	}
-	return null;
 };
 
 /**
@@ -1061,7 +1036,7 @@ export const README_CLAIMS: ReadonlyArray<ReadmeClaim> = [
 	// written ahead of time
 	{
 		sentence:
-			"**Written ahead of time, size:** the smallest guard bundle of the libraries compared, minified and gzipped, for every scenario and for all of them together, though the schemas of `app`, added last to a bundle of every scenario, add more to it than to any of theirs but precompiled ArkType's, as its bytes grow with each schema.",
+			'**Written ahead of time, size:** the smallest guard bundle of the libraries compared, minified and gzipped, for every scenario and for all of them together.',
 		subject: AOT,
 		others: README_CLAIMS_EVERY_OTHER,
 		check: (
@@ -1070,31 +1045,36 @@ export const README_CLAIMS: ReadonlyArray<ReadmeClaim> = [
 			subject: string
 		): string | null => {
 			const rows = to_guard_bundle_rows(results);
-			return first_failure([
-				typeof rows === 'string'
-					? rows
-					: check_least(rows, (sizes) => sizes.gzip, 'gzipped guard bundle', others, subject),
-				check_grows_most(results, others, README_CLAIMS_AOT_GROWS_LESS_THAN, subject)
-			]);
+			return typeof rows === 'string'
+				? rows
+				: check_least(rows, (sizes) => sizes.gzip, 'gzipped guard bundle', others, subject);
 		}
 	},
 	{
 		sentence:
-			'**Written ahead of time, as a guard:** faster than compiled Zod, TypeBox, ArkType, Valibot, Valita, Zod, and Zod Mini as a geometric mean over the scenarios each has a figure of, and about equal to Sury.',
+			'**Written ahead of time, as a guard:** faster than compiled Zod, TypeBox, ArkType, Valibot, Valita, Zod, and Zod Mini as a geometric mean over the scenarios each has a figure of, and about as fast as Sury and precompiled ArkType or faster.',
 		subject: AOT,
-		others: ['zod_compiled', 'typebox', 'arktype', 'valibot', 'valita', 'zod', 'zod_mini', 'sury'],
+		others: [
+			'zod_compiled',
+			'typebox',
+			'arktype',
+			'valibot',
+			'valita',
+			'zod',
+			'zod_mini',
+			'sury',
+			'arktype_aot'
+		],
 		check: (results, others, subject) =>
 			first_failure([
 				faster_as_a_mean('guard')(
 					results,
-					others.filter((other) => !README_CLAIMS_AOT_ABOUT_EQUAL_AS_A_GUARD.includes(other)),
+					others.filter((other) => !README_CLAIMS_AOT_ABOUT_AS_FAST_OR_FASTER.includes(other)),
 					subject
 				),
-				about_equal(['guard'])(
-					results,
-					others.filter((other) => README_CLAIMS_AOT_ABOUT_EQUAL_AS_A_GUARD.includes(other)),
-					subject
-				)
+				...others
+					.filter((other) => README_CLAIMS_AOT_ABOUT_AS_FAST_OR_FASTER.includes(other))
+					.map((other) => check_geomean_is_about_equal_or_faster(results, 'guard', other, subject))
 			])
 	},
 	// where it is behind
@@ -1215,7 +1195,7 @@ export const README_CLAIMS: ReadonlyArray<ReadmeClaim> = [
 	},
 	{
 		sentence:
-			'**Precompiled ArkType,** whose validators are written as the program is built, has a smaller bundle than the compiled mode on most scenarios, each alone, though a larger one of all of them together, as its bytes grow with each schema where a compiler is paid for once, and a quicker cold start, bundled, to a first parse and to a hundredth, and less memory held, on every scenario measured.',
+			'**Precompiled ArkType,** whose validators are written as the program is built, has a smaller bundle than the compiled mode on most scenarios, each alone, though a larger one of all of them together, as its bytes grow with each schema, where the compiled mode pays for its compiler once, and a quicker cold start, bundled, to a first parse and to a hundredth, and less memory held, on every scenario measured.',
 		subject: COMPILED,
 		others: ['arktype_aot'],
 		check: (results, others, subject) =>

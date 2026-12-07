@@ -569,6 +569,25 @@ const create_bundle = (): BenchmarkData['bundle'] => {
 		const gzip = Math.round(sizes.gzip * 0.97);
 		return { minified: Math.round(gzip * 2.6), gzip, brotli: Math.round(gzip * 0.9) };
 	};
+	// every scenario up to a row's in one bundle, each row's bytes made into a lib's by `to_cell`
+	const to_growth_rows = <T>(to_cell: (bytes: number, lib: LibName) => T) =>
+		SCENARIOS.map((scenario, i) => {
+			const held = SCENARIOS.slice(0, i + 1);
+			const bytes = held.reduce((sum, s) => sum + s.bytes, 0) / held.length;
+			return {
+				added: scenario.name,
+				scenarios: i + 1,
+				roots: held.reduce((count, s) => count + (s.name === 'app' ? 10 : 1), 0),
+				libs: to_libs((lib) =>
+					to_cell(
+						Math.round(
+							bytes * (1 + i * (lib === 'arktype_aot' ? 0.8 : lib.endsWith('_aot') ? 0.5 : 0.2))
+						),
+						lib
+					)
+				)
+			};
+		});
 	return {
 		rows: SCENARIOS.map((scenario) => ({
 			scenario: scenario.name,
@@ -580,25 +599,7 @@ const create_bundle = (): BenchmarkData['bundle'] => {
 		// every scenario up to one in a bundle: the library's code once, and each scenario's
 		// bytes over it, so a library that writes code for each schema grows the fastest,
 		// and precompiled ArkType, whose validators carry more, faster than the written guards
-		growth: {
-			rows: SCENARIOS.map((scenario, i) => {
-				const held = SCENARIOS.slice(0, i + 1);
-				const bytes = held.reduce((sum, s) => sum + s.bytes, 0) / held.length;
-				return {
-					added: scenario.name,
-					scenarios: i + 1,
-					roots: held.reduce((count, s) => count + (s.name === 'app' ? 10 : 1), 0),
-					libs: to_libs((lib) =>
-						to_sizes(
-							Math.round(
-								bytes * (1 + i * (lib === 'arktype_aot' ? 0.8 : lib.endsWith('_aot') ? 0.5 : 0.2))
-							),
-							lib
-						)
-					)
-				};
-			})
-		},
+		growth: { rows: to_growth_rows(to_sizes) },
 		// a guard reaches about the code a parse does, a guard written ahead of time no
 		// library, and a library with no guard of its own has none
 		guards: {
@@ -606,7 +607,8 @@ const create_bundle = (): BenchmarkData['bundle'] => {
 				scenario: scenario.name,
 				libs: to_libs((lib) => to_guard_sizes(scenario.bytes, lib))
 			})),
-			all: to_libs((lib) => to_guard_sizes(lib === 'arktype_aot' ? 9000 : 3000, lib))
+			all: to_libs((lib) => to_guard_sizes(lib === 'arktype_aot' ? 9000 : 3000, lib)),
+			growth: { rows: to_growth_rows(to_guard_sizes) }
 		},
 		library: {
 			measure: 'gzip',

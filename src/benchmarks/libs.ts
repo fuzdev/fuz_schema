@@ -2,9 +2,9 @@
  * The libraries under comparison, in the order of `LIB_NAMES`: each one's
  * scenario module, whose factories the bundles are of, and its schemas
  * module, the same schemas as builders with the library's guard and parse,
- * which only the bundle of a guard alone reaches. A built library's two are the modules
- * `built_libs.ts` builds, which importing this module does where they are
- * stale.
+ * which of the bundles only a guard's reaches. A built library's two are the
+ * modules `built_libs.ts` builds, which importing this module does where they
+ * are stale.
  *
  * @module
  */

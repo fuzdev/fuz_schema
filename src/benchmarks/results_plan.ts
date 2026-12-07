@@ -69,14 +69,14 @@ export const RESULTS_STEPS: ReadonlyArray<ResultsStep> = [
 		script: 'benchmark:bundle',
 		smoke_args: [],
 		needs: null,
-		estimate_s: { full: 15, smoke: 15 }
+		estimate_s: { full: 60, smoke: 60 }
 	},
 	{
 		id: 'types',
 		script: 'benchmark:types',
 		smoke_args: ['--runs', '1'],
 		needs: 'dist',
-		estimate_s: { full: 90, smoke: 35 }
+		estimate_s: { full: 110, smoke: 35 }
 	},
 	{
 		id: 'allocations',
@@ -97,28 +97,28 @@ export const RESULTS_STEPS: ReadonlyArray<ResultsStep> = [
 		script: 'benchmark:coldstart',
 		smoke_args: ['--samples', '2', '--discard', '1'],
 		needs: 'dist',
-		estimate_s: { full: 370, smoke: 55 }
+		estimate_s: { full: 290, smoke: 55 }
 	},
 	{
 		id: 'run',
 		script: 'benchmark',
 		smoke_args: ['--passes', '1', '--duration', '50'],
 		needs: null,
-		estimate_s: { full: 440, smoke: 80 }
+		estimate_s: { full: 500, smoke: 80 }
 	},
 	{
 		id: 'survey',
 		script: 'benchmark:survey',
 		smoke_args: ['--passes', '1', '--duration', '20'],
 		needs: null,
-		estimate_s: { full: 230, smoke: 75 }
+		estimate_s: { full: 285, smoke: 75 }
 	},
 	{
 		id: 'harvest',
 		script: 'benchmark:harvest',
 		smoke_args: ['--passes', '1', '--duration', '100'],
 		needs: null,
-		estimate_s: { full: 340, smoke: 125 }
+		estimate_s: { full: 260, smoke: 125 }
 	},
 	{
 		id: 'wasm',
@@ -143,8 +143,8 @@ export const RESULTS_DATA_FLAG = '--data';
  *
  * `off_scale` names the kinds of figure a chart is scaled without the library
  * for, and is left out where there are none: ArkType as it is imported has
- * over twice the bundle, the cold start, and the memory held of the library
- * with the next most of each.
+ * about twice or more the bundle, the cold start, and the memory held of the
+ * library with the next most of each.
  *
  * A library in another mode is an entry of its own, labeled with the
  * library's label first and marked as the library is: `fuz_schema_compiled` is
@@ -166,6 +166,10 @@ export const RESULTS_LIB_INFO: Readonly<
 			{
 				about: ['valid', 'allocation'],
 				text: 'A strict or identity parse of valid input returns the input itself, where Valibot and Zod return a copy.'
+			},
+			{
+				about: ['invalid'],
+				text: '`parse` builds its issues whether or not they are read: a caller that wants only whether a value matches uses `is`, which builds none.'
 			}
 		]
 	},
@@ -204,7 +208,7 @@ export const RESULTS_LIB_INFO: Readonly<
 		note: "This repository's source at the run's commit, with each schema's guard written as a module by `to_guard_source` as a build would: fuz_schema ahead of time, a guard and no parse.",
 		notes: [
 			{
-				about: ['valid', 'invalid', 'issues', 'allocation', 'creation'],
+				about: ['valid', 'invalid', 'issues'],
 				text: 'It writes a guard and no parse, so it has no figure of one.'
 			},
 			{
@@ -212,16 +216,12 @@ export const RESULTS_LIB_INFO: Readonly<
 				text: 'Each guard `to_guard_source` wrote, the code `compile_guard` makes, which gives what `is` gives: nothing is compiled as the program runs.'
 			},
 			{
-				about: ['bundle', 'coldstart', 'heap'],
-				text: "Its bundle holds the written guards alone, as a guard of a schema with no format action imports nothing of the library, and its process builds and runs a scenario's guard where another library's parses. It has no entry that imports its package: it is measured bundled alone."
+				about: ['bundle'],
+				text: 'Its bundle holds the written guards alone, as a guard of a schema with no `uuid`, `iso_datetime`, or `to_integer` imports nothing of the library.'
 			},
 			{
 				about: ['bundle'],
-				text: 'It ships no library and writes each guard out, so its bundle grows by more for each further schema than one of definitions does: the scenarios, each one schema or a few, favor it.'
-			},
-			{
-				about: ['heap'],
-				text: 'Its guards are made once as their module loads, and building a schema again hands the one made back, which a figure marked `†` is of.'
+				text: 'It ships none of the library and writes each guard out, so its bundle grows by more for each further schema than one of definitions does: the scenarios, each one schema or a few, favor it.'
 			},
 			{
 				about: ['types'],
@@ -261,15 +261,19 @@ export const RESULTS_LIB_INFO: Readonly<
 		label: 'Zod compiled',
 		package: 'zod',
 		by_maintainer: false,
-		note: 'Zod with each root through `z.compile`, its ahead-of-time mode.',
+		note: 'Zod with each root through `z.compile`, compiled as the schema is built.',
 		notes: [
 			{
 				about: ['valid', 'guard'],
-				text: 'Each root through `z.compile`, which generates its parser and its validator ahead of time. A root it hands back uncompiled has no timed figure.'
+				text: 'Each root through `z.compile`, which generates its parser and its validator as the schema is built.'
 			},
 			{
 				about: ['invalid', 'issues'],
-				text: "Each root through `z.compile`, which hands an invalid input to Zod's regular parser. A root it hands back uncompiled has no timed figure."
+				text: "Each root through `z.compile`, which hands an invalid input to Zod's regular parser."
+			},
+			{
+				about: ['valid', 'invalid', 'guard', 'issues'],
+				text: 'A root it hands back uncompiled has no timed figure.'
 			},
 			{
 				about: ['bundle', 'coldstart', 'creation', 'heap'],
@@ -398,7 +402,11 @@ export const RESULTS_LIB_INFO: Readonly<
 			},
 			{
 				about: ['bundle', 'coldstart', 'heap'],
-				text: "Its bundle holds the validators and ArkType's runtime, without its parser of definitions or its compiler. It has no entry that imports its package, as its build step inlines it: it is measured bundled alone."
+				text: "Its bundle holds the validators and ArkType's runtime, without its parser of definitions or its compiler."
+			},
+			{
+				about: ['coldstart'],
+				text: 'It has no entry that imports its package, as its build step inlines it: it is measured bundled alone.'
 			},
 			{
 				about: ['creation', 'heap'],

@@ -198,16 +198,16 @@ dev server.
   imported by the library, and by the site only for the results schema, at
   runtime in its server loads alone
   - `scenarios.ts`, `libs/`, `libs.ts`, `lib_names.ts` - the scenarios, one
-    module per library, and the libraries' names, which import none of them
+    module per library, and the libraries' names and the lists of them, which
+    import none of them
   - `libs/schemas/`, `scenario_schemas.ts` - the scenarios again as builders,
-    with each library's guard, parse, and count of issues, which only the
-    bundle of a guard alone reaches
+    with each library's guard, parse, and count of issues, which of the
+    bundles only a guard's reaches
   - `built_libs.ts` - the libraries a build step makes of another's modules,
     as `arktype_aot` is of ArkType's by `@ark/aot` and `fuz_schema_aot` of
-    this library's by `to_guard_source`, a guard and no parse
-    (`GUARD_ONLY_LIBS`), built under `node_modules/.cache` where stale, and
-    where any library's module is, which a script that imports one by name
-    asks
+    this library's by `to_guard_source`, a guard and no parse, built under
+    `node_modules/.cache` where stale, and where any library's module is,
+    which a script that imports one by name asks
   - `zod_compile.ts` - `compile_zod_root`, whether `z.compile` compiles a root
   - `run.ts`, `bundle.ts`, `allocations.ts`, `types.ts`, `wasm.ts`,
     `harvest.ts`, `survey.ts` with `survey_shapes.ts` - the scripts of the

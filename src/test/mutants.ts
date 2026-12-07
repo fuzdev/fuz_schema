@@ -5595,7 +5595,11 @@ export const MUTANTS: Array<Mutant> = [
 			{
 				find: `		if (written === undefined) {
 			throw Error(
-				\`cannot write \\\`\${at}\\\` at \${path}: it is run by a function, or holds a value, that can't be written as source\`
+				\`cannot write \\\`\${at}\\\` at \${path}: it is run by a function, or holds a value, that can't be written as source\` +
+					// a default no step after it reads is never written
+					(at === 'with_default'
+						? ', a default a later step is given: put the default outside the \`pipe\`, as \`with_default(pipe(schema, ...steps), value)\`'
+						: '')
 			);
 		}
 `,

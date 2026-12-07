@@ -11,11 +11,12 @@
  * one scenario, what a web page loads. `unbundled` is the library module
  * with its types stripped, importing its package from `node_modules`, so Node
  * resolves and loads every file the package reaches, as a server without a
- * bundler does. A built library has no such form, as its build step inlines
- * the package: `has_entry_form` says so, and it is measured bundled alone. This repo's library is then its built `dist/schema.js`, what
- * the package publishes, with `dist/compile.js` beside it for the module that
- * compiles, and a version given as a variant is its `schema.ts` with the types
- * stripped, there being no build of it.
+ * bundler does. Unbundled, this repo's library is its built `dist/schema.js`,
+ * what the package publishes, with `dist/compile.js` beside it for the module
+ * that compiles, and a version given as a variant is its `schema.ts` with the
+ * types stripped, there being no build of it. A built library has no
+ * unbundled form, as its build step inlines the package: `has_entry_form`
+ * says so, and it is measured bundled alone.
  *
  * @module
  */

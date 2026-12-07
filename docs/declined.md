@@ -12,9 +12,8 @@ part with nothing to say is left out.
 Reading the figures:
 
 - **gzip** is bytes of a minified, gzipped bundle, and a bare count of bytes
-  is heap allocated. **Core** is what every consumer of an object schema
-  pays: the `strict_nested` scenario's bundle, and with `parse` alone it is
-  core in [grading.md](grading.md#bytes).
+  is heap allocated. **Core** is [grading.md](grading.md#bytes)'s: the
+  `strict_nested` scenario's bundle, and `parse` alone.
 - A **ratio** is the trade's time over the library's without it, as the
   library was when it was measured, so under 1 is faster.
 - Times are by [`npm run grade`](grading.md) or in processes of their own, on
@@ -60,22 +59,10 @@ the parse runs.
 - **Reopens**: nothing that keeps the copy per level.
 - **Measured**: before v0.5.0.
 
-### A path as an array of exact size
-
-`new Array` of the new length, filled by a loop.
-
-- **Gave**: fewer bytes at depth.
-- **Cost**: about 5% slower at one key, and +32 gzip on the core.
-- **Why**: slower at one key, and core bytes.
-- **Reopens**: nothing: it copies the path at every level, as the spread above does.
-- **Measured**: before v0.2.0.
-
-### `toSpliced` and `concat`
-
-- **Gave**: nothing. Each is a call to a builtin, as slow as the `unshift`
-  the spread replaced, or slower.
-- **Reopens**: nothing: each copies the path at every level, as the spread above does.
-- **Measured**: before v0.2.0.
+Other copies per level were declined before v0.2.0, before the cost in the
+cube was known: a `new Array` of the new length filled by a loop, about 5%
+slower at one key and +32 gzip on the core, and `toSpliced` or `concat`, each
+a call to a builtin as slow as `unshift` or slower.
 
 ### Every path reversed, whatever its length
 
@@ -223,25 +210,15 @@ the entries present, in place of asking `Object.hasOwn` of the keys.
 - **Reopens**: nothing known.
 - **Measured**: before v0.2.0.
 
-### The unknown-key check skipped when the counts agree
-
-The entries loop counting the entries present, as those whose value reads as
-anything but `undefined`, as it reads each value anyway, and the check
-skipped when the input's key count is the same.
-
-- **Gave**: nothing measured: it was refused on soundness before it was
-  built. The input's keys still have to be enumerated to be counted, which is
-  most of what the check costs input in the schema's order.
-- **Cost**: unknown keys let through. A value read through the prototype
-  counts as present: `object({constructor: optional(unknown)})` given the
-  JSON `{"z": 1}` reads `Object` at `constructor`, counts one entry and one
-  key, and would accept `z`. A non-enumerable own key that an entry names
-  does the same, as in the entry above. A missing optional key is not itself
-  a hole: it reads as `undefined` and is not counted. A sound count tests
-  each entry for an own enumerable key, which costs more than the check.
-- **Why**: a hole in strictness is worse than the time.
-- **Reopens**: nothing known.
-- **Measured**: before v0.5.7, on Node 26.13.
+Counting only the entries present, as the entries loop reads each value
+anyway, and skipping the check when the counts agree, has the same hole and
+one more, and was refused on soundness before v0.5.7, unbuilt, as it would buy
+little: the input's keys still have to be enumerated to be counted, most of
+what the check costs. And a value read
+through the prototype counts, so `object({constructor: optional(unknown)})`
+given the JSON `{"z": 1}` reads `Object` at `constructor`, counts one entry
+and one key, and would take `z`. A sound count tests each entry for an own
+enumerable key, which costs more than the check.
 
 ### A one-key lookahead for the position check
 
@@ -349,7 +326,7 @@ Valita's caller does by a tag on each of its matchers.
   time and in bytes. Three more were timed outside the grader and were no
   better: `string` alone, the test by the `run` in place of the schema, and
   the loop chosen when the schema is made.
-- **Measured**: after v0.6.1, on Node 26.13.
+- **Measured**: before v0.7.0, on Node 26.13.
 
 ### A copy that leaves out a key whose value is `undefined`
 
@@ -493,18 +470,10 @@ after them.
   failure nothing.
 - **Measured**: before v0.2.0.
 
-Forms built beside it kept its costs on valid input: a `union` whose last
-option matches 1.07x to 1.24x and an entry that changes with no key to drop
-1.10x to 1.16x in each.
-
-- A flag passed to the loop in place of the copy, begun at the first entry:
-  17 gzip fewer on all the scenarios together and +17 on the core, and a
-  failure with a key to drop 2.06x.
-- A copy not written to after a failure: a failure with a key to drop 1.28x,
-  28 gzip fewer on all the scenarios together and +12 on the core.
-- A probe that runs the entries first: `is` 1.12x, an input with a key to
-  drop that the first of a `union`'s options matches no longer faster, and
-  +14 gzip on all the scenarios together.
+Three forms built beside it, a flag passed to the loop in place of the copy,
+a copy not written to after a failure, and a probe that runs the entries
+first, kept its costs on valid input, a `union` whose last option matches
+1.07x to 1.24x, and the first a failure with a key to drop 2.06x.
 
 ### The entries driven by the enumeration
 
@@ -531,18 +500,11 @@ after the enumeration, as `run_entries` runs them.
   dictionary-mode input in the same program.
 - **Measured**: before v0.2.0.
 
-Two variants were built too, the entries run eagerly and a flag passed to
-the loop. Unpoisoned, the eager form is +44 gzip on all the
-scenarios together, over the ceiling of 0.75 rule 5 had then, and slower than
-the current loop on `6_of_7_keys_first_optional_absent` (1.10x) and on a nested
-`strip_object` (1.17x alone); the flag form is +100. Poisoned by one input in
-dictionary mode, a parse of a `strip_object` of 200 keys, through the shared
-`for...in`, both were slower than the current loop poisoned the same way on
-every strip case but one whose first optional key is absent: a geometric mean of
-2.2x on the valid cases in the matrix and 2.8x to 3.1x alone and apart, and up
-to 12x on a probe that fails. The eager form's realistic valid path was 26%
-slower in the matrix and 36% alone. The current loop itself, on an input with
-nothing to drop, moved from 111 to 121 ns.
+Two variants, the entries run eagerly and a flag passed to the loop, were
+over rule 5's ceiling of then, +44 and +100 gzip on all the scenarios
+together, and poisoned by one input in dictionary mode both were slower than
+the current loop poisoned the same way on every strip case but one, a
+geometric mean of 2.2x on the valid cases in the matrix.
 
 ### A copy filled as the entries run after a parse that dropped a key
 
@@ -572,25 +534,13 @@ against it. The output is the same as without it.
   allows and the path with nothing to drop nothing alone.
 - **Measured**: before v0.5.7, on Node 26.13.
 
-Built beside it:
-
-- The flag set by any copy, a change's too, filled by a helper of its own:
-  a flat object with a key to drop or a late default 0.72x to 0.83x, and
-  0.84x to 0.91x through a `union`, in a nested object, or with an optional
-  key absent, in the matrix. But the scenarios built with
-  `strip_object` +102 to +105, over the backstop, an env file whose second
-  entry always changes 1.16x alone, which fails rule 6, and, before the flag
-  was cleared by a failure, failures 1.55x to 1.57x in the matrix.
-- `strip_object` with a loop of its own for both ways, in place of
-  `run_entries`: 8 gzip fewer alone, under the backstop, and +104 in a bundle
-  that has `object` too. Inputs with nothing to drop 1.06x to 1.11x in the matrix, and the
-  realistic valid path 0.7% slower alone, past its A/A of ±0.6%, which fails
-  rule 6.
-- The entries run again on the first parse that finds a key to drop, the copy
-  filled as they go, in place of the copy loop: the scenarios 5 to 7 gzip
-  fewer than the flag above and `strip_object` alone 8 fewer, though last in
-  it is +90 against +71, `pipe` still over the backstop at 0.758, and an entry runs twice on
-  that parse, which a test refuses.
+Three forms built beside it each failed the backstop or rule 6: the flag set
+by any copy, filled by a helper of its own, with the scenarios built with
+`strip_object` +102 to +105 and an env file whose second entry always changes
+1.16x alone; `strip_object` with a loop of its own, the realistic valid path
+0.7% slower alone, past its A/A of ±0.6%; and the entries run again on the
+first parse that finds a key to drop, `pipe` over the backstop at 0.758 of
+Valibot's, and an entry run twice on that parse, which a test refuses.
 
 Weighed and not built:
 
@@ -798,15 +748,10 @@ it.
 - **Reopens**: nothing known. `src/test/schema.shape.test.ts` fails on it.
 - **Measured**: before v0.2.0.
 
-### That `lazy` with a null prototype
-
-The same, on an object with no prototype, so the write is to another hidden
-class and the shared field stays constant.
-
-- **Cost**: a second hidden class at every `schema.run` load: the realistic
-  valid path 15% slower in the matrix.
-- **Reopens**: nothing known.
-- **Measured**: before v0.2.0.
+The same written on an object with no prototype keeps the shared field
+constant, as the write is to another hidden class. But that is a second
+hidden class at every `schema.run` load: the realistic valid path 15% slower
+in the matrix, before v0.2.0.
 
 ### A `lazy` of four parameters, or of a rest parameter
 
@@ -863,16 +808,12 @@ Its forms, graded as a fix of security:
   allocated, and 1.40x alone with 6.0, `is` on docinfo's recursive types 1.56x and from
   48 B to 87 KB per parse, +147 B retained per further `lazy`, and the
   `type_json` scenario +82 gzip.
-- **Past a depth**, a memo past 8 nested `lazy` runs: bounded only to m^K for
-  a union of m options, so 12 options over ten nodes ran 469M options in 30 s,
-  and a `check` calling `is` mid-parse wiped the memo, 4.2M runs at depth 20.
-- **Past a budget**, a memo once a parse has probed 16384 `lazy` runs, counted
-  per context in a `WeakMap` kept past 64 runs, the memo saved and restored
-  around a context switch: linear on every shape found (12 options at depth
-  40, 197k runs), allocation and retained heap as without it, but
-  `real/docinfo_types/valid` 1.11x, `real/package_json/valid` 1.10x in the
-  matrix and 1.14x alone, `each/lazy/valid` 2.18x, and the `type_json`
-  scenario at 0.79 of Valibot's gzip (+181).
+- **Past a depth**, a memo past 8 nested `lazy` runs: not linear, 469M
+  option runs in 30 s for 12 options over ten nodes, and a `check` calling
+  `is` mid-parse wiped the memo, 4.2M runs at depth 20.
+- **Past a budget**, a memo once a parse has probed 16384 `lazy` runs: linear
+  on every shape found, but `real/package_json/valid` 1.14x alone and
+  `each/lazy/valid` 2.18x.
 - **That budget with no bookkeeping outside probe mode**, and the `try` only
   on the frame that switches context: the realistic summaries inside their
   A/A (−0.4% in the matrix, −0.5% alone), but `real/package_json/valid` 1.07x
@@ -962,24 +903,15 @@ key, and the retry over `options.slice(0, i)`.
   elsewhere.
 - **Measured**: before v0.5.1.
 
-### `message` choosing on each call
+### `message` with one closure or one body
 
-One `run` for `message` that reads on every call whether what it holds
-takes the object and the key, in place of two closures chosen when it is
-made.
+Two forms in place of two closures chosen when `message` is made, each
+writing out the body that counts and labels the issues: one `run` that reads
+on every call whether what it holds takes the object and the key, and the two
+closures sharing that body, as one call from each.
 
-- **Cost**: slower on valid input. The figure was not kept.
-- **Why**: time on every parse through a `message`.
-- **Reopens**: nothing known.
-- **Measured**: before v0.2.0.
-
-### One body for `message`'s two closures
-
-`message`'s two closures sharing the body that counts and labels the issues,
-as one call from each, in place of each writing it out.
-
-- **Cost**: slower on valid input, a call more on every parse through a
-  `message`. The figure was not kept.
+- **Cost**: each slower on valid input, the first by a test and the second by
+  a call on every parse through a `message`. The figures were not kept.
 - **Why**: time on every parse through a `message`.
 - **Reopens**: nothing known.
 - **Measured**: before v0.2.0.
@@ -1199,8 +1131,7 @@ A/A of 0.6%, and 0.8% in the matrix, inside its A/A of 1.7%,
 `real/fuz_app_cell_list_output_50/valid` 0.951x in the matrix, confirmed, and
 0.934x alone, `each/pipe_uuid_distinct/valid` 0.972x, for `uuid` +79
 gzip last in and +63 alone, and `json_schema.ts` +52, whose copy of the
-grammar no longer compresses against the `RegExp`. `iso_datetime`'s code
-is as it was, +9 gzip last in, and `to_lower_case` as it was.
+grammar no longer compresses against the `RegExp`.
 
 The microbenchmarks below are of the test alone over 223 distinct strings
 from `JSON.parse`, under Node 26 with no flags, in a process each, beside
@@ -1227,21 +1158,16 @@ once for each of the five groups.
 
 ### Other forms of the `uuid` test
 
-- **Gave**: no other `RegExp` was faster: a length test first 64 ns, the `i`
-  flag 65, the common shape alone with the nil and the max in a second
-  `RegExp` 63 to 65, and no `$` with the length tested 63. Of scans, a table
-  of 64K bytes 46 ns, of 128 bytes 49, the five groups by a loop over their
-  ends 59 (186 and 345), the five groups with the shorter fallback of the
-  scan taken 192 and 343, the dashes by a branch on their positions 87 (171
-  and 334), the hex test allowing a `-` and the dashes summed after 54 (176
-  and 335, and wrong: it takes a `-` in place of a hex digit), the version
-  and variant by string comparison 60 (166 and 327) or by char-code
-  comparison 54 (175 and 332), the version, the variant, the nil, and the max
-  in one `RegExp` after the loop 99 (148 and 308), the hex tests branchless
-  57, and the 36 tests unrolled 67.
-- **Why**: each was slower than the scan taken, or larger, or both, but the
-  one `RegExp` after the loop, which is 20 bytes smaller and nearly twice as
-  slow, and the table of 64K bytes, which is that much heap.
+- **Gave**: no other `RegExp` was faster than the one replaced. Of scans,
+  four were faster than the scan taken: tables of 64K bytes (46 ns) and of
+  128 bytes (49), the version and the variant by char-code comparison (54, at
+  175 and 332 bytes against the scan's 168 and 324), and a hex test allowing
+  a `-` with the dashes summed after (54). The one `RegExp` for the version,
+  the variant, the nil, and the max after the loop was 20 bytes smaller, at
+  99 ns.
+- **Why**: the table of 64K bytes is that much heap, the hex test allowing a
+  `-` takes one in place of a hex digit, the `RegExp` after the loop is nearly
+  twice as slow, and the rest were larger, or slower, or both.
 - **Reopens**: a way to read a string's chars that costs less than
   `charCodeAt`, which is most of the scan: 36 of them summed took 39 ns.
 - **Measured**: before v0.5.7, on Node 26.13.
@@ -1401,7 +1327,7 @@ no index signature.
 - **Why**: writing `type` for `interface` costs a consumer less than all of
   it, and the `SchemaEntries` TSDoc says so.
 - **Reopens**: TypeScript giving an interface an implicit index signature.
-- **Measured**: before v0.5.7, on Node 26.13.
+- **Measured**: before v0.5.7, on TypeScript 6.0.
 
 ## Metadata
 

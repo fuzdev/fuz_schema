@@ -161,7 +161,7 @@ if (args.child) {
 	const rows = await measure_lib(libs[0]!);
 	process.stdout.write(JSON.stringify(rows) + '\n', (error) => process.exit(error ? 1 : 0));
 } else {
-	console.log(format_benchmark_header(COMPARED_LIB_PACKAGES));
+	console.log(format_benchmark_header([...COMPARED_LIB_PACKAGES, 'rolldown']));
 	// imported here, as the processes it starts measure in this module and load none of it
 	const { start_child, to_child_env } = await import('./child.ts');
 	// a built library's modules, before the processes that import them

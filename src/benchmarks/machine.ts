@@ -110,12 +110,16 @@ export const format_benchmark_header = (packages: ReadonlyArray<string>): string
 	);
 };
 
-/** The comparison libraries, as `node_modules` names them. */
+/**
+ * The comparison libraries, as `node_modules` names them, and `@ark/aot`, the
+ * build step one of them is measured through.
+ */
 export const COMPARED_LIB_PACKAGES = [
 	'valibot',
 	'zod',
 	'typebox',
 	'@badrap/valita',
 	'sury',
-	'arktype'
+	'arktype',
+	'@ark/aot'
 ];

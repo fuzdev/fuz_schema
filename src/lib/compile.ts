@@ -62,8 +62,8 @@
  * not of.
  *
  * What may differ from the interpreter, each said at more length in
- * https://github.com/fuzdev/fuz_schema/blob/main/docs/design.md, which is
- * where they are listed:
+ * https://github.com/fuzdev/fuz_schema/blob/main/docs/design.md, which lists
+ * them in full and is kept in step with this:
  *
  * - **How often a user's function runs.** A compiled parse of an input that
  *   fails has run each `check`, `transform`, and `with_default_fn` it reached
@@ -77,13 +77,20 @@
  *   value of the input in the library's order, an object's entries in the
  *   schema's and a union's options in theirs. It reads less often: a copy is
  *   filled from the values its entries ran on, and whether a key is present
- *   is asked only where the answer can change the result, after the entries.
+ *   is asked only where the answer can change the result, by a copy after
+ *   the entries have run.
  *   A guard makes no copy, so it reads nothing only a copy reads. A parse that
  *   fails reads the input again, in `parse`. A getter or a `Proxy` can tell.
+ * - **A `to_lower_case` whose output nothing reads**, one that ends a `pipe`
+ *   after a `string`, is left out of a guard: on a string whose lowercase is
+ *   longer than the engine's longest string, `is` throws and the guard
+ *   answers.
  * - **A schema that takes a library kind's name and a `run` of its own** is
  *   compiled as the library's kind, by its `kind` and `def` alone, but a
  *   `uuid`, an `iso_datetime`, and a `to_integer`, which are run by the
  *   schema's `run`.
+ * - **When a `def` is read**: as the schema is compiled, where the library's
+ *   `run`s hold what a factory was given as the schema was made.
  * - **The depth of input at which the stack runs out.** Compiled code can
  *   answer an input so deep that the interpreter throws a `RangeError`, and
  *   never the reverse, but a guard `to_guard_source` writes, which has no
@@ -1511,7 +1518,11 @@ export const to_guard_source = (
 		}
 		if (written === undefined) {
 			throw Error(
-				`cannot write \`${at}\` at ${path}: it is run by a function, or holds a value, that can't be written as source`
+				`cannot write \`${at}\` at ${path}: it is run by a function, or holds a value, that can't be written as source` +
+					// a default no step after it reads is never written
+					(at === 'with_default'
+						? ', a default a later step is given: put the default outside the `pipe`, as `with_default(pipe(schema, ...steps), value)`'
+						: '')
 			);
 		}
 		texts.push(written);

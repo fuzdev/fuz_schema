@@ -10,12 +10,12 @@ behind its speed and size, each a section below:
 
 - [One shape](#one-shape): every schema shares one V8 hidden class, so the
   call to a child's `run` reads the same everywhere.
-- [Copy-on-write output](#copy-on-write-output): a valid input that needs no
-  change comes back as itself, with nothing allocated for it, and a change
-  copies only the path to it.
 - [Running](#running): failures are counted, and an issue is built only
   where a parse reports one, so a `union` trying its options, and `is`, build
   none, and valid input never touches a path.
+- [Copy-on-write output](#copy-on-write-output): a valid input that needs no
+  change comes back as itself, with nothing allocated for it, and a change
+  copies only the path to it.
 
 A feature not every consumer needs is an export of its own,
 [below](#costs-are-opt-in). From [Missing keys](#missing-keys) on the page is
@@ -30,8 +30,7 @@ the Rust crate that reads it, are in [rust.md](rust.md#the-interchange-form).
 Every schema and every action is `{kind, def, run}`, keys in that order.
 
 - An action is a schema whose `run` assumes typed input. `pipe` is a loop.
-- All schemas share one V8 hidden class, so a `schema.run` load is the same
-  everywhere. Kind-specific data goes in `def`, never in extra fields.
+- Kind-specific data goes in `def`, never in extra fields.
 - `def` makes schemas introspectable: an object's entries, a literal's value.
 - Schemas with no options are constants: `s.string`, not `s.string()`.
 - **Nothing writes to a schema after it is made**, so a frozen one parses. A
@@ -57,10 +56,6 @@ dropped.
 
 `to_standard_schema` is an adapter for this reason: schemas don't each carry
 a `~standard` property.
-
-What was built and measured against this, and against the rest of this page,
-and not taken is in [declined.md](declined.md): each trade with what it gave,
-what it cost, and what would reopen it.
 
 ## What `def` holds
 
@@ -820,7 +815,7 @@ asks for it, and never held by an issue or a `SchemaError`:
 
 ## Actions in a pipe
 
-A `pipe` takes one to four actions, an overload each, which is what its
+A `pipe` takes its schema and one to four steps, an overload each, which is what its
 types can follow step by step. A pipe of more starts with a pipe of four,
 `pipe(pipe(schema, a, b, c, d), e)`, which runs as one.
 
@@ -1269,8 +1264,8 @@ Where zod writes something else, this library:
 source and makes a function of it with `new Function`, so it is a module of
 its own, by [rule 8](grading.md#rules). The interpreter is the oracle, and a
 difference from it is a bug, but for what is declared
-[at the end of this section](#what-may-differ-from-the-interpreter), the one
-place they are listed.
+[at the end of this section](#what-may-differ-from-the-interpreter), where
+they are listed in full.
 
 - **It reads `kind` and `def`, once, at the compile.** A `lazy`'s function is
   called once. Nothing is written to a schema and nothing is kept on one: the
@@ -1398,9 +1393,9 @@ place they are listed.
   makes is `_` and a counter, from one allocator, and a captured value is
   `c` and its index, so no two meet. A string of the schema's, a key or a
   literal, goes through `JSON.stringify`, with U+2028 and U+2029 escaped. A
-  number or a bigint is printed once `typeof` says it is one. A regex, a function, a default, and
-  anything else is a captured value the code reads from an array, and never
-  text.
+  number or a bigint is printed once `typeof` says it is one. In compiled
+  code a regex, a function, a default, and anything else is a captured value
+  the code reads from an array, and never text.
 - **Where `new Function` throws an `EvalError`**, as under a content security
   policy without `unsafe-eval`, the functions returned call `is` and `parse`.
 - **What else it refuses**: a value that is no schema where the compiler has
@@ -1420,9 +1415,13 @@ from the same emitter, with what that captures written out.
   values of a long `one_of` are a `Set` of literals. Anything else has no
   text, and the error names the kind and the path of the schema that holds
   it: a function, which is a `check`, a `transform`, a `with_default_fn`, or
-  a kind defined outside the library, a regex with a prototype or a property
-  of its own, which can test as its pattern alone doesn't, a regex anywhere
-  but a `regex`'s pattern, and a schema a guard runs by its own `run`. That
+  a kind defined outside the library, a regex whose prototype isn't
+  `RegExp.prototype` or with an own property past `lastIndex`, which can test
+  as its pattern alone doesn't, a regex anywhere but a `regex`'s pattern, a
+  default that is no primitive, where a later step of a `pipe` is given it,
+  which the error says to write outside the `pipe`, as
+  `with_default(pipe(schema, ...steps), value)`, whose guard reads no default,
+  and a schema a guard runs by its own `run`. That
   last is a `keyed_record` or an `object_with_rest`, or a union handed its
   key or a `memo_union` that can change a value, where one is a step of a
   `pipe` or under one whose later step is given its output. What
@@ -1446,8 +1445,8 @@ from the same emitter, with what that captures written out.
 - **The name is only what the guard is exported as.** It is an identifier of
   ASCII letters, digits, `_`, and `$`, and anything else is refused, and so
   is `then`, which makes a module a thenable that a dynamic `import` never
-  settles. The function has a name of the emitter's and is exported under
-  the one given, so a name the module uses, or a reserved word, shadows
+  settles. The function is named `_`, no name the emitter makes, and is
+  exported under the one given, so a name the module uses, or a reserved word, shadows
   nothing, and `default` makes it the default export.
 - **The text is JavaScript**, and starts with `// @ts-nocheck` and an
   `eslint-disable` comment, so a build can write it to a TypeScript file as
@@ -1487,8 +1486,8 @@ from the same emitter, with what that captures written out.
   order, and a union's options in theirs. It reads less often. A copy is
   filled from the values its entries ran on, where the library reads the
   input a second time. Whether a key is present is asked only where the
-  answer can change the result, and after the entries, where the library
-  asks as each entry runs. A guard makes no copy, so it reads nothing only a
+  answer can change the result, and a copy asks it after the entries have
+  run, where the library asks as it copies each key. A guard makes no copy, so it reads nothing only a
   copy reads: the keys of the input under a `strip_object` or a
   `loose_object`, and the items a `slice` reads. A parse that fails reads the
   input again, in `parse`. A getter or a `Proxy` can tell: one that gives
@@ -1497,6 +1496,11 @@ from the same emitter, with what that captures written out.
   for it has that key left out of a compiled copy, where the library's copy
   of a `pipe` that starts with an `optional` holds it as `undefined`, see
   [Missing keys](#missing-keys).
+- **A `to_lower_case` whose output nothing reads.** A guard, compiled or
+  written, leaves out a `to_lower_case` that ends a `pipe` after a `string`,
+  where `is` runs it: on a string whose lowercase is longer than the engine's
+  longest string, `is` throws a `RangeError` and the guard answers. A
+  compiled parse runs it.
 - **A schema that takes a library kind's name and a `run` of its own** is
   compiled as the library's kind, by its `kind` and `def`, as the Rust crate
   reads one, see [rust.md](rust.md#the-interchange-form). But a `uuid`, an
@@ -1926,4 +1930,5 @@ API, or in the names:
   it and report it too: `pipe(string, min_length(5), regex(/x/))` given
   `'ab'` is one issue here and two in both. The test compares the issues'
   paths and not their count, so it holds only the case above, of a check
-  after a container. By design: as there.
+  after a container. By design: a step runs only on a value every step
+  before it accepted.

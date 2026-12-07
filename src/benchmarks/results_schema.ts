@@ -126,9 +126,11 @@ export const BENCHMARK_MISSING_REASONS = ['uncompiled', 'no_equivalent', 'differ
  *
  * - `uncompiled` - `zod_compiled` where `z.compile` hands the root back as it
  *   was, so the row would be Zod's own parser in another library's process
- * - `no_equivalent` - the library can't express the shape, or has no form of
- *   what the shape calls, as this library compiled has none of a parse that
- *   throws
+ * - `no_equivalent` - the library has no form of what the cell measures: a
+ *   survey shape it can't express or whose call it has no form of, as this
+ *   library compiled has none of a parse that throws, a parse of a library
+ *   with a guard and no parse, a guard bundle of one whose guard is its parse,
+ *   or an unbundled entry of a built library
  * - `differs` - the library gives the other verdict on the input, so the row
  *   would compare different work
  */
@@ -345,7 +347,11 @@ export const BundleSizes = s.object({
 });
 export type BundleSizes = s.Infer<typeof BundleSizes>;
 
-/** `npm run benchmark:bundle`: bundle size per scenario, then this library export by export. */
+/**
+ * `npm run benchmark:bundle`: bundle size per scenario and of every scenario in
+ * one, how a bundle grows, each library's guard alone and how a bundle of
+ * guards grows, then this library export by export.
+ */
 export const BundleData = s.object({
 	rows: s.array(s.object({ scenario: NonEmptyString, libs: s.record(BundleSizes) })),
 	/** Every scenario in one bundle. */
@@ -370,13 +376,27 @@ export const BundleData = s.object({
 	),
 	/**
 	 * Each library's guard alone, from its builders module, by scenario and
-	 * every scenario in one: none of a library with no guard of its own. A
-	 * file written before the script measured them has none.
+	 * every scenario in one, and how a bundle of guards grows, step by step as
+	 * `growth` does: none of a library with no guard of its own. A file written
+	 * before the script measured them has none, and one written before it
+	 * measured their growth has no `growth`.
 	 */
 	guards: s.optional(
 		s.object({
 			rows: s.array(s.object({ scenario: NonEmptyString, libs: s.record(to_cell(BundleSizes)) })),
-			all: s.record(to_cell(BundleSizes))
+			all: s.record(to_cell(BundleSizes)),
+			growth: s.optional(
+				s.object({
+					rows: s.array(
+						s.object({
+							added: NonEmptyString,
+							scenarios: PositiveInt,
+							roots: PositiveInt,
+							libs: s.record(to_cell(BundleSizes))
+						})
+					)
+				})
+			)
 		})
 	),
 	/** This library alone, in bytes of `measure`. */
@@ -772,6 +792,12 @@ const to_lib_records = (
 				records.push({ path: ['bundle', 'data', 'guards', 'rows', i, 'libs'], libs: row.libs })
 			);
 			records.push({ path: ['bundle', 'data', 'guards', 'all'], libs: guards.all });
+			guards.growth?.rows.forEach((row, i) =>
+				records.push({
+					path: ['bundle', 'data', 'guards', 'growth', 'rows', i, 'libs'],
+					libs: row.libs
+				})
+			);
 		}
 	}
 	if (types.status === 'measured') {

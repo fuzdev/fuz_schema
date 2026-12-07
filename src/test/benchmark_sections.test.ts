@@ -31,6 +31,7 @@ import {
 	to_survey_groups,
 	to_survey_summary,
 	to_growth_groups,
+	to_guard_only_libs,
 	to_guard_size_group,
 	to_time_groups,
 	to_types_group
@@ -149,21 +150,57 @@ describe('to_size_group', () => {
 describe('to_growth_groups', () => {
 	test('the totals a step at a time, and what each step added, the first the scenario alone', () => {
 		const results = load_fixture();
-		const [totals, steps] = to_growth_groups(results);
+		const { totals, steps } = to_growth_groups(results, 'parse')!;
 		const { rows } = to_measured(results, 'bundle').growth!;
-		assert.strictEqual(totals!.rows.length, rows.length);
-		assert.include(totals!.rows[0]!.label, '1 root');
-		assert.include(totals!.rows.at(-1)!.label, `${rows.at(-1)!.roots} roots`);
+		assert.strictEqual(totals.rows.length, rows.length);
+		assert.include(totals.rows[0]!.label, '1 root');
+		assert.include(totals.rows.at(-1)!.label, `${rows.at(-1)!.roots} roots`);
 		for (const lib of LIBS) {
 			for (const [i, row] of rows.entries()) {
-				assert.strictEqual(matrix_row_value(totals!.rows[i]!, lib), row.libs[lib]!.gzip);
+				assert.strictEqual(matrix_row_value(totals.rows[i]!, lib), row.libs[lib]!.gzip);
 				const before = i === 0 ? 0 : rows[i - 1]!.libs[lib]!.gzip;
-				assert.strictEqual(matrix_row_value(steps!.rows[i]!, lib), row.libs[lib]!.gzip - before);
+				assert.strictEqual(matrix_row_value(steps.rows[i]!, lib), row.libs[lib]!.gzip - before);
 			}
 		}
 		// a file written before it was measured has none
 		delete to_measured(results, 'bundle').growth;
-		assert.deepStrictEqual(to_growth_groups(results), []);
+		assert.strictEqual(to_growth_groups(results, 'parse'), null);
+	});
+
+	test("the guards' the same way, a library with no guard of its own saying so", () => {
+		const results = load_fixture();
+		const { totals, steps } = to_growth_groups(results, 'guard')!;
+		const { rows } = to_measured(results, 'bundle').guards!.growth!;
+		assert.notStrictEqual(totals.key, to_growth_groups(results, 'parse')!.totals.key);
+		for (const lib of LIBS) {
+			for (const [i, row] of rows.entries()) {
+				const cell = row.libs[lib]!;
+				if ('none' in cell) {
+					assert.strictEqual(matrix_row_entry(totals.rows[i]!, lib).kind, 'none', lib);
+					assert.strictEqual(matrix_row_entry(steps.rows[i]!, lib).kind, 'none', lib);
+					continue;
+				}
+				assert.strictEqual(matrix_row_value(totals.rows[i]!, lib), cell.gzip);
+				const before = rows[i - 1]?.libs[lib];
+				assert.strictEqual(
+					matrix_row_value(steps.rows[i]!, lib),
+					cell.gzip - (before && !('none' in before) ? before.gzip : 0)
+				);
+			}
+		}
+		assert.ok(rows.some((row) => 'none' in row.libs.valita!));
+		// a file written before it was measured has none
+		delete to_measured(results, 'bundle').guards!.growth;
+		assert.strictEqual(to_growth_groups(results, 'guard'), null);
+	});
+});
+
+describe('to_guard_only_libs', () => {
+	test('a library with no parse of any row, and none for a file with no parse times', () => {
+		const results = load_fixture();
+		assert.deepStrictEqual(to_guard_only_libs(results), ['fuz_schema_aot']);
+		results.run = { status: 'skipped', reason: 'left out' };
+		assert.deepStrictEqual(to_guard_only_libs(results), []);
 	});
 });
 

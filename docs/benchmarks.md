@@ -7,15 +7,15 @@ precompiled by `@ark/aot` (`arktype_aot`), which has no module of its own: it
 is [built](#a-built-library) from ArkType's.
 This library is entered three times: as it is imported (`fuz_schema`), with
 each schema compiled (`fuz_schema_compiled`), and with each schema's guard
-written as a module ahead of time (`fuz_schema_aot`), each the same library in
-another mode and no other, see [this library compiled](#this-library-compiled)
+written as a module ahead of time (`fuz_schema_aot`), each a mode of this
+library and no other library, see [this library compiled](#this-library-compiled)
 and [this library ahead of time](#this-library-ahead-of-time).
 
 | Command | Measures |
 |---|---|
 | `npm run benchmark` | parse time per scenario, valid and invalid, each library's guard, and its parse of the invalid input with the issues read, a library to a process |
-| `npm run benchmark:bundle` | bundle size per scenario, minified and gzipped, then each library's guard alone, then how a bundle grows a scenario at a time, then this library's export by export |
-| `npm run benchmark:allocations` | heap bytes per parse and per schema built, and the time to build one, two processes a library |
+| `npm run benchmark:bundle` | bundle size per scenario, minified and gzipped, then each library's guard alone, then how a bundle of each grows a scenario at a time, then this library's export by export |
+| `npm run benchmark:allocations` | heap bytes per parse and per schema built, and the time to build one, two processes for each library with a parse |
 | `npm run benchmark:coldstart` | a fresh process: import, build, first parse, peak memory |
 | `npm run benchmark:heap` | memory still held after building and parsing |
 | `npm run benchmark:types` | cost to the TypeScript checker, of a scenario module and of a consumer's reads of what its schemas infer |
@@ -61,13 +61,14 @@ end (`machine.ts`), so a saved output can be read on its own.
   library's scenarios again, as builders that return the schema, beside the
   library's guard and its parse where it returns an output. The factories
   keep their own text, so a scenario's bundle is its schema and its one
-  runner, as a consumer's module would be, and no bundle reaches a builder.
+  runner, as a consumer's module would be.
   A factory that called its builder would bundle the same code arranged
   another way: the bundler inlines the builder as a function called once, and
   the runner as an arrow applied to its result. That moves a scenario's
-  gzipped figure by a few bytes at most, and on most scenarios by none. The guard regime of
-  `npm run benchmark` and the type benchmark's reads use the builders, and
-  `src/test/benchmarks.test.ts` holds each builder to its factory's text, less
+  gzipped figure by a few bytes at most, and on most scenarios by none. The
+  guard and issues rows of `npm run benchmark`, the guard bundles, the type
+  benchmark's reads, and the check of whether a schema is kept use the
+  builders, and `src/test/benchmarks.test.ts` holds each builder to its factory's text, less
   comments, whitespace outside its string and regex literals, and the runner,
   and each constant the two modules' definitions share to the other's,
   `zod_compiled`'s factories to Zod's and `fuz_schema_compiled`'s to this
@@ -304,9 +305,9 @@ README reads it, and the benchmarks page renders it.
 guard, each a function of straight-line code made with `new Function`, that
 answers as `parse` and `is` do. It is a mode of this library and no other
 library: its schemas are the interpreter's, its answers are held to the
-interpreter's, and the roster names it `fuz_schema compiled` and marks it as
-the maintainer's, as it marks `fuz_schema`, which the benchmarks page shows and
-the landing page's charts don't. It is entered as a library of its
+interpreter's, and the roster names it `fuz_schema compiled` and marks it, as
+it does `fuz_schema`, as the maintainer's: a chip on its label on the
+benchmarks page. It is entered as a library of its
 own, as `zod_compiled` is for Zod, so every table of the scenarios has both,
 and so has the survey.
 
@@ -369,20 +370,20 @@ maintainer's, and lists it in `GUARD_ONLY_LIBS` (`lib_names.ts`). It is a
   `npm run benchmark`, a bundle, a cold start, and memory held, each of a
   scenario's guard where another library's are of its parse, and its cells of
   a parse's time, of its issues, and of `benchmark:allocations` say it has no
-  equivalent. A mean of the page leaves it out where it has none of any row,
-  and is over the other libraries' rows, as they have them. The landing page
-  draws it in the chart of a guard alone, as a bar of a guard's bundle, cold
-  start, or memory beside the others' of a parse would read as the same work.
-- **A bundle is the written guards alone.** A guard of a schema with no format
-  action imports nothing of the library, and no scenario has one, so a bundle
-  holds the scenario's guards and not `parse`, the compiler, or the library.
-  It ships no runtime and writes each guard out, so it grows by more for
-  each further schema than a bundle of definitions does: the scenarios, each
-  one schema or a few, favor it, as they do precompiled ArkType's, see
-  [a built library](#a-built-library), and the growth table shows how far:
-  what its `app` step adds against this library's. Its guard bundles are in
-  the guard table beside every library's, and the landing page draws none
-  of its bundles.
+  equivalent. A mean of a parse leaves it out, see
+  [one results file](#one-results-file). The benchmarks page shows it in the
+  tables of time and of a guard's bundle, and leaves it out of those of a
+  parse's bundle, cold start, and memory, as the landing page draws it in the
+  chart of a guard alone: a guard beside the others' parse would read as the
+  same work.
+- **A bundle is the written guards alone.** A guard of a schema with no
+  `uuid`, `iso_datetime`, or `to_integer` imports nothing of the library, and
+  no scenario has one, so a bundle holds the scenario's guards and not
+  `parse`, the compiler, or the library. It writes each schema's code out,
+  so its bundle grows by more with each further schema, see
+  [a built library](#a-built-library). Its guard bundles are in the guard
+  table beside every library's, and the growth of a bundle of guards beside
+  every library's guards.
 - **Its guards are made as their module loads**, and building a schema again
   hands back the guard made, so it is in `INTERNING_LIBS` and its figure per
   further schema is marked as precompiled ArkType's is.
@@ -411,18 +412,20 @@ maintainer's, and lists it in `GUARD_ONLY_LIBS` (`lib_names.ts`). It is a
   follows: an entry that imports a scenario's schemas from the library's
   builders module, `libs/schemas/`, and makes each one's guard, `to_guard`,
   what its guard rows time. A library with no guard of its own, Valita's
-  being its parse (`NO_GUARD_LIBS`), has no cell of it. Most reach the code
-  their parse does, so the table is mostly of what a guard written ahead of
-  time saves; precompiled ArkType's `allows` reaches more of its runtime
-  than a call of the type does. Then how a bundle grows: every library's
-  scenarios bundled together a step at a time, in the order of the
-  scenarios, each step's bundle with how many roots it holds (`app` has
-  one for each of `APP_KEYS`). A step adds a scenario of its own kind, and
-  any of the library's code that kind is the first to reach, so the late
-  steps, `app` above all, are the nearest to what a further schema costs,
-  and the order is the same for every library. The lines cross where one
-  library grows faster than another: a library that writes code for each
-  schema ahead of time starts smallest and grows fastest.
+  being its parse (`NO_GUARD_LIBS`), has no cell of it. Most libraries'
+  guards reach about the code their parse does; this library's `is` reaches
+  less than `parse`, and precompiled ArkType's `allows` more of its runtime
+  than a call of the type.
+- **How a bundle grows**: every library's scenarios bundled together a step
+  at a time, in the order of the scenarios, each step's bundle with how many
+  roots it holds (`app` has one for each of `APP_KEYS`), and the same of
+  each library's guards. A step adds a scenario of its own kind, and any of
+  the library's code that kind is the first to reach, so the late steps,
+  `app` above all, are the nearest to what a further schema costs, and the
+  order is the same for every library. The lines cross where one library
+  grows faster than another: `fuz_schema_aot`, which ships no runtime,
+  starts smallest, and on the last step, `app`, it and precompiled ArkType,
+  which write each schema's code out, add the most.
 - **Allocation**: growth of V8's used heap across a sample of calls, per call,
   with no collection forced. A forced collection makes the engine throw away
   optimized code, and the calls sampled after it allocate more than the code
@@ -446,7 +449,7 @@ maintainer's, and lists it in `GUARD_ONLY_LIBS` (`lib_names.ts`). It is a
   need the young generation's node flags, which their npm scripts pass, and
   refuse to run without them. `benchmark:allocations` takes `--scenario` and
   `--lib`, each repeatable, every one by default. It starts two processes for
-  each library, under those flags, each of which imports that library's
+  each library with a parse, under those flags, each of which imports that library's
   scenario module and no other: in one process of every library, Valibot's
   and Zod's `app` rows read a couple of kilobytes more than in a process of
   their own, which loads no other library. The two run the same calls in the
@@ -695,10 +698,12 @@ published run.
   of [results/README.md](../results/README.md) and not `grade`, and writes
   what it measured there as JSON, beside the text it prints, which is the same
   with the arg and without: the figures themselves, each in its unit, with its
-  spread or band where it has one, and never text formatted for a table. A cell that is not
-  a number is an entry that says why: `uncompiled` where `z.compile` hands a
-  root back, `no_equivalent` for a survey shape a library can't express, and
-  `differs` for an input it answers otherwise. A figure of one kept
+  spread or band where it has one, and never text formatted for a table. A
+  cell that is not a number is an entry that says why: `uncompiled` where
+  `z.compile` hands a root back, `no_equivalent` where a library has no form
+  of what the cell measures (a survey shape it can't express, a parse of
+  `fuz_schema_aot`, a guard bundle of Valita's, an unbundled entry of a built
+  library), and `differs` for an input it answers otherwise. A figure of one kept
   definition repeated carries `interned`.
 - **`npm run results`** (`results_run.ts`, planned in `results_plan.ts`)
   starts each script through its npm script, one at a time, and composes
@@ -713,8 +718,9 @@ published run.
   chart is of those. A run records the roster it measured, `LIB_NAMES` at its
   commit, so a file from a run without a library has no column of it, and
   parses and renders as it is: `src/test/results_roster.test.ts` holds a file
-  with `fuz_schema_compiled` and one without to parsing, rendering, and
-  bearing the README's claims. A library in another mode is an entry of the
+  with this library's compiled and AOT modes and one with neither to parsing,
+  rendering, and bearing the README's claims. A file from before the guard and
+  growth tables parses and renders without them. A library in another mode is an entry of the
   roster like any other, labeled with its library's label first. The page
   says of one the maintainer also maintains that it is that library and not
   another, and compares this library with the rest.
@@ -759,8 +765,9 @@ published run.
   reads a difference as the page does, see the README. The claims are like
   for like: this library as it is imported against the libraries that
   interpret a schema, its compiled mode against those that generate code,
-  and then where either is behind. A library added to the roster is placed
-  in one of the two, or the test fails. A close call is given no direction:
+  its guards written ahead of time as a guard against every library, and
+  then where any is behind. A library added to the roster is placed in one
+  of the two tiers, or the test fails. A close call is given no direction:
   two libraries whose geometric means are within a quarter of each other are
   called about equal, whichever is ahead.
 
@@ -819,7 +826,8 @@ Each was checked against the installed library's source:
 - **Plain Zod's object parser is generated code.** Classic `zod` makes its
   objects with `$ZodObjectJIT`, which compiles a parser with `new Function`
   on a schema's first parse where the environment allows eval. `zod_compiled`
-  is its ahead-of-time mode, `z.compile` on each scenario's root, which makes
+  is its compiled mode (Zod calls it ahead-of-time, though it compiles as the
+  schema is built), `z.compile` on each scenario's root, which makes
   a clone whose `safeParse` runs a generated parser that builds the output of
   a valid input, and hands an invalid one to the regular parser; `z.validate`
   runs an assert-only validator generated beside it. It is `z.compile` per
@@ -917,7 +925,8 @@ Each was checked against the installed library's source:
   and in the creation figures of `benchmark:allocations`, which build each
   schema from the scenario's one definition. ArkType does, for a `type` and
   not for a `scope`, and precompiled its validators are made once as their
-  module loads: `INTERNING_LIBS` in `lib_names.ts` names both, and
+  module loads, as this library's written guards are: `INTERNING_LIBS` in
+  `lib_names.ts` names the three, and
   `src/test/benchmarks.test.ts` fails when another builder comes to hand back
   the schema it built before (`is_scenario_schema_kept`). A cell of one is
   marked `†`.
@@ -965,9 +974,9 @@ changed.
   A script that starts processes builds first, so a process that measures
   holds nothing of the bundler. Importing `libs.ts` builds too, where the
   modules are stale.
-- **A bundle of one scenario is built from the source** with the plugin, not
-  from the built module, so it holds that scenario's validators and what of
-  the runtime they reach.
+- **Every bundle is built from the source** with the plugin, not from the
+  built module, so it holds its scenarios' validators and what of the runtime
+  they reach.
 - **It has no form that imports its package.** Cold start measures it bundled
   alone, and its `unbundled` cells say it has no such entry
   (`has_entry_form` in `child.ts`).
@@ -977,15 +986,17 @@ changed.
   measured again.
 - **`ark emit`, ArkType's form without a bundler, is not measured.** It writes
   one module of a source module's validators that imports `arktype/runtime`.
-- **Precompiled ArkType's bytes grow with every schema, and the scenarios are small.** A
-  library that compiles as it runs ships its compiler once and each schema as
-  a short definition; a precompiled one ships each validator written out, so
-  its bundle grows by more for each further schema, and by more again for a
-  union or a recursive type, whose written validators are long. Each scenario
-  alone is one schema, or `app`'s few, which favors it: on `app` and the
-  `all` column its bundle is larger than this library compiled, and an app
-  of many schemas is further along. Cold start and memory held load that module, so they pay for each
-  validator too. A parse's time doesn't: both kinds run generated code.
+- **A built library's bytes grow with every schema, and the scenarios are
+  small.** A library that compiles as it runs ships its compiler once and
+  each schema as a short definition; a built one ships each validator written
+  out, so its bundle grows by more for each further schema, and by more again
+  for a union or a recursive type, whose written validators are long. Each
+  scenario alone is one schema, or `app`'s few, which favors it: on `app` and
+  the `all` column precompiled ArkType's bundle is larger than this library
+  compiled, and an app of many schemas is further along. The growth tables
+  show how far, for both built libraries. Cold start and memory held load
+  that module, so they pay for each validator too. A parse's time doesn't:
+  both kinds run generated code.
 
 ### Typia, not benchmarked
 
@@ -1080,8 +1091,11 @@ and never a table.
   `zod_compiled` and `fuz_schema_compiled` are, follows its library in
   `LIB_NAMES`, takes a label that begins with its library's, and has its
   factories held to its library's text. A mode a build step makes is an entry
-  of `BUILT_LIBS` (`built_libs.ts`) in place of the two modules, see
-  [a built library](#a-built-library). A library with a guard and no parse
+  of `BUILT_LIBS` (`built_libs.ts`) with its plugins in `load_build_plugins`,
+  and a `LIBS` entry through `load_built_lib` (`libs.ts`), in place of the two
+  modules, see [a built library](#a-built-library). A new library's package
+  goes in `COMPARED_LIB_PACKAGES` (`machine.ts`), whose versions the header
+  of each script that measures every library prints. A library with a guard and no parse
   goes in `GUARD_ONLY_LIBS`, and one with no guard of its own, whose guard
   rows are its parse, in `NO_GUARD_LIBS` (`lib_names.ts`): each has cells
   that say so where it has no equivalent.

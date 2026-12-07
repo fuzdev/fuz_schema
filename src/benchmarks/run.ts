@@ -142,7 +142,7 @@ const scenarios = SCENARIOS.filter((s) => !args.scenario || args.scenario.includ
 const libs = LIBS.filter((l) => !args.lib || args.lib.includes(l.name));
 refuse_timing_node_flags('the benchmark', false);
 
-console.log(format_benchmark_header(COMPARED_LIB_PACKAGES));
+console.log(format_benchmark_header([...COMPARED_LIB_PACKAGES, 'rolldown']));
 
 // a benchmark only compares like with like if every library agrees on which
 // inputs match

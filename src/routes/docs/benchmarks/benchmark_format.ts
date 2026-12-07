@@ -56,6 +56,17 @@ export const format_ratio = (ratio: number): string => `${format_significant(rat
 export const format_percent = (fraction: number): string =>
 	`${(fraction * 100).toFixed(fraction < 0.0995 ? 1 : 0)}%`;
 
+/**
+ * What goes before the item at `index` of `count` joined as a sentence joins
+ * them: `a`, `a and b`, `a, b, and c`.
+ */
+export const list_separator = (index: number, count: number): string =>
+	index === 0 ? '' : count === 2 ? ' and ' : index === count - 1 ? ', and ' : ', ';
+
+/** Items joined as a sentence joins them, by `list_separator`. */
+export const format_list = (items: ReadonlyArray<string>): string =>
+	items.map((item, i) => list_separator(i, items.length) + item).join('');
+
 /** The UTC date of an ISO timestamp, as `YYYY-MM-DD`. */
 export const format_date = (iso: string): string => new Date(iso).toISOString().slice(0, 10);
 

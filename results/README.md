@@ -11,10 +11,9 @@ site's benchmarks page renders the published file:
 | --- | --- | --- |
 | `latest.json` | the published run, which the site renders. Without it the site shows no measured number, and says so | yes |
 | `<UTC date>_<machine>.json` | a publishable run, as `npm run results` writes it: named by the UTC date it started and the name given to `--machine`. `latest.json` is a copy of one of these, made by `npm run results:publish` | yes, for each run that was published |
-| `scratch/` | every run that is not publishable: a smoke run, a narrowed one, one from a tree with uncommitted changes, one a script failed in. Beside each, a `.steps` directory with what every script of the run wrote and printed | no: git ignores it |
+| `scratch/` | every run that is not publishable: a smoke run, a narrowed one, one from a tree with uncommitted changes, one a script failed in. It also holds a `<kind>_<machine>.steps` directory for every run, publishable or not, with what each script wrote and printed, written over by the next run of that kind on that machine | no: git ignores it |
 
-A run never writes `latest.json`: `npm run results:publish` copies a run's
-dated file to that name once the file is shown to be publishable. Every results
+Every results
 file goes through one schema, ../src/benchmarks/results_schema.ts, and the
 build of the site fails on one that doesn't parse.
 
@@ -45,6 +44,9 @@ and what each script was started with and how long it took.
 
 - **A full run** gives each script no args of its own, so each measures with
   its defaults.
+- **`--machine <name>`** names the machine the file is recorded and named
+  under. A full run refuses to start without one; any other run takes the
+  hostname.
 - **`--smoke`** runs each as briefly as it goes, to prove the suite works. Its
   numbers mean nothing, and it is never publishable.
 - **`--only`**, which may be given more than once, runs only the sections it
@@ -63,8 +65,8 @@ and what each script was started with and how long it took.
 
 A file is publishable when its kind is `full`, it was not narrowed,
 every section but an optional one was measured, each script was started with
-the args of a full run and no other, every timed section took more than one
-pass, and the tree was clean at one commit as the run started and as it ended.
+the args of a full run and no other, every section timed in passes (`run`,
+`survey`, `harvest`) took more than one pass, and the tree was clean at one commit as the run started and as it ended.
 The fixture's kind is `fixture`, which is never publishable, whatever else the
 file says of itself. `npm run results:publish` also refuses a run whose commit
 the repository doesn't have. These checks guard against accident, a smoke run
@@ -116,7 +118,7 @@ Everything below runs on the publishing machine, from the root of the checkout.
    It writes `<UTC date>_<name>.json`, prints what each section came to, and
    won't write over a run of the same date and machine: move that file, or
    delete it if it is not one to keep. A published run kept beside a later one
-   of its day has its commit added to its name, as
+   of its day is renamed by hand with its commit added, as
    `<UTC date>_<name>_<commit>.json`.
 8. **Check the run**, with the list below. A run that fails a check is measured
    again, not published with a note.

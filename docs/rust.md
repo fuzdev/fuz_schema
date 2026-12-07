@@ -306,9 +306,8 @@ where the two read one version of Unicode's tables, as the pinned toolchain
 and Node do: `contract.json` holds Node's, and a test fails where
 `char::UNICODE_VERSION` is another. It never fails, and has no issue kind.
 
-`to_integer` is not carried yet, though its grammar is Rust's own,
-`str::parse::<i64>` or `str::parse::<u64>` after `str::trim`, held to the safe
-integers, see [formats.md](formats.md#integers): carrying it is exact.
+`to_integer` is not carried yet; its grammar is Rust's own
+([formats.md](formats.md#integers)), so carrying it will be exact.
 
 ## Fixtures
 
@@ -447,13 +446,12 @@ along: CI fails a release build over the ceiling in
 ### What it buys
 
 Figures are the wasm's time over the fastest JS of the same holding, under 1
-being faster, for an array of the `strict_nested` item. They are one
-published run's, the medians of 15 rounds of `npm run benchmark:wasm` with
-its defaults, and move with the build and the machine. A run measures the
-wasm only with `--wasm`, so the published run,
-[`results/latest.json`](../results/latest.json), can have no `wasm` section:
-the latest run in `results/` with one has every row, the machine and Node it
-ran on, and the size of the `.wasm`.
+being faster, for an array of the `strict_nested` item. They are of
+[`results/2026-11-12_laptop1.json`](../results/2026-11-12_laptop1.json), the
+medians of 15 rounds of `npm run benchmark:wasm` with its defaults, which has
+every row, the machine and Node it ran on, and the size of the `.wasm`; they
+move with the build and the machine. A run measures the wasm only with
+`--wasm`, so the published run may have skipped it.
 
 | Input | wasm over JS |
 |---|---|

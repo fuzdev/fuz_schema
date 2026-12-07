@@ -65,6 +65,12 @@
 							"allocation"
 						],
 						"text": "A strict or identity parse of valid input returns the input itself, where Valibot and Zod return a copy."
+					},
+					{
+						"about": [
+							"invalid"
+						],
+						"text": "`parse` builds its issues whether or not they are read: a caller that wants only whether a value matches uses `is`, which builds none."
 					}
 				],
 				"off_scale": []
@@ -128,9 +134,7 @@
 						"about": [
 							"valid",
 							"invalid",
-							"issues",
-							"allocation",
-							"creation"
+							"issues"
 						],
 						"text": "It writes a guard and no parse, so it has no figure of one."
 					},
@@ -142,23 +146,15 @@
 					},
 					{
 						"about": [
-							"bundle",
-							"coldstart",
-							"heap"
+							"bundle"
 						],
-						"text": "Its bundle holds the written guards alone, as a guard of a schema with no format action imports nothing of the library, and its process builds and runs a scenario's guard where another library's parses. It has no entry that imports its package: it is measured bundled alone."
+						"text": "Its bundle holds the written guards alone, as a guard of a schema with no `uuid`, `iso_datetime`, or `to_integer` imports nothing of the library."
 					},
 					{
 						"about": [
 							"bundle"
 						],
-						"text": "It ships no library and writes each guard out, so its bundle grows by more for each further schema than one of definitions does: the scenarios, each one schema or a few, favor it."
-					},
-					{
-						"about": [
-							"heap"
-						],
-						"text": "Its guards are made once as their module loads, and building a schema again hands the one made back, which a figure marked `†` is of."
+						"text": "It ships none of the library and writes each guard out, so its bundle grows by more for each further schema than one of definitions does: the scenarios, each one schema or a few, favor it."
 					},
 					{
 						"about": [
@@ -217,21 +213,30 @@
 				"package": "zod",
 				"version": "0.0.5",
 				"by_maintainer": false,
-				"note": "Zod with each root through `z.compile`, its ahead-of-time mode.",
+				"note": "Zod with each root through `z.compile`, compiled as the schema is built.",
 				"notes": [
 					{
 						"about": [
 							"valid",
 							"guard"
 						],
-						"text": "Each root through `z.compile`, which generates its parser and its validator ahead of time. A root it hands back uncompiled has no timed figure."
+						"text": "Each root through `z.compile`, which generates its parser and its validator as the schema is built."
 					},
 					{
 						"about": [
 							"invalid",
 							"issues"
 						],
-						"text": "Each root through `z.compile`, which hands an invalid input to Zod's regular parser. A root it hands back uncompiled has no timed figure."
+						"text": "Each root through `z.compile`, which hands an invalid input to Zod's regular parser."
+					},
+					{
+						"about": [
+							"valid",
+							"invalid",
+							"guard",
+							"issues"
+						],
+						"text": "A root it hands back uncompiled has no timed figure."
 					},
 					{
 						"about": [
@@ -453,7 +458,13 @@
 							"coldstart",
 							"heap"
 						],
-						"text": "Its bundle holds the validators and ArkType's runtime, without its parser of definitions or its compiler. It has no entry that imports its package, as its build step inlines it: it is measured bundled alone."
+						"text": "Its bundle holds the validators and ArkType's runtime, without its parser of definitions or its compiler."
+					},
+					{
+						"about": [
+							"coldstart"
+						],
+						"text": "It has no entry that imports its package, as its build step inlines it: it is measured bundled alone."
 					},
 					{
 						"about": [
@@ -1596,6 +1607,340 @@
 						"gzip": 10282,
 						"brotli": 9254
 					}
+				},
+				"growth": {
+					"rows": [
+						{
+							"added": "string",
+							"scenarios": 1,
+							"roots": 1,
+							"libs": {
+								"fuz_schema": {
+									"minified": 757,
+									"gzip": 291,
+									"brotli": 262
+								},
+								"fuz_schema_compiled": {
+									"minified": 13871,
+									"gzip": 5335,
+									"brotli": 4802
+								},
+								"fuz_schema_aot": {
+									"minified": 151,
+									"gzip": 58,
+									"brotli": 52
+								},
+								"valibot": {
+									"minified": 1261,
+									"gzip": 485,
+									"brotli": 437
+								},
+								"zod": {
+									"minified": 23959,
+									"gzip": 9215,
+									"brotli": 8294
+								},
+								"zod_compiled": {
+									"minified": 31021,
+									"gzip": 11931,
+									"brotli": 10738
+								},
+								"zod_mini": {
+									"minified": 5296,
+									"gzip": 2037,
+									"brotli": 1833
+								},
+								"typebox": {
+									"minified": 38082,
+									"gzip": 14647,
+									"brotli": 13182
+								},
+								"valita": {
+									"none": "no_equivalent",
+									"why": "it has no guard of its own: its guard is its parse"
+								},
+								"sury": {
+									"minified": 15889,
+									"gzip": 6111,
+									"brotli": 5500
+								},
+								"arktype": {
+									"minified": 120804,
+									"gzip": 46463,
+									"brotli": 41817
+								},
+								"arktype_aot": {
+									"minified": 4792,
+									"gzip": 1843,
+									"brotli": 1659
+								}
+							}
+						},
+						{
+							"added": "object_flat",
+							"scenarios": 2,
+							"roots": 2,
+							"libs": {
+								"fuz_schema": {
+									"minified": 1664,
+									"gzip": 640,
+									"brotli": 576
+								},
+								"fuz_schema_compiled": {
+									"minified": 14778,
+									"gzip": 5684,
+									"brotli": 5116
+								},
+								"fuz_schema_aot": {
+									"minified": 1474,
+									"gzip": 567,
+									"brotli": 510
+								},
+								"valibot": {
+									"minified": 2168,
+									"gzip": 834,
+									"brotli": 751
+								},
+								"zod": {
+									"minified": 24866,
+									"gzip": 9564,
+									"brotli": 8608
+								},
+								"zod_compiled": {
+									"minified": 31928,
+									"gzip": 12280,
+									"brotli": 11052
+								},
+								"zod_mini": {
+									"minified": 6204,
+									"gzip": 2386,
+									"brotli": 2147
+								},
+								"typebox": {
+									"minified": 38990,
+									"gzip": 14996,
+									"brotli": 13496
+								},
+								"valita": {
+									"none": "no_equivalent",
+									"why": "it has no guard of its own: its guard is its parse"
+								},
+								"sury": {
+									"minified": 16796,
+									"gzip": 6460,
+									"brotli": 5814
+								},
+								"arktype": {
+									"minified": 121711,
+									"gzip": 46812,
+									"brotli": 42131
+								},
+								"arktype_aot": {
+									"minified": 6531,
+									"gzip": 2512,
+									"brotli": 2261
+								}
+							}
+						},
+						{
+							"added": "list",
+							"scenarios": 3,
+							"roots": 3,
+							"libs": {
+								"fuz_schema": {
+									"minified": 2413,
+									"gzip": 928,
+									"brotli": 835
+								},
+								"fuz_schema_compiled": {
+									"minified": 15527,
+									"gzip": 5972,
+									"brotli": 5375
+								},
+								"fuz_schema_aot": {
+									"minified": 2842,
+									"gzip": 1093,
+									"brotli": 984
+								},
+								"valibot": {
+									"minified": 2917,
+									"gzip": 1122,
+									"brotli": 1010
+								},
+								"zod": {
+									"minified": 25615,
+									"gzip": 9852,
+									"brotli": 8867
+								},
+								"zod_compiled": {
+									"minified": 32677,
+									"gzip": 12568,
+									"brotli": 11311
+								},
+								"zod_mini": {
+									"minified": 6952,
+									"gzip": 2674,
+									"brotli": 2407
+								},
+								"typebox": {
+									"minified": 39738,
+									"gzip": 15284,
+									"brotli": 13756
+								},
+								"valita": {
+									"none": "no_equivalent",
+									"why": "it has no guard of its own: its guard is its parse"
+								},
+								"sury": {
+									"minified": 17545,
+									"gzip": 6748,
+									"brotli": 6073
+								},
+								"arktype": {
+									"minified": 122460,
+									"gzip": 47100,
+									"brotli": 42390
+								},
+								"arktype_aot": {
+									"minified": 8518,
+									"gzip": 3276,
+									"brotli": 2948
+								}
+							}
+						},
+						{
+							"added": "type_json",
+							"scenarios": 4,
+							"roots": 4,
+							"libs": {
+								"fuz_schema": {
+									"minified": 3783,
+									"gzip": 1455,
+									"brotli": 1310
+								},
+								"fuz_schema_compiled": {
+									"minified": 16897,
+									"gzip": 6499,
+									"brotli": 5849
+								},
+								"fuz_schema_aot": {
+									"minified": 5307,
+									"gzip": 2041,
+									"brotli": 1837
+								},
+								"valibot": {
+									"minified": 4287,
+									"gzip": 1649,
+									"brotli": 1484
+								},
+								"zod": {
+									"minified": 26985,
+									"gzip": 10379,
+									"brotli": 9341
+								},
+								"zod_compiled": {
+									"minified": 34047,
+									"gzip": 13095,
+									"brotli": 11786
+								},
+								"zod_mini": {
+									"minified": 8323,
+									"gzip": 3201,
+									"brotli": 2881
+								},
+								"typebox": {
+									"minified": 41109,
+									"gzip": 15811,
+									"brotli": 14230
+								},
+								"valita": {
+									"none": "no_equivalent",
+									"why": "it has no guard of its own: its guard is its parse"
+								},
+								"sury": {
+									"minified": 18915,
+									"gzip": 7275,
+									"brotli": 6548
+								},
+								"arktype": {
+									"minified": 123830,
+									"gzip": 47627,
+									"brotli": 42864
+								},
+								"arktype_aot": {
+									"minified": 12074,
+									"gzip": 4644,
+									"brotli": 4180
+								}
+							}
+						},
+						{
+							"added": "app",
+							"scenarios": 5,
+							"roots": 14,
+							"libs": {
+								"fuz_schema": {
+									"minified": 5403,
+									"gzip": 2078,
+									"brotli": 1870
+								},
+								"fuz_schema_compiled": {
+									"minified": 18517,
+									"gzip": 7122,
+									"brotli": 6410
+								},
+								"fuz_schema_aot": {
+									"minified": 8398,
+									"gzip": 3230,
+									"brotli": 2907
+								},
+								"valibot": {
+									"minified": 5907,
+									"gzip": 2272,
+									"brotli": 2045
+								},
+								"zod": {
+									"minified": 28605,
+									"gzip": 11002,
+									"brotli": 9902
+								},
+								"zod_compiled": {
+									"minified": 35667,
+									"gzip": 13718,
+									"brotli": 12346
+								},
+								"zod_mini": {
+									"minified": 9942,
+									"gzip": 3824,
+									"brotli": 3442
+								},
+								"typebox": {
+									"minified": 42728,
+									"gzip": 16434,
+									"brotli": 14791
+								},
+								"valita": {
+									"none": "no_equivalent",
+									"why": "it has no guard of its own: its guard is its parse"
+								},
+								"sury": {
+									"minified": 20535,
+									"gzip": 7898,
+									"brotli": 7108
+								},
+								"arktype": {
+									"minified": 125450,
+									"gzip": 48250,
+									"brotli": 43425
+								},
+								"arktype_aot": {
+									"minified": 16640,
+									"gzip": 6400,
+									"brotli": 5760
+								}
+							}
+						}
+					]
 				}
 			},
 			"library": {

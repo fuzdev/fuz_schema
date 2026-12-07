@@ -101,7 +101,8 @@ const to_tables = (
 	const columns = to_lib_columns(results.meta.libs);
 	const creation = to_creation_group(results);
 	const guard_size = to_guard_size_group(results);
-	const growth = to_growth_groups(results);
+	const growth = to_growth_groups(results, 'parse');
+	const guard_growth = to_growth_groups(results, 'guard');
 	const types = to_types_group(results);
 	return [
 		...(['gzip', 'brotli', 'minified'] as const).flatMap((measure) => {
@@ -109,7 +110,16 @@ const to_tables = (
 			return group ? [{ name: `size ${measure}`, columns, groups: [group] }] : [];
 		}),
 		...(guard_size ? [{ name: 'size guard', columns, groups: [guard_size] }] : []),
-		...(growth.length ? [{ name: 'size growth', columns, groups: growth }] : []),
+		...(growth ? [{ name: 'size growth', columns, groups: [growth.totals, growth.steps] }] : []),
+		...(guard_growth
+			? [
+					{
+						name: 'size guard growth',
+						columns,
+						groups: [guard_growth.totals, guard_growth.steps]
+					}
+				]
+			: []),
 		{ name: 'time', columns, groups: to_time_groups(results) },
 		{ name: 'cold start', columns, groups: to_coldstart_groups(results) },
 		...(creation ? [{ name: 'creation', columns, groups: [creation] }] : []),

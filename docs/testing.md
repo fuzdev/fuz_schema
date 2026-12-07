@@ -46,8 +46,8 @@ each module, these hold the library to more than its own examples:
   grader's versions would both pay and read as no difference, and that the
   heap does not grow with the count of distinct inputs parsed.
 - **The benchmarks' parity**: `src/test/benchmarks.test.ts` and
-  `src/test/survey.test.ts` hold every library to the same verdict on each
-  input a benchmark times, so the timings compare like with like.
+  `src/test/survey.test.ts` hold every library to the same verdict, output,
+  and count of issues on each input a benchmark times, so the timings compare like with like.
 
 ## The differential
 
@@ -58,7 +58,8 @@ with edges mixed in: inherited and hidden keys, null and class prototypes,
 symbol keys, holes, array subclasses, frozen objects, numbers past `2 ** 53`,
 surrogates, and for a format test, a string Zod and Valibot give one verdict
 on alone. Each case runs through the adapters of the conformance matrix
-and is classified by the tables of `src/test/conformance_tables.ts`:
+and is classified by the tables of `src/test/conformance_tables.ts` and the
+rules of `src/test/differential_rules.ts`:
 
 - **agree**: this library's result is Zod's, and Zod's is Valibot's.
 - **declared**: Zod and Valibot agree, this library doesn't, and the rules
@@ -144,7 +145,8 @@ where `rest` is `object_with_rest`, `refine` and `map` are a `pipe` to a check
 and to a transform, and `default` and `default_fn` are `with_default` and
 `with_default_fn`. `--limit` caps the findings minimized, and `--neither`
 minimizes the cases where this library goes with neither. It exits nonzero
-when `gro check` would fail. The script runs under a 2 GB V8 heap, and where
+on what fails `gro check` in a generated case: an undeclared difference, a
+throw, a broken invariant, or a finding of the format tests. The script runs under a 2 GB V8 heap, and where
 `systemd-run --user` can start a scope, inside one capped at 3 GB of memory
 and no swap, so a runaway case ends the run and not the session: the npm
 script checks for that and runs Node directly otherwise.
@@ -230,7 +232,9 @@ the interpreter's has one (`find_compile_difference` in
   key passes through, a union that fills a key in, `__proto__` keys and an
   entry named so, inherited and non-enumerable keys, class instances, holes,
   `-0` and `NaN`, and the key order of a copy. Every scenario of the
-  benchmarks. Each thing declared to differ from the interpreter, pinned, and
+  benchmarks. Each thing declared to differ from the interpreter, pinned, but
+  the `to_lower_case` a guard leaves out, which only a string too long to
+  lowercase tells and `compile.source.test.ts` holds by its source, and
   the order in which a parse that matches first reads the input's values,
   which is the library's.
 - **`src/test/compile.source.test.ts`** has what a compile reads and emits. A
@@ -238,6 +242,9 @@ the interpreter's has one (`find_compile_difference` in
   text, and the depth it follows a schema to. A hostile key, literal, `one_of`
   value, default, bound, and regex source, each shown to stay data. The
   source of a schema held in many places, which grows by a constant a level.
+  A trailing `to_lower_case` a guard leaves out where a `string` step makes
+  the value a string, and keeps where none does, as the interpreter throws
+  there.
   A kind of the test's own run in place, handed the object and the key by
   the library's rule. The fallback, in a process under
   `--disallow-code-generation-from-strings`, and no fallback for another

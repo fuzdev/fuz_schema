@@ -905,6 +905,14 @@ describe('what has no text is refused, by its kind and where it is', () => {
 			// and each compiles to a runtime guard
 			assert.doesNotThrow(() => compile_guard(schema));
 		}
+		// a default a later step is given says how to write it, and written so it is no refusal
+		assert.throws(
+			() =>
+				to_guard_source(s.pipe(s.with_default(s.array(s.string), []), s.min_length(0)), 'guard'),
+			'put the default outside the `pipe`'
+		);
+		const outside = s.with_default(s.pipe(s.array(s.string), s.min_length(0)), []);
+		assert.include(to_guard_source(outside, 'guard'), 'export');
 	});
 
 	test('what compile_guard refuses is refused the same', () => {

@@ -96,9 +96,9 @@ describe("what qualifies a library's figure is on the page as text, where the fi
 		assert.include(text, 'builds no issues and no output');
 		assert.notInclude(text, '`');
 		assert.include(html, '<code>Check</code>');
+		assert.include(text, 'fuz_schema: parse builds its issues whether or not they are read');
 		// a library with nothing to say of such a figure has no line
 		assert.notInclude(text, 'Valibot:');
-		assert.notInclude(text, 'fuz_schema:');
 		// and with no kind of figure named there is no list at all
 		assert.strictEqual(
 			render(BenchmarksNotes, { props: { columns, about: [] } }).body.includes('<ul'),
@@ -418,9 +418,18 @@ describe('this library in its compiled mode is a column of its own, and reads as
 			text,
 			/This page compares fuz_schema maintainer's with Valibot ?, Zod ?, Zod compiled ?, Zod Mini ?, TypeBox ?, Valita ?, Sury ?, ArkType ?, and ArkType precompiled ?:/
 		);
-		assert.include(
+		// the modes in one sentence, and a space before the next
+		assert.match(
 			text,
-			"fuz_schema compiled maintainer's is fuz_schema in another mode and not another library, a column of its own beside it: what its figures include is under each table."
+			/fuz_schema compiled maintainer's ?and fuz_schema AOT maintainer's ?are fuz_schema in its other modes and not other libraries, each a column of its own: what their figures include is under each table\. The maintainer/
+		);
+		// one mode is said of in the singular
+		const one = render_text(BenchmarksIntro, {
+			columns: columns.filter((column) => column.id !== 'fuz_schema_aot')
+		});
+		assert.match(
+			one,
+			/fuz_schema compiled maintainer's ?is fuz_schema in another mode and not another library, a column of its own beside it: what its figures include is under each table\./
 		);
 		assert.match(
 			text,
@@ -527,17 +536,20 @@ describe('this library in its compiled mode is a column of its own, and reads as
 		const home = to_home(results);
 		assert.match(
 			home,
-			/Against Valibot, Zod, Zod compiled, Zod Mini, TypeBox, Valita, Sury, ArkType, ArkType precompiled, from one run/
+			/Against Valibot, Zod, Zod compiled, Zod Mini, TypeBox, Valita, Sury, ArkType, and ArkType precompiled, from one run/
 		);
-		assert.include(
+		assert.match(
 			home,
-			'fuz_schema compiled is fuz_schema in another mode, and not another library.'
+			/fuz_schema compiled and fuz_schema AOT ?are fuz_schema in its other modes, and not other libraries\./
 		);
 		// each chart has its bar, the label not followed by a note's colon or the intro's
 		// sentence, and the two charts of invalid input, with its issues read and without,
 		// name it once more each, as level with the library as it is imported, which no
 		// ratio marks. No chart marks the maintainer's libraries
-		assert.lengthOf(home.match(/fuz_schema compiled(?!:| is )/g)!, charts.length + 2);
+		assert.lengthOf(
+			home.match(/fuz_schema compiled(?!:| and fuz_schema AOT)/g)!,
+			charts.length + 2
+		);
 		assert.match(
 			home,
 			/Level with each other, their readings overlapping, in whatever order they are drawn: fuz_schema and fuz_schema compiled/
@@ -546,7 +558,7 @@ describe('this library in its compiled mode is a column of its own, and reads as
 		const older = to_home(load_fixture_without_modes());
 		assert.match(
 			older,
-			/Against Valibot, Zod, Zod compiled, Zod Mini, TypeBox, Valita, Sury, ArkType, ArkType precompiled, from one run/
+			/Against Valibot, Zod, Zod compiled, Zod Mini, TypeBox, Valita, Sury, ArkType, and ArkType precompiled, from one run/
 		);
 		assert.notInclude(older, 'another mode');
 		assert.notInclude(older, 'fuz_schema compiled');

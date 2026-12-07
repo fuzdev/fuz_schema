@@ -5,8 +5,7 @@ import {
 	README_CLAIMS_CLOSE,
 	README_CLAIMS_ABOUT_EQUAL,
 	README_CLAIMS_ABOUT_EQUAL_AS_A_GUARD,
-	README_CLAIMS_AOT_ABOUT_EQUAL_AS_A_GUARD,
-	README_CLAIMS_AOT_GROWS_LESS_THAN,
+	README_CLAIMS_AOT_ABOUT_AS_FAST_OR_FASTER,
 	README_CLAIMS_AOT_SUBJECT,
 	README_CLAIMS_COMPILED_FEWER_BYTES_ON_INVALID,
 	README_CLAIMS_COMPILED_STARTS_SLOWER_THAN,
@@ -569,56 +568,40 @@ describe('the claims', () => {
 		}
 	});
 
-	test("each half of the written guards' size claim is read, and a library with no guard by its parse", () => {
+	test("the written guards' size claim reads a library with no guard of its own by its parse", () => {
 		const claim = README_CLAIMS.find((c) =>
 			c.sentence.startsWith('**Written ahead of time, size:**')
 		)!;
-		const others = to_claim_others(claim, load_fixture());
-		// a library with no guard of its own is read by its parse's bundle
-		const parse = load_fixture();
-		assert.ok('none' in to_measured(parse, 'bundle').guards!.all.valita!);
-		to_measured(parse, 'bundle').rows[1]!.libs.valita!.gzip = 1;
-		assert.include(check_readme_claim(claim, parse, others), 'valita');
-		// the schemas of the last scenario made to add more to a library than to the written guards
-		assert.deepStrictEqual(README_CLAIMS_AOT_GROWS_LESS_THAN, ['arktype_aot']);
-		for (const lib of others) {
-			const results = load_fixture();
-			const rows = to_measured(results, 'bundle').growth!.rows;
-			const last = rows.at(-1)!;
-			const ours =
-				last.libs[README_CLAIMS_AOT_SUBJECT]!.gzip -
-				rows.at(-2)!.libs[README_CLAIMS_AOT_SUBJECT]!.gzip;
-			const before = rows.at(-2)!.libs[lib]!.gzip;
-			// one that grows by more made to grow by less, and the rest by more
-			last.libs[lib]!.gzip = README_CLAIMS_AOT_GROWS_LESS_THAN.includes(lib)
-				? before + ours - 1
-				: before + ours + 1;
-			const failure = check_readme_claim(claim, results, others);
-			assert.include(failure, `to ${lib}'s`, lib);
-		}
+		const results = load_fixture();
+		assert.ok('none' in to_measured(results, 'bundle').guards!.all.valita!);
+		to_measured(results, 'bundle').rows[1]!.libs.valita!.gzip = 1;
+		assert.include(check_readme_claim(claim, results), 'valita');
 	});
 
-	test('the written guards are about equal to the library it names for one, and faster than the rest', () => {
+	test('the written guards are about as fast as the libraries it names for that or faster, and faster than the rest', () => {
 		const claim = README_CLAIMS.find((c) =>
 			c.sentence.startsWith('**Written ahead of time, as a guard:**')
 		)!;
-		assert.deepStrictEqual(README_CLAIMS_AOT_ABOUT_EQUAL_AS_A_GUARD, ['sury']);
+		assert.deepStrictEqual(README_CLAIMS_AOT_ABOUT_AS_FAST_OR_FASTER, ['sury', 'arktype_aot']);
 		for (const lib of to_claim_others(claim, load_fixture())) {
-			// made the slower by a little more than the margin: past about equal, and not the faster
-			const results = load_fixture();
+			const about_or_faster = README_CLAIMS_AOT_ABOUT_AS_FAST_OR_FASTER.includes(lib);
+			// made a little faster than the written guards, inside about equal: enough to fail
+			// a claim of faster, and not one of about as fast or faster
+			const near = load_fixture();
+			scale_times(near, 'guard', lib, 1 / 1.15, README_CLAIMS_AOT_SUBJECT);
+			const near_failure = check_readme_claim(claim, near);
+			if (about_or_faster) assert.strictEqual(near_failure, null, lib);
+			else assert.include(near_failure, lib);
+			// made faster past about equal, which fails about as fast or faster too
+			const past = load_fixture();
 			scale_times(
-				results,
+				past,
 				'guard',
 				lib,
-				README_CLAIMS_ABOUT_EQUAL * 1.1,
+				1 / (README_CLAIMS_ABOUT_EQUAL * 1.1),
 				README_CLAIMS_AOT_SUBJECT
 			);
-			const failure = check_readme_claim(claim, results);
-			if (README_CLAIMS_AOT_ABOUT_EQUAL_AS_A_GUARD.includes(lib)) {
-				assert.include(failure, 'not about equal', lib);
-			} else {
-				assert.strictEqual(failure, null, lib);
-			}
+			assert.include(check_readme_claim(claim, past), lib);
 		}
 	});
 

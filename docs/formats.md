@@ -88,7 +88,7 @@ unsigned safe integer in decimal digits`.
 There is no `email` or `url`. An email address has no one grammar, and zod's
 `z.email()` is one of several, so a `regex` of your own says which you mean.
 Zod's `z.url()` trims the text, parses it by WHATWG, and returns it trimmed
-with tabs and newlines removed (`url.href` with `normalize`). A byte scan
+with tabs and newlines removed, or `url.href` with `normalize`. A byte scan
 can't parse by WHATWG, and a format test returns the string given.
 fuz_util's `Url` is a `check` of `URL.canParse`.
 
@@ -119,7 +119,8 @@ valibot both accept it.
 ## How a grammar is held
 
 - **`uuid` reads char codes**, which takes less time than a `RegExp` of its
-  grammar, see [declined.md](declined.md#other-forms-of-the-uuid-test), and `src/test/schema.formats.test.ts` holds it to the grammar
+  grammar, see [declined.md](declined.md#the-format-tests), and
+  `src/test/schema.formats.test.ts` holds it to the grammar
   above with every char at every position of a set of UUIDs, every version
   and variant, and every length around 36. `to_json_schema` writes the grammar as its
   `pattern`.

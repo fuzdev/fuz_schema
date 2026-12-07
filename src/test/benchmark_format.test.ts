@@ -6,12 +6,14 @@ import {
 	format_count,
 	format_date,
 	format_duration,
+	format_list,
 	format_ms,
 	format_ns,
 	format_percent,
 	format_ratio,
 	format_seconds,
 	format_significant,
+	list_separator,
 	to_text_segments
 } from '#routes/docs/benchmarks/benchmark_format.ts';
 
@@ -89,5 +91,20 @@ describe('to_text_segments', () => {
 		]);
 		assert.deepStrictEqual(to_text_segments('plain'), [{ text: 'plain', code: false }]);
 		assert.deepStrictEqual(to_text_segments(''), []);
+	});
+});
+
+describe('format_list', () => {
+	test('joins one, two, and more items as a sentence does', () => {
+		assert.strictEqual(format_list([]), '');
+		assert.strictEqual(format_list(['a']), 'a');
+		assert.strictEqual(format_list(['a', 'b']), 'a and b');
+		assert.strictEqual(format_list(['a', 'b', 'c']), 'a, b, and c');
+		assert.strictEqual(format_list(['a', 'b', 'c', 'd']), 'a, b, c, and d');
+		// the separator a list puts before each item, which a template builds the same list by
+		assert.deepStrictEqual(
+			[0, 1, 2].map((i) => list_separator(i, 3)),
+			['', ', ', ', and ']
+		);
 	});
 });

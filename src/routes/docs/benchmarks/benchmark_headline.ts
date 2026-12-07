@@ -24,7 +24,7 @@ import {
 	TIME_INPUTS,
 	to_coldstart_groups,
 	to_heap_groups,
-	to_section_data,
+	to_guard_only_libs,
 	to_size_group,
 	to_time_groups
 } from './benchmark_sections.ts';
@@ -78,16 +78,7 @@ export const HEADLINE_COLDSTART_FORM = 'bundled';
  */
 export const to_headline_charts = (results: BenchmarkResults): Array<HeadlineChart> => {
 	const all = results.meta.libs.map((lib) => lib.id);
-	// a library with no parse: every cell of a parse it has says it has no equivalent
-	const parses = to_section_data(results, 'run')?.rows.filter((row) => row.input !== 'guard') ?? [];
-	const guard_only = all.filter(
-		(id) =>
-			parses.length > 0 &&
-			parses.every((row) => {
-				const cell = row.libs[id];
-				return cell !== undefined && 'none' in cell && cell.none === 'no_equivalent';
-			})
-	);
+	const guard_only = to_guard_only_libs(results);
 	// every chart draws these, and a guard's every library
 	const columns = all.filter((id) => !guard_only.includes(id));
 	const charts: Array<HeadlineChart> = [];
