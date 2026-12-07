@@ -999,7 +999,7 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 			}
 			default: {
 				// a pipe, or an action that makes a value, alone
-				if (may_change(schema)) return emit_out(schema, v, key, bail)[0];
+				if (may_change(schema)) return emit_out(schema, v, key, bail, true)[0];
 				const steps = steps_of(schema);
 				const starts_optional = kind_of(steps[0]!) === 'optional';
 				const code = steps
@@ -1051,6 +1051,22 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 		];
 	};
 
+	// How many of a pipe's steps a guard runs, whose output nothing reads: all
+	// but the `to_lower_case` steps it ends with, where a `string` step before
+	// them, with no step between that changes the value, makes the value a
+	// string, on which `toLowerCase` can't throw. Elsewhere the library's
+	// `run` throws where the value is no string, so the step is kept
+	const unread_lower_case = (steps: Array<AnySchema>): number => {
+		let ran = steps.length;
+		while (ran && kind_of(steps[ran - 1]!) === 'to_lower_case') ran--;
+		for (let i = ran; i--;) {
+			const kind = kind_of(steps[i]!);
+			if (kind === 'string') return ran;
+			if (kind !== 'to_lower_case' && may_change(steps[i]!)) break;
+		}
+		return steps.length;
+	};
+
 	// Statements that run `bail` where `v` fails `schema` and otherwise leave
 	// its output in the variable they name: `v` itself where nothing under the
 	// schema can change a value, which is the guard's code, and else a copy
@@ -1059,7 +1075,8 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 		schema: AnySchema,
 		v: string,
 		key: Key | null,
-		bail: string
+		bail: string,
+		discard = false
 	): [code: string, out: string] => {
 		if (!may_change(schema)) return [emit(schema, v, key, bail), v];
 		const kind = kind_of(schema);
@@ -1173,9 +1190,11 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 			case 'transform': {
 				const steps = steps_of(schema);
 				const starts_optional = kind === 'pipe' && kind_of(steps[0]!) === 'optional';
+				const ran = discard ? unread_lower_case(steps) : steps.length;
 				let code = '';
 				let current = v;
 				steps.forEach((step, i) => {
+					if (i >= ran) return;
 					const t = fresh();
 					const of_step = kind_of(step);
 					emitting = step;

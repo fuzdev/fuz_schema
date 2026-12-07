@@ -316,6 +316,63 @@ describe('what a compile reads and what it refuses', () => {
 		const twice = source_of(() => compile_guard(s.object({ a: inner, c: s.array(inner) })));
 		assert.strictEqual(twice.split('function _').length - 1, 1);
 	});
+
+	test('a guard runs no to_lower_case it ends with where a string step makes the value a string', () => {
+		const lowered = s.pipe(s.string, s.min_length(1), s.to_lower_case);
+		assert.notInclude(
+			source_of(() => compile_guard(lowered)),
+			'toLowerCase'
+		);
+		assert.notInclude(
+			source_of(() => compile_guard(s.object({ e: lowered }))),
+			'toLowerCase'
+		);
+		// a parse reads the output, and a later step reads the lowercase
+		assert.include(
+			source_of(() => compile_parse(lowered)),
+			'toLowerCase'
+		);
+		const read_after = s.pipe(s.string, s.to_lower_case, s.min_length(2));
+		assert.include(
+			source_of(() => compile_guard(read_after)),
+			'toLowerCase'
+		);
+		// no string step before it, or one that changes the value between: the
+		// library's run throws on a value that is no string, so the step is kept
+		const unproven = [
+			s.to_lower_case,
+			s.pipe(s.unknown, s.to_lower_case as any),
+			s.pipe(s.optional(s.string), s.to_lower_case as any),
+			// a step whose own kind changes nothing, holding one that does
+			s.pipe(s.string, s.optional(s.transform(() => 42)) as any, s.to_lower_case as any),
+			s.pipe(
+				s.string,
+				s.transform((value: string) => value),
+				s.to_lower_case
+			)
+		];
+		for (const schema of unproven) {
+			assert.include(
+				source_of(() => compile_guard(schema)),
+				'toLowerCase'
+			);
+			const guard = compile_guard(schema);
+			for (const value of ['Ab', 42, undefined]) {
+				let expected: unknown, actual: unknown;
+				try {
+					expected = s.is(schema, value);
+				} catch (error) {
+					expected = (error as Error).constructor;
+				}
+				try {
+					actual = guard(value);
+				} catch (error) {
+					actual = (error as Error).constructor;
+				}
+				assert.strictEqual(actual, expected);
+			}
+		}
+	});
 });
 
 describe('emitted source is built from safe parts', () => {
