@@ -316,16 +316,18 @@ export const to_guard_only_libs = (results: BenchmarkResults): Array<string> => 
 };
 
 /**
- * The four questions a scenario is timed on, with how the page names each.
- * `invalid` reads only whether the parse failed, and `issues` the list of
- * issues too, which a library that works them out when they are read has not
- * built until then.
+ * The four questions a scenario is timed on, with how the page names each, in
+ * the order the pages draw them: the two parses that find everything, then
+ * the two that answer only whether the input matches. `issues` reads the list
+ * of issues of a parse that failed, and `invalid` only whether it failed,
+ * which a library that works its issues out when they are read has built
+ * none of by then.
  */
 export const TIME_INPUTS = [
 	{ id: 'valid', label: 'Parsing valid input' },
-	{ id: 'invalid', label: 'Rejecting invalid input' },
-	{ id: 'guard', label: 'Answering only whether it matches' },
-	{ id: 'issues', label: 'Rejecting invalid input and reading its issues' }
+	{ id: 'issues', label: 'Rejecting invalid input, issues read' },
+	{ id: 'invalid', label: 'Rejecting invalid input, issues unread' },
+	{ id: 'guard', label: 'Answering only whether it matches' }
 ] as const;
 export type TimeInput = (typeof TIME_INPUTS)[number]['id'];
 

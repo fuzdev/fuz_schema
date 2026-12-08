@@ -335,11 +335,12 @@
 					<li>A root <code>z.compile</code> hands back uncompiled reads <em>not compiled</em>.</li>
 					{#if run?.rows.some((row) => row.input === 'issues')}
 						<li>
-							A row of invalid input reads only whether the parse failed, which is what a caller
-							that branches on it pays. A library that works its issues out when they are read has
-							built none by then. The last group is the same parse with its issues counted, so each
-							library has found every failure and where it is. The text of an issue is not in the
-							count: some libraries write it in the parse, and the rest when it is asked for.
+							The invalid input is timed twice. With its issues read and counted, each library has
+							found every failure and where it is. The text of an issue is not in the count: some
+							libraries write it in the parse, and the rest when it is asked for. With its issues
+							unread, a row reads only whether the parse failed, which is what a caller that
+							branches on it pays, and a library that works its issues out when they are read has
+							built none by then.
 						</li>
 					{/if}
 					{#if run}

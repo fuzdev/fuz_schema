@@ -86,7 +86,7 @@
 						"about": [
 							"invalid"
 						],
-						"text": "`parse` builds its issues whether or not they are read: a caller that wants only whether a value matches uses `is`, which builds none."
+						"text": "`parse` builds its issues in the walk that gives its verdict, whether or not they are read. Working them out when they are read, which lets ArkType and Valita refuse faster here, was declined so that the verdict and the issues always agree, callers that report them pay for one walk, and failed results hold nothing of the input. Callers that only branch on the verdict use `is`, which builds none, so refusals whose issues go unread are not the common use of `parse`."
 					}
 				],
 				"off_scale": [],

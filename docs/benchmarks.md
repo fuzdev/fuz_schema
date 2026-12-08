@@ -1036,8 +1036,10 @@ Each was checked against the installed library's source:
   of its count. So the rows are level on finding the failures, and a caller
   that prints them pays for the text on top in the libraries that left it.
   This library's row of invalid input is `parse`, which builds its issues
-  whether or not they are read: `is` builds none and stops at the first
-  failure, and is timed on the valid input alone, in the guard rows.
+  whether or not they are read, for the reasons
+  [declined.md](declined.md#when-issues-are-built) gives: `is` builds none
+  and stops at the first failure, and is timed on the valid input alone, in
+  the guard rows.
 - **ArkType's rows are generated code in either mode.** As it is imported a
   `type` compiles its definition with `new Function` when it is made, and its
   bundles carry its parser of definitions and that compiler. `arktype_aot` is

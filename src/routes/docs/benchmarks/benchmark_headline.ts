@@ -56,13 +56,14 @@ const HEADLINE_COLDSTART_FORM = 'bundled';
 
 /**
  * The headline figures: the bundle of every scenario gzipped, parse time on
- * valid input, on invalid input, and as a guard, the cold start of a bundled
- * entry to its first parse, the memory held after one schema, and what each
- * further schema adds to it. Memory is two figures, as the first is mostly a
- * library's own code, paid once, and the second is what an app of many
- * schemas pays for each. Each timed one is a geometric mean over the rows
- * every library has a figure of, and its note says how many of how many. A
- * figure the file holds no number for is left out.
+ * valid input, on invalid input with its issues read and unread, and as a
+ * guard, the cold start of a bundled entry to its first parse, the memory
+ * held after one schema, and what each further schema adds to it. Memory is
+ * two figures, as the first is mostly a library's own code, paid once, and
+ * the second is what an app of many schemas pays for each. Each timed one is
+ * a geometric mean over the rows every library has a figure of, and its note
+ * says how many of how many. A figure the file holds no number for is left
+ * out.
  *
  * The landing page draws every one but the memory per further schema. About
  * a kilobyte of each of its figures is the method's, the same for every

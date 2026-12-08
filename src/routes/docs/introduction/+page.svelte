@@ -17,9 +17,11 @@
 	<section>
 		<p>
 			fuz_schema is a schema validation library for TypeScript and JS. It takes
-			<a href="https://valibot.dev/">Valibot</a>'s approach, a tree-shakeable function per schema
-			and <code>pipe</code> for refinement, and pushes it further on bundle size, startup, memory,
-			and speed, with simpler internals. It's pre-1.0; feedback is welcome in the
+			<a href="https://valibot.dev/">Valibot</a>'s approach, with a tree-shakeable function per
+			schema and <code>pipe</code> for refinement, and pushes it further on bundle size, startup,
+			memory, and speed, with simpler internals. It's pre-1.0: its API still changes, in minor
+			releases, and the README's <a href="https://github.com/fuzdev/fuz_schema#status">Status</a>
+			lists what it lacks. Feedback is welcome in the
 			<a href="https://github.com/fuzdev/fuz_schema/issues">issues</a> and
 			<a href="https://github.com/fuzdev/fuz_schema/discussions">discussions</a>.
 		</p>

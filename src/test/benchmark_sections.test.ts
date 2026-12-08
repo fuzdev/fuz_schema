@@ -240,10 +240,10 @@ describe('to_time_groups', () => {
 	const results = load_fixture();
 	const groups = to_time_groups(results);
 
-	test('a group for valid input, invalid input, the guard, and the issues read, each led by its mean', () => {
+	test('a group for valid input, the issues read, invalid input, and the guard, each led by its mean', () => {
 		assert.deepStrictEqual(
 			groups.map((group) => group.key),
-			['time:valid', 'time:invalid', 'time:guard', 'time:issues']
+			['time:valid', 'time:issues', 'time:invalid', 'time:guard']
 		);
 		for (const group of groups) assert.strictEqual(group.rows[0]!.kind, 'summary');
 	});

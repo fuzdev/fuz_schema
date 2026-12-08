@@ -105,7 +105,7 @@ describe("what qualifies a library's figure is on the page as text, where the fi
 		assert.include(text, 'builds no issues and no output');
 		assert.notInclude(text, '`');
 		assert.include(html, '<code>Check</code>');
-		assert.include(text, 'fuz_schema: parse builds its issues whether or not they are read');
+		assert.include(text, 'fuz_schema: parse builds its issues in the walk that gives its verdict');
 		// a library with nothing to say of such a figure has no line
 		assert.notInclude(text, 'Valibot:');
 		// and with no kind of figure named there is no list at all
@@ -154,7 +154,7 @@ describe("what qualifies a library's figure is on the page as text, where the fi
 	});
 
 	test('an invalid parse says compiled Zod falls back to the regular parser, and TypeBox builds no issues', () => {
-		const text = to_chart_text('Rejecting invalid input');
+		const text = to_chart_text('Rejecting invalid input, issues unread');
 		assert.include(
 			text,
 			"Zod compiled: Each root through z.compile , which hands an invalid input to Zod's regular parser"
@@ -199,7 +199,7 @@ describe("what qualifies a library's figure is on the page as text, where the fi
 				}
 			}
 		});
-		assert.include(home, 'Rejecting invalid input');
+		assert.include(home, 'Rejecting invalid input, issues unread');
 		// memory per further schema is the benchmarks page's alone
 		assert.include(home, 'Memory held');
 		assert.notInclude(home, 'Memory per further schema');
@@ -488,7 +488,7 @@ describe('this library in its compiled mode is a column of its own, and reads as
 			'fuz_schema compiled: Each schema through compile_parse , whose compiled code builds what parse returns for a valid input: the input itself where nothing changed.'
 		);
 		// a parse of invalid input is the interpreter's
-		const invalid = to_chart_text('Rejecting invalid input');
+		const invalid = to_chart_text('Rejecting invalid input, issues unread');
 		assert.include(
 			invalid,
 			"fuz_schema compiled: Compiled code builds no issue: an invalid input is handed to parse , so a figure is the interpreter's parse after the compiled code has run to its first failure."

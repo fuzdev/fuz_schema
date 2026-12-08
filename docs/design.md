@@ -655,6 +655,12 @@ An issue is `{kind, expected, received, path, message}`, built in one place,
 `fail`, so every issue is the same five fields in the same order. `format_issue`
 derives text and is only bundled when used. There is no message registry.
 
+- **Issues are built in the walk that gives the verdict**, whether or not
+  they are read, so the verdict and the issues always agree, a caller that
+  reads them pays for one walk, and a failed result holds nothing of the
+  input. `is` builds none. Working them out when they are read, as ArkType
+  and Valita do, was declined, see
+  [declined.md](declined.md#when-issues-are-built).
 - **An issue holds no value.** `received` is the type of the value that failed:
   `'null'`, `'array'`, or its `typeof`, but a number that isn't finite is
   `'NaN'`, `'Infinity'`, or `'-Infinity'`. Nothing reachable from an issue, a

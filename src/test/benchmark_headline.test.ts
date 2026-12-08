@@ -32,9 +32,9 @@ describe('to_headline_charts', () => {
 		assert.deepStrictEqual(to_titles(charts), [
 			'Bundle size',
 			'Parsing valid input',
-			'Rejecting invalid input',
+			'Rejecting invalid input, issues read',
+			'Rejecting invalid input, issues unread',
 			'Answering only whether it matches',
-			'Rejecting invalid input and reading its issues',
 			'Cold start',
 			'Memory held',
 			'Memory per further schema'
@@ -84,7 +84,7 @@ describe('to_headline_charts', () => {
 		const columns = results.meta.libs.map((lib) => lib.id);
 		for (const title of [
 			'Parsing valid input',
-			'Rejecting invalid input',
+			'Rejecting invalid input, issues unread',
 			'Answering only whether it matches',
 			'Cold start'
 		]) {
@@ -184,9 +184,9 @@ describe('to_headline_charts', () => {
 		assert.deepStrictEqual(about, {
 			'Bundle size': ['bundle'],
 			'Parsing valid input': ['valid'],
-			'Rejecting invalid input': ['invalid'],
+			'Rejecting invalid input, issues read': ['issues'],
+			'Rejecting invalid input, issues unread': ['invalid'],
 			'Answering only whether it matches': ['guard'],
-			'Rejecting invalid input and reading its issues': ['issues'],
 			'Cold start': ['coldstart'],
 			'Memory held': ['heap'],
 			'Memory per further schema': ['heap']
