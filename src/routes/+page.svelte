@@ -52,7 +52,7 @@
 			<a href="https://github.com/fuzdev/fuz_schema/discussions">discussions</a>.
 		</p>
 		<p>
-			For now this site has only benchmarks and the generated API reference. For usage docs, see the
+			For now this site has only benchmarks and the generated API reference. Usage docs are in the
 			<a href="https://github.com/fuzdev/fuz_schema#readme">README</a>.
 		</p>
 		<div class="box mt_xl3">
@@ -72,26 +72,23 @@
 					benchmarks.columns.filter((column) => !column.by_maintainer).map((column) => column.label)
 				)}.
 				{#if modes.length}
-					{format_list(modes.map(({ column }) => column.label))}
-					{modes.length === 1
-						? `is ${modes[0]!.of.label} in another mode, and not another library.`
-						: `are ${modes[0]!.of.label} in its other modes, and not other libraries.`}
+					fuz_schema offers opt-in compiled and AOT modes.
 				{/if}
 				Each heading links to the rows behind its figure, and
 				<a href={resolve('/docs/benchmarks')}>the benchmarks page</a> says how each was measured.
 			</p>
 			<p>
-				The charts set every library side by side. How a library runs a schema decides which figures
-				are like for like:
+				The charts set every library side by side. Only libraries that run a schema the same way
+				compare like for like:
 			</p>
 			<BenchmarksKinds columns={benchmarks.columns} />
 			<p>
 				{#if tiered}
 					The charts stripe the row of a compiled library, AOT or not.
 				{/if}
-				Each chart's footer says what qualifies that chart alone, and
-				<a href="#the-libraries">the table under the charts</a> says what qualifies a library's
-				figures in more than one.
+				Each chart's footer notes what applies to that chart, and
+				<a href="#the-libraries">the table under the charts</a> notes what applies to a library
+				across charts.
 			</p>
 			<div class="benchmarks-charts">
 				{#each benchmarks.charts as chart (chart.row.key)}
@@ -112,7 +109,7 @@
 				<thead>
 					<tr>
 						<th scope="col">library</th>
-						<th scope="col">what was measured, and what qualifies it in more than one chart</th>
+						<th scope="col">notes</th>
 					</tr>
 				</thead>
 				<tbody>

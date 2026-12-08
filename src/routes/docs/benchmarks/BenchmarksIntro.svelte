@@ -18,8 +18,6 @@
 	// such mode names none.
 	const maintained = $derived(to_maintained_columns(columns));
 	const compared = $derived(columns.filter((column) => !column.by_maintainer));
-	// the library the modes are of, which is the maintainer's one library
-	const of = $derived(maintained.modes[0]?.of.label);
 </script>
 
 <p>
@@ -33,12 +31,8 @@
 	{/each}: the bytes each ships, how long a parse takes, what a fresh process pays before its first
 	parse, what stays in memory, and what the types cost the compiler.
 	{#if maintained.modes.length}
-		{#each maintained.modes as { column }, i (column.id)}
-			{list_separator(i, maintained.modes.length)}<BenchmarksLabel {column} />
-		{/each}
-		{maintained.modes.length === 1
-			? `is ${of} in another mode and not another library, a column of its own beside it: what its figures include is under each table.`
-			: `are ${of} in its other modes and not other libraries, each a column of its own: what their figures include is under each table.`}
+		fuz_schema offers opt-in compiled and AOT modes, each a column of its own, and the notes under
+		each table say what their figures include.
 	{/if}
 	The maintainer of these benchmarks also maintains
 	{#each maintained.libs as column, i (column.id)}{i === 0 ? '' : ' and '}{column.label}{/each}, so

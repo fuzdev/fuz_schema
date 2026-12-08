@@ -455,15 +455,7 @@ describe('this library in its compiled mode is a column of its own, and reads as
 		// the modes in one sentence, and a space before the next
 		assert.match(
 			text,
-			/fuz_schema compiled maintainer's ?and fuz_schema AOT maintainer's ?are fuz_schema in its other modes and not other libraries, each a column of its own: what their figures include is under each table\. The maintainer/
-		);
-		// one mode is said of in the singular
-		const one = render_text(BenchmarksIntro, {
-			columns: columns.filter((column) => column.id !== 'fuz_schema_aot')
-		});
-		assert.match(
-			one,
-			/fuz_schema compiled maintainer's ?is fuz_schema in another mode and not another library, a column of its own beside it: what its figures include is under each table\./
+			/fuz_schema offers opt-in compiled and AOT modes, each a column of its own, and the notes under each table say what their figures include\. The maintainer/
 		);
 		assert.match(
 			text,
@@ -484,7 +476,7 @@ describe('this library in its compiled mode is a column of its own, and reads as
 			text,
 			/also maintains fuz_schema ?, so that library is marked wherever it is named ?, and/
 		);
-		assert.notInclude(text, 'another mode');
+		assert.notInclude(text, 'opt-in');
 		assert.notInclude(text, 'in each mode');
 		assert.notInclude(text, 'fuz_schema compiled');
 	});
@@ -570,10 +562,7 @@ describe('this library in its compiled mode is a column of its own, and reads as
 			home,
 			/The benchmark compares fuz_schema with Valibot, Zod, Zod compiled, Zod Mini, TypeBox, Valita, Sury, ArkType, and ArkType AOT\./
 		);
-		assert.match(
-			home,
-			/fuz_schema compiled and fuz_schema AOT ?are fuz_schema in its other modes, and not other libraries\./
-		);
+		assert.match(home, /fuz_schema offers opt-in compiled and AOT modes\./);
 		// each chart has its bar, the label not followed by a note's colon or the intro's
 		// sentence, and the two charts of invalid input, with its issues read and without,
 		// name it once more each, as level with the library as it is imported, which no

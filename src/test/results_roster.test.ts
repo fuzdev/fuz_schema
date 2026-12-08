@@ -290,8 +290,14 @@ describe('each kind of file renders', () => {
 				component: BenchmarksProvenance,
 				props: { results }
 			});
-			for (const text of [home, intro, summary, provenance]) {
+			// the landing page and the introduction say the modes are offered, and the others name them
+			for (const text of [home, intro]) {
+				assert.strictEqual(text.includes('offers opt-in compiled and AOT modes'), has_compiled);
+			}
+			for (const text of [summary, provenance]) {
 				assert.strictEqual(text.includes(COMPILED_LABEL), has_compiled);
+			}
+			for (const text of [home, intro, summary, provenance]) {
 				assert.notInclude(text, 'undefined');
 			}
 			// what the page compares is this library with the others, in either kind of file

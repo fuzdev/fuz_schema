@@ -146,16 +146,14 @@
 	{:else}
 		<section>
 			<BenchmarksIntro {columns} />
-			<p>
-				The tables set every library side by side, and the libraries differ in how each runs a
-				schema:
-			</p>
+			<p>The libraries differ in how each runs a schema:</p>
 			<BenchmarksKinds {columns} />
 			<p>
-				A figure is like for like with those of its kind, and the notes under each table say what
-				else qualifies one. A section opens with its summary as charts, the landing page's among
-				them, each a geometric mean over rows of the tables under it or the bundle of every
-				scenario{#if tiered}, and a chart stripes the row of a compiled library, AOT or not{/if}.
+				Compare a figure with those of its kind; the notes under each table say what else applies.
+				Each section opens with summary charts, each a geometric mean over the rows of the tables
+				under it or the bundle of every scenario{#if tiered}
+					, and a chart stripes the row of a compiled library, AOT or not
+				{/if}.
 			</p>
 			<p>
 				Every figure here is rendered from one results file, of one run. Each number has its ratio
@@ -190,8 +188,8 @@
 			<TomeSectionHeader text={TITLES.size} />
 			{@render section_charts('size')}
 			<p>
-				What each library adds to a page that validates one thing: an entry that imports one
-				scenario's schema and calls it, bundled and
+				Each figure is what a library adds to a page that validates one thing: an entry that imports
+				one scenario's schema and calls it, bundled and
 				minified{results.meta.tools.rolldown ? ` by Rolldown ${results.meta.tools.rolldown}` : ''},
 				then compressed. These are bytes, so they are exact: the same sources, bundler, and zlib
 				give the same figures on any machine.
@@ -229,12 +227,11 @@
 			{/if}
 			{#if growth}
 				<p>
-					How a bundle grows with what it holds: every scenario up to a row's in one bundle, a
-					scenario more each row, in the same order for every library. A library's own code is paid
-					once, and each schema adds its definition, or the code written for it where a library
-					writes code ahead of time, so the lines cross where one grows faster than another. A row's
-					scenario is a kind of schema of its own, so what it adds is that kind's cost in that
-					place.
+					This table shows how a bundle grows: each row bundles every scenario up to its own, one
+					more each row, in the same order for every library. A library's own code is paid once, and
+					each schema adds its definition, or the code written for it where a library writes code
+					ahead of time, so the lines cross where one grows faster than another. A row's scenario is
+					a kind of schema of its own, so what it adds is that kind's cost in that place.
 				</p>
 				<BenchmarksTable
 					columns={growth_columns}
@@ -363,11 +360,11 @@
 			<TomeSectionHeader text={TITLES.coldstart} />
 			{@render section_charts('coldstart')}
 			<p>
-				What a fresh Node process pays before it has validated anything: one process a sample, in
-				stages that each include the ones before, timed inside the process from its module's first
-				line{#if coldstart}, as the median of {coldstart.samples} samples{/if}. A bundled entry is
-				the minified chunk a bundler makes of one scenario, and an unbundled one imports the package
-				from <code>node_modules</code>, as a server without a bundler does.
+				Cold start is what a fresh Node process pays before it validates anything: one process a
+				sample, in stages that each include the ones before, timed inside the process from its
+				module's first line{#if coldstart}, as the median of {coldstart.samples} samples{/if}. A
+				bundled entry is the minified chunk a bundler makes of one scenario, and an unbundled one
+				imports the package from <code>node_modules</code>, as a server without a bundler does.
 			</p>
 			<BenchmarksTable
 				columns={parse_columns}
@@ -418,14 +415,13 @@
 						without comparing them.
 					</li>
 					<li>
-						Creation builds the scenario's schema with one more optional key each time, named for
-						the build, so no two builds are of one definition, as no two schemas of an app are. A
-						library that keeps the schema of a definition builds each, and so does one that makes
-						code. The definitions differ by that key alone, so what a library or the engine shares
-						between schemas that are nearly alike is still shared, and an app's schemas differ by
-						more. <code>string</code> and <code>union</code> have no object to add a key to, and are
-						one definition built again and again. A library built ahead of time builds no schema as
-						the program runs, so it has no figure: its cold start pays for what its module makes.
+						Each build adds one more optional key to the scenario's schema, named for the build, so
+						every build is a distinct definition, as an app's schemas are, and no library can reuse
+						an earlier one. The definitions differ by that key alone, so a library or the engine
+						still shares what nearly alike schemas share, where an app's schemas differ by more.
+						<code>string</code> and <code>union</code> have no object to add a key to, so they build
+						one definition again and again. A library built ahead of time builds no schema as the
+						program runs, so it has no figure: its cold start pays for what its module makes.
 					</li>
 				</ul>
 			</aside>
@@ -435,13 +431,13 @@
 			<TomeSectionHeader text={TITLES.memory} />
 			{@render section_charts('memory')}
 			<p>
-				What a parse allocates, and what a library still holds once its schemas are built.
-				Allocation is the growth of V8's heap across a sample of calls, with no collection forced.
-				It is exact for the code the engine runs when it is sampled, which each process settles, not
-				always the same way: a row can settle at one of a few figures, tens of bytes to a couple of
-				kilobytes apart, each process at one of them. So each library is measured in fresh
-				processes{#if allocations}, {allocations.processes} of them{/if}, and a figure is their
-				median.
+				These measure what a parse allocates, and what a library still holds once its schemas are
+				built. Allocation is the growth of V8's heap across a sample of calls, with no collection
+				forced. It is exact for the code the engine runs when it is sampled, which each process
+				settles, not always the same way: a row can settle at one of a few figures, tens of bytes to
+				a couple of kilobytes apart, each process at one of them. So each library is measured in
+				fresh processes{#if allocations}, {allocations.processes} of them{/if}, and a figure is
+				their median.
 			</p>
 			<BenchmarksTable
 				columns={parse_columns}
@@ -467,9 +463,8 @@
 				label="Retained heap by scenario and library"
 				about={['heap']}
 			>
-				Bytes held, in decimal units, where the script prints its own in units of 1,024. The first
-				group carries each library's own fixed memory, and the second is what an app that defines
-				many schemas pays for each. A total is compared with
+				Bytes held. The first group carries each library's own fixed memory, and the second is what
+				an app that defines many schemas pays for each. A total is compared with
 				{format_bytes(HEAP_TOTAL_TOLERANCE_BYTES)} either side of it and a figure per further schema
 				with {format_bytes(HEAP_FURTHER_TOLERANCE_BYTES)}, what each repeats to.
 			</BenchmarksTable>
@@ -480,20 +475,19 @@
 						A row with a zero in it has no ratios: nothing is a multiple of zero. A zero is a call
 						that allocated nothing, as a check that builds no output can.
 					</li>
-					<li>Where a library returns a copy of its input, the copy is in its bytes.</li>
+					<li>A library that returns a copy of its input counts the copy in its bytes.</li>
 					<li>
 						Every further schema is the scenario's with one more optional key, named for its place,
-						so each is a definition of its own, as an app's schemas are, and a library that keeps
-						the schema of a definition holds every one. They differ by that key alone: what a
-						library or the engine shares between schemas that are nearly alike is still shared,
-						where an app's schemas differ by more. The key, and the shapes the engine holds for an
-						object that shares no key's place with another, are about a kilobyte of every figure,
-						the same for every library, so the ratios are narrower than of the schemas alone. A
-						figure has the schema's bytecode and machine code in it, which the group under it shows
-						alone: next to nothing for a library that interprets, and much of what a further schema
-						costs one that compiles it or ships its code. Each schema has parsed once, so code the
-						engine makes for one parsed many times is not in it. A library built ahead of time has
-						each definition written out, in a bundle built for the count.
+						so each is a distinct definition, as an app's schemas are. They differ by that key
+						alone, so a library or the engine still shares what nearly alike schemas share, where an
+						app's schemas differ by more. The key, and the shapes the engine makes for an object
+						that shares no key's place with another, add about a kilobyte to every figure, the same
+						for every library, which narrows the ratios. A figure includes the schema's bytecode and
+						machine code, which the group under it shows alone: next to nothing for a library that
+						interprets, and much of what a further schema costs one that compiles it or ships its
+						code. Each schema has parsed once, so a figure leaves out the code the engine makes for
+						a schema parsed many times. A library built ahead of time has each definition written
+						out, in a bundle built for the count.
 					</li>
 				</ul>
 			</aside>
@@ -502,7 +496,7 @@
 		<TomeSection>
 			<TomeSectionHeader text={TITLES.types} />
 			<p>
-				What each library's types cost the TypeScript
+				This measures what each library's types cost the TypeScript
 				checker{results.meta.tools.typescript ? ` (${results.meta.tools.typescript})` : ''}:
 				<code>tsc</code> over one module of every scenario, and over a file that reads properties of
 				the types the schemas infer, as a consumer's code does. Instantiations are the same on every
@@ -529,8 +523,8 @@
 		<TomeSection>
 			<TomeSectionHeader text={TITLES.survey} />
 			<p>
-				The scenarios give a library one figure for a match and one for a miss, on a few schemas,
-				and a library that is ahead on one kind of work can hide in them. The survey times many
+				The scenarios give each library one figure for a match and one for a miss, on a few schemas,
+				which can hide a library that is ahead or behind on one kind of work. The survey times many
 				small shapes, a row for each input of each, and summarizes them by what a parse does.
 			</p>
 			{#if survey && survey_columns.length}
@@ -641,15 +635,15 @@
 				</li>
 				<li>
 					<strong>Times are one machine's.</strong> They come from the machine named above, on one
-					version of Node, with nothing pinned or isolated: what it was doing as the run started and
-					ended is above. Compare the ratios between libraries before the absolute times, and read a
-					gap against the spreads beside it: one inside them is not a finding, and one just outside
-					is not much of one.
+					version of Node, with nothing pinned or isolated; the provenance above shows its state as
+					the run started and ended. Compare the ratios between libraries before the absolute times,
+					and read a gap against the spreads beside it: one inside them is not a finding, and one
+					just outside is not much of one.
 				</li>
 				<li>
-					<strong>A process holds one library.</strong> What a library takes depends on what its
-					process ran before, so no two share one, and a figure is what a library takes with the
-					engine's attention to itself.
+					<strong>A process holds one library.</strong> A library's figures depend on what its
+					process ran before, so each library runs in a process of its own, and each figure is what
+					a library takes with the engine's attention to itself.
 				</li>
 				<li>
 					<strong>The scenarios are few and small</strong>, and all but one are synthetic. A test

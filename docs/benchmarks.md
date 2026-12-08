@@ -651,7 +651,7 @@ one process, `timing_job.ts` is what those two share, and `timing.ts` is the
 loops a function is called and timed from. `run_rows.ts`, `harvest_sets.ts`,
 and `survey_rows.ts` are what a process loads its rows through.
 
-- **A process holds one library.** What a library takes depends on what its
+- **A process holds one library.** A library's figures depend on what its
   process ran before. Call sites that two libraries reach have seen both, the
   engine sizes the young generation from what was allocated lately, an input
   one library left as a slower kind of object is slower for the next, and
@@ -816,14 +816,22 @@ published run.
 - **The README's claims are held to the file**: each comparative sentence of
   its opening is a row of `README_CLAIMS`
   (`src/test/readme_claims.ts`), with a predicate over a results file that
-  reads a difference as the page does, see the README. The claims are like
+  reads a difference as the page does. The claims are like
   for like: this library as it is imported against the libraries that
   interpret a schema, its compiled mode against those that compile one,
   its AOT guards against every library's guard, and
   then where any is behind. A library added to the roster is placed in one
-  of the two tiers, or the test fails. A close call is given no direction:
-  two libraries whose geometric means are within a quarter of each other are
-  called about equal, whichever is ahead.
+  of the two tiers, or the test fails. A claim of bundle size, cold start, or
+  memory held holds on every scenario, and a claim of speed is of a geometric
+  mean of two libraries over the scenarios both have a figure of:
+  `z.compile` hands the recursive scenario, `type_json`, back uncompiled, so
+  compiled Zod has no figure of it. A scenario where either library's time
+  is mostly the cost of the call is left out of the mean. The page's means
+  are of every library it shows, over the scenarios all of them have, and
+  count `type_json` for compiled Zod at Zod's time, which is what runs there,
+  so a mean on the page can differ from the one a claim reads. A close call
+  is given no direction: two libraries whose geometric means are within a
+  quarter of each other are called about equal, whichever is ahead.
 
 ### The headline charts
 

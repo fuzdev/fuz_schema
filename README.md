@@ -30,10 +30,10 @@ if (result.ok) result.value;
 else result.issues; // [{kind, expected, received, path, message}]
 ```
 
-It is measured like with like, in each of its three modes:
-as it is imported against the libraries that interpret a schema,
-compiled, by its opt-in [`compile.ts`](#compiling-a-schema), against those that compile one to code,
-and an AOT guard, which `compile.ts` writes as the program is built, against every library's guard.
+The benchmarks compare it like for like in each of its three modes:
+interpreted, as it is imported, against the libraries that interpret a schema;
+compiled, by its opt-in [`compile.ts`](#compiling-a-schema), against those that compile one to code;
+and AOT, a guard `compile.ts` writes as the program is built, against every library's guard.
 [Measurements](#measurements) says which library is which.
 
 <!-- claims: each bullet is held to results/latest.json by src/test/readme_measurements.test.ts -->
@@ -51,7 +51,7 @@ and an AOT guard, which `compile.ts` writes as the program is built, against eve
 
 <!-- /claims -->
 
-A test holds each claim to the published benchmark run, whose figures are on [the benchmarks page](https://schema.fuz.dev/docs/benchmarks), and [Measurements](#measurements) says how a claim is read and what the figures are of.
+A test holds each claim to the published benchmark run, whose figures are on [the benchmarks page](https://schema.fuz.dev/docs/benchmarks), and [Measurements](#measurements) says how a claim is read, with the caveats.
 
 Three things to know coming from Valibot or Zod:
 
@@ -70,9 +70,8 @@ with a human steering the design.
 
 ## When not to use it
 
-- Where the fastest parse of valid input matters most and a schema can't be compiled at runtime:
-  ArkType AOT compiles its validators ahead of time and is faster there than this library's interpreter, see the claims [at the top](#fuz_schema).
-  This library's AOT is a guard alone, written by `to_guard_source`.
+- When valid input must parse as fast as possible without compiling at runtime:
+  ArkType AOT is faster there, see the claims [at the top](#fuz_schema), and this library's AOT mode writes only a guard, not a parse.
 - Where refusing invalid input fast matters most: TypeBox's check and ArkType are faster at it, and with the issues read ArkType AOT still is, see the claims [at the top](#fuz_schema).
 - Where the output must be a fresh copy, or the input comes from code that isn't trusted, whose getter or `Proxy` can change a value between reads:
   see [What copy-on-write gives up](#what-copy-on-write-gives-up).
@@ -92,20 +91,20 @@ In order:
 1. correctness — a schema accepts what it says and nothing else, and that holds of input a remote party wrote:
    a fix of over-acceptance, of time or memory an input can force, or of input leaking into an issue goes ahead of speed and size
 2. speed and size together — some bytes are worth paying for a significant speedup,
-   judged by [written rules](#grading-a-change), not taste
+   judged by [written rules](docs/grading.md), not taste
 3. memory — per parse, per schema held, and at startup
 4. simplicity of the internals
 
 Flexibility comes after all four.
-Where a feature not everyone needs would cost every user, it's a separate export
-that the core never reaches: custom messages, message formatting, metadata, serializing,
+A feature that not everyone needs, and that would cost every user, is a separate export
+the core never reaches: custom messages, message formatting, metadata, serializing,
 JSON Schema output, the readers of a schema, the compiler, and the Standard Schema adapter are all like this,
 and all bundle to nothing unused.
 
 A guarantee is kept whole or not offered.
-Where a guard would cost every consumer, the safe form is an export of its own and the hazard is said plainly:
+A guard that would cost every consumer ships as an export of its own, and the docs name the hazard plainly:
 `union` keeps no memo, and `memo_union` does, see [Recursion and deep input](#recursion-and-deep-input).
-Where the library can see a hazard at no one's cost it refuses it:
+The library refuses a hazard it can see at no one's cost:
 [`compile.ts`](#compiling-a-schema) throws on a recursive `union` it can't bound, since a faster answer there would read as a safe one.
 
 ## What's different from Valibot
@@ -136,7 +135,7 @@ Where the library can see a hazard at no one's cost it refuses it:
 - A class instance that matches and needs no change comes back as that instance, not a plain object.
   A copy of one is a plain object.
 
-What it doesn't give up: `strip_object` still drops unknown keys, by copying when there are any,
+It gives up nothing else: `strip_object` still drops unknown keys, by copying when there are any,
 and the input is never mutated.
 The rest, a copy's second read, key order, prototypes, and what a clone and a revoked `Proxy` do, is in [`docs/design.md`](docs/design.md#copy-on-write-output).
 
@@ -332,7 +331,7 @@ A recursive `union` whose options walk a node's children before an entry tells t
 takes time exponential in the input's depth, as each option walks them again:
 with two such options the time doubles with each level, as in Valibot, where Zod's `union` walks them once, see [`docs/design.md`](docs/design.md#unions-and-recursion).
 On untrusted input of that shape, use `variant`, or put first in each option the `literal` entries that tell the options apart, where there are some.
-Where there isn't, `memo_union` is a `union` that keeps, for one parse, what it gave each object or array it was probed with,
+For the rest, `memo_union` is a `union` that keeps, for one parse, what it gave each object or array it was probed with,
 so it is asked of each once: a `transform`, a `check`, or a `with_default_fn`'s `make` under it can run fewer times,
 and an object the input holds twice gets one output object in both places.
 The memo is in the union asked again, so a recursive schema one of its options reads into is a `memo_union` too where it is to be walked once.
@@ -434,9 +433,6 @@ so the entries are where a field is documented.
 and `object_with_rest` the same two, each `& Record<string, ...>` of what its `rest` gives and takes.
 
 `Infer<Schema>` is `unknown` and `Infer<AnySchema>` is `any`.
-A helper generic over this library's schemas and another's reads the output behind a test,
-`T extends s.Schema ? s.Infer<T> : ...`: `s.Infer<T & s.Schema>` is `unknown` whatever `T` is,
-as the intersection's `run` is an overload whose last signature, `Schema`'s, returns `unknown`.
 
 ### Issues
 
@@ -892,11 +888,11 @@ parse_user({name: 'Ada'}); // {ok: true, value: {name: 'Ada', tags: []}}
 parse_user({name: 1}); // {ok: false, issues: [...]}, the issues `parse` gives
 ```
 
-The interpreter is the oracle: the verdict, the output, the input coming back as itself where nothing changed,
-and the issues are `is`'s and `parse`'s. Compiled code builds no issue, so a compiled parse of an input that fails calls `parse`.
-What it costs is the module's bytes, a compile for each schema, and `new Function`:
+A compiled function gives exactly what the interpreter gives: the verdict, the output, the input coming back as itself where nothing changed,
+and the issues of `is` and `parse`. Compiled code builds no issue, so a compiled parse of an input that fails calls `parse`.
+It costs the module's bytes, time to compile each schema, and `new Function`:
 where that is refused, as under a content security policy without `unsafe-eval`, the functions returned run the interpreter.
-What it gains and costs is in the claims [at the top](#fuz_schema); an input that fails costs about what it costs `parse`.
+The claims [at the top](#fuz_schema) say what it gains and costs; an input that fails costs about what it costs `parse`.
 
 - A schema of a kind the compiler has no code for, [one of your own](#writing-a-schema) among them, is run in place by its own `run`,
   and the code around it is compiled. A compiled parse does the same for a `keyed_record`, an `object_with_rest`,
@@ -916,7 +912,7 @@ What it gains and costs is in the claims [at the top](#fuz_schema); an input tha
 
 `to_guard_source(schema, name)` is the build-time half: it returns the text of an ES module that exports the guard, for a build to write to a file.
 The guard then ships with no `new Function`, and without the library where the schema uses no `uuid`, `iso_datetime`, or `to_integer`, which a written module imports from it.
-How it compares is in the claims [at the top](#fuz_schema).
+The claims [at the top](#fuz_schema) say how it compares.
 
 ```ts
 // user_guard.gen.ts, a Gro generator of user_guard.ts
@@ -943,7 +939,7 @@ The benchmarks in `src/benchmarks/` compare this library with Valibot, Valita, Z
 [`results/latest.json`](results/latest.json), which names the machine, the versions, and the commit it came from.
 
 A library interprets a schema, walking it for every input, or compiles one to code,
-as the program starts or ahead of time (AOT), as the program is built, which costs bytes, memory, and time to compile, and runs faster after on valid input.
+as the program starts or ahead of time (AOT), as it is built.
 This library does either, so the comparisons pair like with like:
 
 | Library | Interprets | Compiles | Measured |
@@ -957,24 +953,12 @@ This library does either, so the comparisons pair like with like:
 | Sury | no | always | with the compiled |
 | ArkType | where `new Function` is refused, or under `jitless` | otherwise, as a type is built, or ahead of time with `@ark/aot`: ArkType AOT | with the compiled, as it is imported and AOT |
 
-The claims at the top of this README state a direction, or that two are about equal, and no figure, and `src/test/readme_measurements.test.ts` holds each to the published file.
-A claim of bundle size, cold start, or memory held holds on every scenario, and a claim of speed is of a mean.
-A mean is geometric, of two libraries over the scenarios both have a figure of:
-`z.compile` hands the recursive scenario, `type_json`, back uncompiled, so compiled Zod has no figure of it.
-A scenario where either library's time is mostly the cost of the call is left out of the mean.
-The page's means are of every library it shows, over the scenarios all of them have, and count `type_json` for compiled Zod at Zod's time, which is what runs there,
-so a mean on the page can differ from the one a claim reads.
-A close call is given no direction: two libraries are about equal where their means are within a quarter of each other, whichever is ahead,
-a gap the next run can close or turn round.
+Each claim at the top states a direction, not a figure, and a test holds it to the published run.
+A claim of bundle size, cold start, or memory held holds on every scenario, and a claim of speed compares geometric means.
+Libraries whose means are within a quarter of each other count as about equal, a gap the next run can close or turn round.
+[`docs/benchmarks.md`](docs/benchmarks.md) says how a claim reads the run.
 
-### What the figures are of
-
-A valid parse that returns its input allocates the same few bytes for a list of records as for one record, as the page's allocation table shows.
-[`docs/benchmarks.md`](docs/benchmarks.md#reading-the-numbers) lists where it allocates more.
-
-The exact bytes of this library's bundles, per scenario and per export, are in [`src/benchmarks/sizes.json`](src/benchmarks/sizes.json), which `src/test/sizes.test.ts` keeps current.
-
-Caveats:
+### Caveats
 
 - The scenarios are few and small. `type_json` is a real schema taken from [svelte-docinfo](https://github.com/fuzdev/svelte-docinfo);
   the rest are synthetic. The page has two wider readings: the survey, of many small shapes row by row,
@@ -1004,9 +988,8 @@ or that makes a type it exports accept or give other values, is a break.
 A type that only prints under a new name is not, though declarations emitted against it then need that version,
 which its changeset says. An added export is not.
 
-The package declares no `engines`. The newest built-ins the library calls are
-`Array.prototype.toReversed`, only when `message` is given a function, and `String.prototype.isWellFormed`, only in `to_schema_json`,
-both in Node 20.
+It runs on Node 20 and later, and declares no `engines`: the newest built-ins it calls are
+`Array.prototype.toReversed`, only when `message` is given a function, and `String.prototype.isWellFormed`, only in `to_schema_json`.
 
 - [x] the schemas and actions in the [API](#api) table, with output and input type inference
 - [x] custom messages, as an opt-in wrapper
@@ -1050,20 +1033,7 @@ Each benchmark has a script of its own, bundle size, allocation, cold start, ret
 which [`docs/benchmarks.md`](docs/benchmarks.md) lists, and each takes `--help`.
 [`results/README.md`](results/README.md) has how a run is taken and published.
 
-### Grading a change
-
-```bash
-npm run grade                       # the working tree against HEAD
-npm run grade -- --against HEAD~2 --filter real/
-npm run grade:aa -- .gro/grade/      # what saved grades of one version against itself say of each A/A
-```
-
-`grade` compares two versions of the library over a matrix of cases (realistic shapes, one case per code path, and the same shapes at scale):
-time, each beside the noise it is read against, heap bytes allocated, whether the output is the input itself,
-and then bundle size, retained heap, and cold start. It checks the result against the rules a change is accepted by:
-among them, bytes every user pays need a speedup in return, every scenario of one schema stays at or under 0.75 of Valibot's gzipped size,
-or at the size a ruling pinned it at, and the valid path is never slowed to speed up the invalid one.
-[`docs/grading.md`](docs/grading.md) has the rules in full.
+`npm run grade` compares the working tree with HEAD, see [`docs/grading.md`](docs/grading.md).
 
 The repo is also a Rust workspace, whose crates are the library's [Rust side](docs/rust.md)
 and its wasm build. Neither is published; the npm package is the TypeScript library.
