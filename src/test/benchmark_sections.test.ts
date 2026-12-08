@@ -43,14 +43,12 @@ import {
 	format_run_regime,
 	to_provenance_commands
 } from '#routes/docs/benchmarks/benchmark_provenance.ts';
-import { parse_benchmark_results } from '../benchmarks/results_schema.ts';
 import { NO_CREATION, has_guard, has_parse } from '../benchmarks/lib_names.ts';
 import {
 	load_fixture,
 	to_allocation_figures,
 	to_coldstart_figures,
 	to_creation_figures,
-	to_coldstart_measured,
 	to_measured
 } from './results_test_helpers.ts';
 
@@ -160,7 +158,7 @@ describe('to_growth_groups', () => {
 	test('the totals a step at a time, and what each step added, the first the scenario alone', () => {
 		const results = load_fixture();
 		const { totals, steps } = to_growth_groups(results, 'parse')!;
-		const { rows } = to_measured(results, 'bundle').growth!;
+		const { rows } = to_measured(results, 'bundle').growth;
 		assert.strictEqual(totals.rows.length, rows.length);
 		assert.include(totals.rows[0]!.label, '1 root');
 		assert.include(totals.rows.at(-1)!.label, `${rows.at(-1)!.roots} roots`);
@@ -171,15 +169,12 @@ describe('to_growth_groups', () => {
 				assert.strictEqual(matrix_row_value(steps.rows[i]!, lib), row.libs[lib]!.gzip - before);
 			}
 		}
-		// a file written before it was measured has none
-		delete to_measured(results, 'bundle').growth;
-		assert.strictEqual(to_growth_groups(results, 'parse'), null);
 	});
 
 	test("the guards' the same way, a library with no guard of its own saying so", () => {
 		const results = load_fixture();
 		const { totals, steps } = to_growth_groups(results, 'guard')!;
-		const { rows } = to_measured(results, 'bundle').guards!.growth!;
+		const { rows } = to_measured(results, 'bundle').guards.growth;
 		assert.notStrictEqual(totals.key, to_growth_groups(results, 'parse')!.totals.key);
 		for (const lib of LIBS) {
 			for (const [i, row] of rows.entries()) {
@@ -198,9 +193,6 @@ describe('to_growth_groups', () => {
 			}
 		}
 		assert.ok(rows.some((row) => 'none' in row.libs.valita!));
-		// a file written before it was measured has none
-		delete to_measured(results, 'bundle').guards!.growth;
-		assert.strictEqual(to_growth_groups(results, 'guard'), null);
 	});
 });
 
@@ -217,7 +209,7 @@ describe('to_guard_size_group', () => {
 	test('a guard alone, every scenario in one first, and a library with no guard says so', () => {
 		const results = load_fixture();
 		const group = to_guard_size_group(results)!;
-		const guards = to_measured(results, 'bundle').guards!;
+		const guards = to_measured(results, 'bundle').guards;
 		assert.strictEqual(group.rows[0]!.kind, 'summary');
 		assert.strictEqual(group.rows.length, guards.rows.length + 1);
 		for (const row of group.rows) {
@@ -230,9 +222,6 @@ describe('to_guard_size_group', () => {
 			matrix_row_value(group.rows[0]!, 'fuz_schema_aot'),
 			(guards.all.fuz_schema_aot as { gzip: number }).gzip
 		);
-		// a file written before the guards were measured has no such group
-		delete to_measured(results, 'bundle').guards;
-		assert.strictEqual(to_guard_size_group(results), null);
 	});
 });
 
@@ -486,7 +475,7 @@ describe('to_coldstart_groups', () => {
 		assert.ok(of_later.kind === 'value');
 		assert.approximately(
 			of_later.spread!,
-			to_coldstart_figures(libs.zod).later_band_ms! / 2 / to_coldstart_figures(libs.zod).later_ms,
+			to_coldstart_figures(libs.zod).later_band_ms / 2 / to_coldstart_figures(libs.zod).later_ms,
 			1e-12
 		);
 		const of_memory = matrix_row_entry(memory, 'zod');
@@ -494,7 +483,7 @@ describe('to_coldstart_groups', () => {
 		assert.strictEqual(of_memory.value, to_coldstart_figures(libs.zod).added_rss_kb * 1024);
 		assert.approximately(
 			of_memory.spread!,
-			to_coldstart_figures(libs.zod).rss_band_kb! / 2 / to_coldstart_figures(libs.zod).added_rss_kb,
+			to_coldstart_figures(libs.zod).rss_band_kb / 2 / to_coldstart_figures(libs.zod).added_rss_kb,
 			1e-12
 		);
 		// so two libraries inside each other's bands are level, and two apart are not
@@ -513,38 +502,6 @@ describe('to_coldstart_groups', () => {
 			assert.strictEqual(ratios.zod_mini!.level, 'spread', id);
 			assert.strictEqual(ratios.typebox!.level, null, id);
 		}
-	});
-
-	test('a file with no band for them shows those two rows and compares neither', () => {
-		// what a file written before the script recorded the bands holds
-		const older = load_fixture();
-		const { scenario, form, libs } = to_measured(older, 'coldstart').rows[0]!;
-		for (const figures of to_coldstart_measured(libs)) {
-			delete figures.later_band_ms;
-			delete figures.rss_band_kb;
-		}
-		// the schema takes such a file
-		parse_benchmark_results(older);
-		const of_older = to_coldstart_groups(older);
-		for (const id of ['later', 'memory']) {
-			const row = find_row(of_older, `coldstart:${scenario}:${form}:${id}`);
-			assert.ok(!row.compared, id);
-			assert.include(row.note, 'shown, not compared', id);
-			assert.ok(
-				LIBS.every((lib) => matrix_row_value(row, lib) !== null),
-				id
-			);
-			assert.deepStrictEqual(to_matrix_ratios(row, LIBS, null), {}, id);
-			assert.deepStrictEqual(to_matrix_ratios(row, LIBS, 'zod'), {}, id);
-		}
-		// one library without it is enough: a row is compared whole or not at all
-		const partial = load_fixture();
-		delete to_coldstart_figures(to_measured(partial, 'coldstart').rows[0]!.libs.typebox)
-			.rss_band_kb;
-		const memory = find_row(to_coldstart_groups(partial), `coldstart:${scenario}:${form}:memory`);
-		assert.ok(!memory.compared);
-		// and the stages, which have always had a band, are compared either way
-		assert.ok(find_row(of_older, `coldstart:${scenario}:${form}:first_parse`).compared);
 	});
 
 	test('an addition to the whole process past the bare band is read against that band', () => {

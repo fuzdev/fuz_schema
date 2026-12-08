@@ -290,10 +290,7 @@ describe('each kind of file renders', () => {
 				component: BenchmarksProvenance,
 				props: { results }
 			});
-			// the landing page and the introduction say the modes are offered, and the others name them
-			for (const text of [home, intro]) {
-				assert.strictEqual(text.includes('offers opt-in compiled and AOT modes'), has_compiled);
-			}
+			// the survey and the provenance name the modes where the file has them
 			for (const text of [summary, provenance]) {
 				assert.strictEqual(text.includes(COMPILED_LABEL), has_compiled);
 			}
@@ -302,7 +299,6 @@ describe('each kind of file renders', () => {
 			}
 			// what the page compares is this library with the others, in either kind of file
 			assert.match(intro, /This page compares fuz_schema maintainer's with Valibot/);
-			assert.match(intro, /also maintains fuz_schema ?, so that library is marked/);
 			assert.strictEqual(survey_columns[0]!.id, README_CLAIMS_SUBJECT);
 			assert.match(summary, /The time of fuz_schema maintainer's over that of each other column/);
 		});

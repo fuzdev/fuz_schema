@@ -44,7 +44,6 @@ import {
 	load_fixture,
 	load_fixture_without_modes,
 	load_full_run,
-	to_coldstart_measured,
 	to_measured
 } from './results_test_helpers.ts';
 
@@ -315,14 +314,6 @@ describe('a chart and a table mark what is not a difference', () => {
 		assert.match(banded, /±\d/);
 		assert.include(banded, '×');
 		assert.notInclude(banded, 'shown, not compared');
-		const older = load_fixture();
-		for (const row of to_measured(older, 'coldstart').rows) {
-			for (const figures of to_coldstart_measured(row.libs)) delete figures.rss_band_kb;
-		}
-		const unbanded = to_memory_text(older);
-		assert.include(unbanded, 'shown, not compared');
-		assert.match(unbanded, /\d kB|\d MB/);
-		assert.notInclude(unbanded, '×');
 	});
 
 	// the markup of a rendered component, each tag's attributes as they are
@@ -446,39 +437,14 @@ describe('this library in its compiled mode is a column of its own, and reads as
 		assert.lengthOf(text.match(/maintainer's/g)!, 3);
 	});
 
-	test('the introduction names one library compared with the others, and the mode as that library', () => {
+	test('the introduction names one library compared with the others, and not its modes', () => {
 		const text = render_text(BenchmarksIntro, { columns });
 		assert.match(
 			text,
-			/This page compares fuz_schema maintainer's with Valibot ?, Zod ?, Zod compiled ?, Zod Mini ?, TypeBox ?, Valita ?, Sury ?, ArkType ?, and ArkType AOT ?:/
+			/This page compares fuz_schema maintainer's with Valibot, Zod, Zod compiled, Zod Mini, TypeBox, Valita, Sury, ArkType, and ArkType AOT\. Its maintainer wrote these benchmarks/
 		);
-		// the modes in one sentence, and a space before the next
-		assert.match(
-			text,
-			/fuz_schema offers opt-in compiled and AOT modes, each a column of its own, and the notes under each table say what their figures include\. The maintainer/
-		);
-		assert.match(
-			text,
-			/also maintains fuz_schema ?, so that library is marked wherever it is named, in each mode ?, and/
-		);
-		// it is not among what this library is compared with, and not a second library maintained
-		assert.notMatch(text, /with[^:]*fuz_schema compiled[^:]*:/);
-		assert.notMatch(text, /also maintains[^,]*compiled/);
-	});
-
-	test('the introduction of a file with no such column says nothing of a mode', () => {
-		const text = render_text(BenchmarksIntro, { columns: without });
-		assert.match(
-			text,
-			/This page compares fuz_schema maintainer's with Valibot ?, Zod ?, Zod compiled ?, Zod Mini ?, TypeBox ?, Valita ?, Sury ?, ArkType ?, and ArkType AOT ?:/
-		);
-		assert.match(
-			text,
-			/also maintains fuz_schema ?, so that library is marked wherever it is named ?, and/
-		);
-		assert.notInclude(text, 'opt-in');
-		assert.notInclude(text, 'in each mode');
 		assert.notInclude(text, 'fuz_schema compiled');
+		assert.notInclude(text, 'fuz_schema AOT');
 	});
 
 	test('under a figure is what a compiled figure of that kind includes', () => {
@@ -562,7 +528,7 @@ describe('this library in its compiled mode is a column of its own, and reads as
 			home,
 			/The benchmark compares fuz_schema with Valibot, Zod, Zod compiled, Zod Mini, TypeBox, Valita, Sury, ArkType, and ArkType AOT\./
 		);
-		assert.match(home, /fuz_schema offers opt-in compiled and AOT modes\./);
+		assert.match(home, /with simpler internals and opt-in compiled and AOT modes\./);
 		// each chart has its bar, the label not followed by a note's colon or the intro's
 		// sentence, and the two charts of invalid input, with its issues read and without,
 		// name it once more each, as level with the library as it is imported, which no
@@ -578,13 +544,6 @@ describe('this library in its compiled mode is a column of its own, and reads as
 			/Level with each other, their readings overlapping, in whatever order they are drawn: fuz_schema and fuz_schema compiled/
 		);
 		assert.notInclude(home, "maintainer's");
-		const older = to_home(load_fixture_without_modes());
-		assert.match(
-			older,
-			/The benchmark compares fuz_schema with Valibot, Zod, Zod compiled, Zod Mini, TypeBox, Valita, Sury, ArkType, and ArkType AOT\./
-		);
-		assert.notInclude(older, 'another mode');
-		assert.notInclude(older, 'fuz_schema compiled');
 	});
 
 	test('the landing page lists the libraries of each kind, stripes the rows of the compiled, and says a note once', () => {
@@ -603,20 +562,15 @@ describe('this library in its compiled mode is a column of its own, and reads as
 		const home = render_text(Home, to_data(results));
 		assert.match(
 			home,
-			/Interpreted ?: fuz_schema, Valibot, Zod, Zod Mini, and Valita\. These walk the schema for every input\./
+			/Interpreted — solid bars — fuz_schema, Valibot, Zod, Zod Mini, and Valita\. These walk the schema for every input\./
 		);
 		assert.match(
 			home,
-			/Compiled ?: fuz_schema compiled, Zod compiled, TypeBox, Sury, and ArkType\. These compile the schema to code as the program starts, to check valid input faster, which costs bytes, memory, and time to compile\./
+			/Compiled — striped bars — fuz_schema compiled, Zod compiled, TypeBox, Sury, and ArkType\. These compile the schema to code as the program starts, which checks valid input faster and costs bytes, memory, and compile time\./
 		);
 		assert.match(
 			home,
-			/AOT ?: fuz_schema AOT and ArkType AOT\. These compile the schema ahead of time, as the program is built, so nothing compiles as it runs\. Each schema's code ships in the bundle, so an AOT bundle grows by more with each schema than the other kinds' do: the scenarios here are few and small, which favors it\./
-		);
-		// what a stripe is, once for every chart
-		assert.lengthOf(
-			home.match(/The charts stripe the row of a compiled library, AOT or not\./g)!,
-			1
+			/AOT — striped bars — fuz_schema AOT and ArkType AOT\. These compile the schema as the program is built, so nothing compiles as it runs\. Each schema's code ships in the bundle, so an AOT bundle grows faster per schema than the others do, and the few small scenarios here favor it\./
 		);
 		// a bar with no number says why under the bars, and not only on hover
 		const further = to_headline_charts(load_fixture()).find(
@@ -677,16 +631,6 @@ describe('this library in its compiled mode is a column of its own, and reads as
 				assert.notInclude(shared.get(column.id) ?? [], note.text, column.id);
 			}
 		}
-		// a file from before the roster said: the kinds without their libraries, and no stripe
-		const older = load_fixture();
-		for (const lib of older.meta.libs) lib.tier = null;
-		const older_home = render_text(Home, to_data(older));
-		assert.include(
-			older_home,
-			'Some interpret a schema, walking it for every input, as fuz_schema does as it is imported.'
-		);
-		assert.notInclude(older_home, 'striped');
-		assert.notMatch(to_html(older), /class="bar-fill[^"]*\bcompiled\b/);
 	});
 
 	test("the introduction's example is the README's first", () => {

@@ -50,15 +50,15 @@ describe('the fixture run', () => {
 		assert.deepStrictEqual(parsed, load_fixture());
 	});
 
-	test("a roster written before a library could be off a chart's scale reads as none being", () => {
-		const older = JSON.parse(fixture_text);
-		for (const lib of older.meta.libs) delete lib.off_scale;
-		const parsed = parse_benchmark_results(older);
-		assert.deepEqual(
-			parsed.meta.libs.map((lib) => lib.off_scale),
-			parsed.meta.libs.map(() => [])
-		);
-		// and the fixture has the two that are
+	test("a roster says how each library runs a schema and what it is off a chart's scale for", () => {
+		for (const key of ['tier', 'off_scale']) {
+			const older = JSON.parse(fixture_text);
+			delete older.meta.libs[0][key];
+			assert.throws(() => parse_benchmark_results(older), undefined, undefined, key);
+		}
+		// and the fixture has some of each kind, and the two off a scale
+		const tiers = load_fixture().meta.libs.map((lib) => lib.tier);
+		assert.sameMembers([...new Set(tiers)], ['interpreted', 'compiled', 'aot']);
 		assert.deepEqual(
 			load_fixture().meta.libs
 				.filter((lib) => lib.off_scale.length)
@@ -68,30 +68,6 @@ describe('the fixture run', () => {
 				['arktype', ['bundle', 'coldstart', 'heap']]
 			]
 		);
-	});
-
-	test('a roster written before it said how each library runs a schema says it of none', () => {
-		const older = JSON.parse(fixture_text);
-		for (const lib of older.meta.libs) delete lib.tier;
-		const parsed = parse_benchmark_results(older);
-		assert.deepEqual(
-			parsed.meta.libs.map((lib) => lib.tier),
-			parsed.meta.libs.map(() => null)
-		);
-		// and the fixture says it of every library, with some of each kind
-		const tiers = load_fixture().meta.libs.map((lib) => lib.tier);
-		assert.notInclude(tiers, null);
-		assert.sameMembers([...new Set(tiers)], ['interpreted', 'compiled', 'aot']);
-	});
-
-	test('a run written before the rows of issues read has none, and still parses', () => {
-		const older = JSON.parse(fixture_text);
-		older.run.data.rows = older.run.data.rows.filter(
-			(row: { input: string }) => row.input !== 'issues'
-		);
-		const parsed = parse_benchmark_results(older);
-		assert.ok(parsed.run.status === 'measured');
-		assert.ok(!parsed.run.data.rows.some((row) => row.input === 'issues'));
 	});
 
 	test('measures every section, and says it is invented wherever it names itself', () => {

@@ -9,7 +9,6 @@
 
 	import { format_list } from './docs/benchmarks/benchmark_format.ts';
 	import { BENCHMARK_SECTION_TITLES } from './docs/benchmarks/benchmark_sections.ts';
-	import { to_maintained_columns } from './docs/benchmarks/benchmark_matrix.ts';
 	import BenchmarksChart from './docs/benchmarks/BenchmarksChart.svelte';
 	import BenchmarksKinds from './docs/benchmarks/BenchmarksKinds.svelte';
 	import BenchmarksText from './docs/benchmarks/BenchmarksText.svelte';
@@ -19,8 +18,6 @@
 	const { data }: PageProps = $props();
 
 	const benchmarks = $derived(data.benchmarks);
-	// the columns that are this library in another mode, which a file may have none of
-	const modes = $derived(benchmarks ? to_maintained_columns(benchmarks.columns).modes : []);
 	// what qualifies a library's figures in more than one chart, said once in the table
 	// under the charts, and the columns each chart is drawn with, which hold the rest
 	const shared = $derived(
@@ -29,7 +26,6 @@
 	const chart_columns = $derived(
 		benchmarks ? without_shared_notes(benchmarks.columns, shared) : []
 	);
-	const tiered = $derived(benchmarks?.columns.some((column) => column.tier !== null) ?? false);
 </script>
 
 <main class="px_lg pb_xl9">
@@ -45,9 +41,10 @@
 		<p>
 			fuz_schema takes <a href="https://valibot.dev/">Valibot</a>'s approach, with a tree-shakeable
 			function per schema and <code>pipe</code> for refinement, and pushes it further on bundle
-			size, startup, memory, and speed, with simpler internals. It's published as
+			size, startup, memory, and speed, with simpler internals and opt-in compiled and AOT modes.
+			It's published as
 			<a href="https://www.npmjs.com/package/@fuzdev/fuz_schema"><code>@fuzdev/fuz_schema</code></a>
-			and is pre-1.0: its API still changes, in minor releases, and the README's
+			and is pre-1.0, and the README's
 			<a href="https://github.com/fuzdev/fuz_schema#status">Status</a> lists what it lacks. Feedback
 			is welcome in the <a href="https://github.com/fuzdev/fuz_schema/issues">issues</a> and
 			<a href="https://github.com/fuzdev/fuz_schema/discussions">discussions</a>.
@@ -71,27 +68,15 @@
 				The benchmark compares fuz_schema with
 				{format_list(
 					benchmarks.columns.filter((column) => !column.by_maintainer).map((column) => column.label)
-				)}.
-				{#if modes.length}
-					fuz_schema offers opt-in compiled and AOT modes.
-				{/if}
-				Each heading links to the rows behind its figure, and
-				<a href={resolve('/docs/benchmarks')}>the benchmarks page</a> says how each was measured.
+				)}. The <a href={resolve('/docs/benchmarks')}>benchmarks page</a> has granular measurements
+				and methodology details. The charts summarize a few small scenarios, from a lone string to
+				an app's handful of schemas, each parsed warm in a loop. That favors compiled code: an app
+				with many schemas pays more to compile each, in startup and memory, and for AOT in bytes,
+				than these show.
 			</p>
-			<p>
-				The charts set every library side by side. Only libraries that run a schema the same way
-				compare like for like:
-			</p>
+			<p>These summary charts mix the three approaches:</p>
 			<BenchmarksKinds columns={benchmarks.columns} />
-			<p>
-				{#if tiered}
-					The charts stripe the row of a compiled library, AOT or not.
-				{/if}
-				Each chart's footer notes what applies to that chart, and
-				<a href="#the-libraries">the table under the charts</a> notes what applies to a library
-				across charts.
-			</p>
-			<div class="benchmarks-charts">
+			<div class="benchmarks-charts mt_xl5">
 				{#each benchmarks.charts as chart (chart.row.key)}
 					<BenchmarksChart
 						columns={chart_columns.filter((column) => chart.columns.includes(column.id))}

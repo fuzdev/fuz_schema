@@ -8,9 +8,9 @@ fuz_schema is a schema validation library for TypeScript and JS.
 It takes [Valibot](https://valibot.dev/)'s approach,
 with a tree-shakeable function per schema and `pipe` for refinement,
 and pushes it further on bundle size, startup, memory, and speed,
-with simpler internals.
+with simpler internals and opt-in compiled and AOT modes.
 It's published as [`@fuzdev/fuz_schema`](https://www.npmjs.com/package/@fuzdev/fuz_schema)
-and is pre-1.0: its API still changes, in minor releases, and [Status](#status) lists what it lacks.
+and is pre-1.0, and [Status](#status) lists what it lacks.
 Feedback is welcome in the [issues](https://github.com/fuzdev/fuz_schema/issues) and
 [discussions](https://github.com/fuzdev/fuz_schema/discussions).
 
@@ -30,11 +30,8 @@ if (result.ok) result.value;
 else result.issues; // [{kind, expected, received, path, message}]
 ```
 
-The benchmarks compare it like for like in each of its three modes:
-interpreted, as it is imported, against the libraries that interpret a schema;
-compiled, by its opt-in [`compile.ts`](#compiling-a-schema), against those that compile one to code;
-and AOT, a guard `compile.ts` writes as the program is built, against every library's guard.
-[Measurements](#measurements) says which library is which.
+Each of its three modes, interpreted, compiled by its opt-in [`compile.ts`](#compiling-a-schema), and AOT,
+is compared with the libraries that run a schema the same way, see [Measurements](#measurements):
 
 <!-- claims: each bullet is held to results/latest.json by src/test/readme_measurements.test.ts -->
 
@@ -51,7 +48,7 @@ and AOT, a guard `compile.ts` writes as the program is built, against every libr
 
 <!-- /claims -->
 
-A test holds each claim to the published benchmark run, whose figures are on [the benchmarks page](https://schema.fuz.dev/docs/benchmarks), and [Measurements](#measurements) says how a claim is read, with the caveats.
+A test holds each claim to the published run, whose figures are on [the benchmarks page](https://schema.fuz.dev/docs/benchmarks).
 
 Three things to know coming from Valibot or Zod:
 
@@ -71,8 +68,8 @@ with a human steering the design.
 ## When not to use it
 
 - When valid input must parse as fast as possible without compiling at runtime:
-  ArkType AOT is faster there, see the claims [at the top](#fuz_schema), and this library's AOT mode writes only a guard, not a parse.
-- Where refusing invalid input fast matters most: TypeBox's check and ArkType are faster at it, and with the issues read ArkType AOT still is, see the claims [at the top](#fuz_schema).
+  ArkType AOT is faster there, and this library's AOT mode writes only a guard.
+- Where refusing invalid input fast matters most: TypeBox, ArkType, and ArkType AOT are faster.
 - Where the output must be a fresh copy, or the input comes from code that isn't trusted, whose getter or `Proxy` can change a value between reads:
   see [What copy-on-write gives up](#what-copy-on-write-gives-up).
 - Off V8: the one shape is tuned to V8's hidden classes, and nothing is measured on another engine.
@@ -102,8 +99,6 @@ JSON Schema output, the readers of a schema, the compiler, and the Standard Sche
 and all bundle to nothing unused.
 
 A guarantee is kept whole or not offered.
-A guard that would cost every consumer ships as an export of its own, and the docs name the hazard plainly:
-`union` keeps no memo, and `memo_union` does, see [Recursion and deep input](#recursion-and-deep-input).
 The library refuses a hazard it can see at no one's cost:
 [`compile.ts`](#compiling-a-schema) throws on a recursive `union` it can't bound, since a faster answer there would read as a safe one.
 
@@ -112,20 +107,16 @@ The library refuses a hazard it can see at no one's cost:
 - **One shape.** Every schema and action is the same `{kind, def, run}` object, sharing one hidden class in V8,
   where Valibot's schemas carry the fields of their kind and its actions are objects of another shape.
 - **Constants where there are no options.** `s.string`, not `s.string()`.
-- **Output is copy-on-write.** A valid value that needs no defaults, transforms,
-  or stripped keys comes back as the same object, not a copy.
-  A change copies only the path to it.
+- **Output is copy-on-write.** A valid value that needs no change comes back as itself, and a change copies only the path to it.
 - **Trying an option builds no issue.** A `union` tries its options without building an issue for the ones that fail, and `s.is` builds none at all,
   where Valibot's `union` builds each failed option's issues and its `is` builds the first.
 - **Issues are data, and hold no value of the input.** `{kind, expected, received, path, message}`,
   where `received` is the type of the value that failed, not the value, and `path` the keys to it:
   a Valibot issue holds the value, as its `input` and in each item of its path.
-  Text is derived by `format_issue`, which a bundle carries only where it or `parse_or_throw` is used. No i18n registry.
+  Text is derived by `format_issue`.
 - **`variant` dispatches by map**, not by scanning its options, so each option's discriminator is a `literal`.
 
 ### What copy-on-write gives up
-
-**Output is not a fresh copy**, deliberately, for speed. It's the main thing to know before using it.
 
 - Output may alias the input, wholly or in part. Mutating one mutates the other.
 - Validation is not a snapshot. A value that can change between reads
@@ -135,9 +126,8 @@ The library refuses a hazard it can see at no one's cost:
 - A class instance that matches and needs no change comes back as that instance, not a plain object.
   A copy of one is a plain object.
 
-It gives up nothing else: `strip_object` still drops unknown keys, by copying when there are any,
-and the input is never mutated.
-The rest, a copy's second read, key order, prototypes, and what a clone and a revoked `Proxy` do, is in [`docs/design.md`](docs/design.md#copy-on-write-output).
+The input is never mutated, and `strip_object` still drops unknown keys.
+[`docs/design.md`](docs/design.md#copy-on-write-output) has the rest: a copy's second read, key order, prototypes, clones, and a revoked `Proxy`.
 
 ### Other differences in behavior
 
@@ -162,9 +152,8 @@ The rest, a copy's second read, key order, prototypes, and what a clone and a re
 | The issues of a failing parse | the first hundred | every one | every one |
 | `parse` | returns a result, and `parse_or_throw` throws | throws, and `safeParse` returns a result | throws, and `safeParse` returns a result |
 
-- An array or object default is shared by every output it fills: `s.with_default_fn(s.array(s.string), () => [])` calls its function for each value it fills in.
-- Code ported from Valibot or Zod that calls `parse` expecting a throw gets a result object instead,
-  which TypeScript catches in typed code and nothing catches in untyped code.
+- An array or object default is shared by every output it fills: `s.with_default_fn(s.array(s.string), () => [])` gives each its own.
+- Ported code that calls `parse` expecting a throw gets a result object, which nothing catches in untyped code.
 - Before moving a recursive `union` over from Zod, see [Recursion and deep input](#recursion-and-deep-input).
   The formats and `to_integer` are in [`docs/formats.md`](docs/formats.md), and missing keys in [Missing keys](#missing-keys).
 
@@ -222,10 +211,6 @@ Everything here is a named export of `schema.ts`, used through a namespace impor
 | types of the schemas | `ObjectSchema`, `StripObjectSchema`, `LooseObjectSchema`, `ObjectWithRestSchema`, `ArraySchema`, `RecordSchema`, `KeyedRecordSchema`, `UnionSchema`, `VariantSchema`, `OptionalSchema`, `NullableSchema`, `WithDefaultSchema`, `WithUndefinedDefaultSchema`, `WithDefaultFnSchema`, `WithUndefinedDefaultFnSchema`, `LazySchema`, `PipeSchema`, `BrandSchema`, `FlavorSchema`, `LiteralSchema`, `OneOfSchema`, `StringSchema`, `NumberSchema`, `BooleanSchema`, `BigintSchema`, `UnknownSchema`, `VoidSchema` |
 | types to name a schema's | `SchemaEntries`, `SchemaStrictObjectOutput`, `SchemaStrictObjectInput`, `SchemaStripObjectInput`, `SchemaObjectOutput`, `SchemaObjectInput`, `SchemaKeyedRecord` |
 
-The types the table leaves out are in the API docs: the `*Def` types of `def`, `Flavor` and `Brand`, `SchemaLiteral`, `ToIntegerOptions`, `SchemaPipeFactory`, `SchemaDefaultOutput`,
-the types a declaration emitted for a generic helper names, and those of the other modules
-(`SchemaMeta`, `SchemaField`, `SchemaJson`, `JsonSchema`, the `Standard*` types among them).
-
 `parse` returns `{ok: true, value}` or `{ok: false, issues}`.
 `parse_or_throw` returns the value or throws a `SchemaError` listing the first ten of its issues and how many more failures there were.
 `is` answers yes or no without building issues or an output, and narrows the value to the schema's input type.
@@ -266,12 +251,8 @@ A recursive schema needs its type written. Annotated as `s.Schema<Tree>`, its `k
 and its input type is its output's: where it holds a default, give the input too, `s.Schema<Tree, TreeInput>`.
 
 `flavor` and `brand` change only the output type.
-A plain value assigns to a flavored type but not to a branded one,
-and a branded value comes from parsing or a cast.
 `null` and `undefined` are left unmarked, so `flavor(nullable(string), 'Email')` is the flavored string or `null`.
 Marks compose: a brand of a branded schema, `s.brand(Path, 'DirPath')`, is assignable to `Path` and not the reverse, and so is a flavor of a flavored one.
-Both return the schema itself, so they add nothing to a parse;
-the name ships as a string at the call site and is otherwise unused.
 A mark goes outside a step that changes the value, as in `s.brand(s.pipe(s.string, s.uuid, s.to_lower_case), 'Uuid')`,
 which takes a UUID in either case and gives it lowercase: one on a step before it is dropped, as the output is a new string.
 
@@ -293,14 +274,13 @@ const Counts = s.keyed_record(Uuid, s.number); // Record<Uuid, number>, each key
 const Limits = s.keyed_record(s.one_of(['cpu', 'memory']), s.number); // {cpu?: number; memory?: number}
 ```
 
-No key is needed, so a `one_of` or a `literal` key types each key as optional, as Valibot's `record` of a `picklist` and Zod's `partialRecord` do,
-where Zod's `record` of an enum needs every key: that is an `object` whose entries hold one schema.
+No key is required, so a `one_of` or `literal` key types each key as optional, as Valibot's `record` of a `picklist` and Zod's `partialRecord` do.
 A key `key` refuses is an issue of kind `invalid_key`, at the key, and `value` is not run on its value.
 Two keys that give one, as `A` and `a` under `to_lower_case`, are the last one's value in the first one's place,
 and a key that gives `__proto__` is left out: [`docs/design.md`](docs/design.md#records) has the rest.
 
 `s.void` is `s.literal(undefined)` typed `void`, in and out, so a parameter typed from it can be left out:
-`(input: s.Infer<typeof s.void>) => ...` is called as `f()`. Every reader of a schema takes it as that literal.
+`(input: s.Infer<typeof s.void>) => ...` is called as `f()`.
 
 ### Missing keys
 
@@ -315,7 +295,6 @@ They need it under `nullable`, `lazy`, `message`, a `union`, and at the start of
 so `{}` doesn't match `s.object({a: s.nullable(s.unknown)})` either: write `s.optional(s.unknown)` for a key that may be missing.
 Their missing key is a `missing_key` issue, `a: expected a required key, received undefined`, except under a `union`, whose own issue it is,
 and one whose schema refuses `undefined` has that schema's issue.
-Valibot and Zod also need the key of a bare `check` entry (their `custom`), which here is given the `undefined` a missing key reads as.
 
 A `pipe` that starts with an `optional` runs none of its steps for a key that is missing, and leaves the key out, as in Valibot:
 `{}` matches `s.object({a: s.pipe(s.optional(s.string), s.check(...))})` whatever the check says,
@@ -334,7 +313,7 @@ On untrusted input of that shape, use `variant`, or put first in each option the
 For the rest, `memo_union` is a `union` that keeps, for one parse, what it gave each object or array it was probed with,
 so it is asked of each once: a `transform`, a `check`, or a `with_default_fn`'s `make` under it can run fewer times,
 and an object the input holds twice gets one output object in both places.
-The memo is in the union asked again, so a recursive schema one of its options reads into is a `memo_union` too where it is to be walked once.
+Each recursive union that should be walked once must itself be a `memo_union`.
 
 A schema runs its children by calling them, so input nested past the engine's stack makes
 `parse`, `parse_or_throw`, `is`, and a Standard Schema's `validate` throw a `RangeError`,
@@ -344,7 +323,7 @@ On untrusted JSON that can nest without bound, catch it or bound the depth first
 ### Composing object schemas
 
 An object schema's `def` is its entries, so a new one is a spread of it into a factory.
-There are no `extend`, `pick`, `omit`, or `partial` helpers, and the spread costs nothing in the library.
+There are no `extend`, `pick`, `omit`, or `partial` helpers.
 A schema made from another's `def` stays in a bundle that doesn't use it, as a bundler can't tell that reading `def` has no side effect.
 
 ```ts
@@ -381,16 +360,8 @@ since a spread of generic entries types as `T & U` and an overridden key's type 
 
 ### Exporting schemas from a library
 
-Every schema the library makes but a `pipe` and an action has a type named for its factory,
-whose type arguments are only what the factory was given: `s.object(entries)` is an `s.ObjectSchema<typeof entries>`,
-`s.array(schema)` an `s.ArraySchema<typeof schema>`, and `s.string` an `s.StringSchema`.
-`memo_union` has `union`'s, and `message` and `meta` keep the type of the schema given.
-So the declaration emitted for an exported schema writes each schema it holds by its name, and not its output and input.
-It writes out two things wherever they are held: an object schema's entries, and a `pipe`'s output,
-as a `pipe` is an `s.PipeSchema<TOutput, typeof first>` whose output its steps compute.
-An action is a `SchemaRefinement` or a `SchemaAction`, typed by what it gives and then what it takes, as a `Schema` is.
-Naming each exported object schema's type, and each exported `pipe` whose output is an object,
-keeps a declaration to references:
+Name the type of each exported object schema, and of each exported `pipe` whose output is an object,
+so the declaration emitted for it holds references and doesn't write the type out:
 
 ```ts
 const UserEntries = {kind: s.literal('user'), name: s.string, age: s.optional(s.number)};
@@ -408,8 +379,10 @@ export interface StampedSchema extends s.PipeSchema<Stamped, UserSchema> {}
 export const Stamped: StampedSchema = s.pipe(User, s.transform((user) => ({...user, at: Date.now()})));
 ```
 
+Every other schema has a type named for its factory, as `s.ArraySchema<typeof schema>`, which a declaration writes by name:
+`memo_union` has `union`'s, and `message` and `meta` keep the type of the schema given.
 `strip_object`, `loose_object`, and `object_with_rest` have `s.StripObjectSchema`,
-`s.LooseObjectSchema`, and `s.ObjectWithRestSchema`, extended the same way.
+`s.LooseObjectSchema`, and `s.ObjectWithRestSchema`, extended as `s.ObjectSchema` is.
 A type of entries shared between schemas is a type alias:
 an interface has no index signature, so it is not a `SchemaEntries`.
 
@@ -423,24 +396,18 @@ export interface User extends s.Infer<typeof User> {}
 export interface UserInput extends s.SchemaStrictObjectInput<typeof UserEntries> {}
 ```
 
-The name is for the consumer's own annotations: a parse of `User` is still typed by the output written out, which assigns to the interface.
+The name is for the consumer's own annotations: a parse of `User` is still typed by the written-out output.
 A `pipe` named with its output, as `StampedSchema` is, parses to the name.
 
 A doc comment on an entry is its property's in the output and input types, the named ones included,
 so the entries are where a field is documented.
-`strip_object` has `SchemaStripObjectInput` for its input, and `loose_object` has
-`SchemaObjectOutput` and `SchemaObjectInput`, each `& Record<string, unknown>`,
-and `object_with_rest` the same two, each `& Record<string, ...>` of what its `rest` gives and takes.
-
-`Infer<Schema>` is `unknown` and `Infer<AnySchema>` is `any`.
 
 ### Issues
 
 A failing parse reports its first hundred issues, and builds no issue for the rest.
 Nothing on the result says the hundred was reached, so a result of a hundred issues may be of an input that failed more often.
-The `and N more` of a `SchemaError`'s message counts every failure past the ten it lists when `parse_or_throw` throws it,
-so an input that failed five hundred times reads `and 490 more`, with the hundred issues on `error.issues`.
-One made by hand, `new s.SchemaError(result.issues)`, counts the issues it is given, unless it is given the count too.
+`parse_or_throw`'s message counts every failure past the ten it lists (`and 490 more`), with the hundred issues on `error.issues`;
+a `SchemaError` made by hand counts the issues it is given, unless it is given the count too.
 `instanceof s.SchemaError` is true only of an error from the same copy of the library:
 across two installed copies, `error.name === 'SchemaError'` and `error.issues` are what hold.
 An issue is `{kind, expected, received, path, message}`:
@@ -529,8 +496,7 @@ const Signup = s.pipe(
 
 The path is typed by the value: a key or each of the keys must be one of what it leads into,
 so `s.check_at('confrim', ...)` fails to compile.
-It is a `check` to every reader, and a `pipe` stops at the first step that fails,
-so of several `check_at`s, one per field, one reports its issue at a time.
+A `pipe` stops at its first failure, so of several `check_at`s only one reports at a time.
 
 #### A failed `union`'s options
 
@@ -572,17 +538,14 @@ const per_option = !result.ok && explain_union(Contact, result.issues[0]!, input
 ```
 
 The caller names the union, and picks its issue by the path where a schema has several.
-Each option runs again, its checks and transforms too, on the input's value at the path,
+Each option runs again, checks and transforms included, on the input's value at the path,
 so the answer is the union's only where that value is what the union was given:
-not after a step of a `pipe` before it that changed the value and kept its type, which `get_issue_value` can't see,
-and not for a missing key, parsed as `undefined`, which an option that needs its key matches.
-An option with no issues is the sign of the second, and of the first only where the input's value matches an option:
-where it matches none, the issues are of the input's value, and nothing says so.
+not after a `pipe` step that changed the value but kept its type, and not for a missing key, which an option that needs its key matches as `undefined`.
+An option with no issues signals either, but the first only where the input's value matches an option.
 It gives `undefined` where `get_issue_value` finds no value, as after a step that changed the value's type.
 
 ### Translating issues
 
-There is no registry of messages and no locale.
 An issue's `kind`, `expected`, `received`, and `path` are data, and a catalogue the consumer writes
 gives them its own words, with `message` given keys in place of text:
 
@@ -634,7 +597,7 @@ The catalogue reads `expected` as the library writes it, which doesn't tell ever
 
 `parse` is synchronous, and async validation is not planned.
 A check that awaits, as a lookup of whether a name is taken, runs on the output after `parse`,
-and reports issues in the shape `fail` builds, so whatever reads issues reads its own:
+and reports issues in the shape `fail` builds:
 
 <!-- recipe: async_checks -->
 
@@ -673,7 +636,6 @@ const signup = parse_then(Signup, {username: 'alice', email: 'a@b.c'}, [username
 //   received: 'string', path: ['username'], message: undefined}]}
 ```
 
-A failed `parse` runs no check.
 A `check` given an async function is a type error, as its function returns a boolean,
 and in untyped code it always passes: its promise is truthy.
 A `transform` given one puts the promise in the output.
@@ -723,12 +685,10 @@ const unwrap = (schema: s.SchemaNode): s.SchemaNode => {
 unwrap(User.def.age).kind; // 'number'
 ```
 
-`def` is `undefined` for a kind with no options, the one value for a kind with one, as a `literal`'s value or a `one_of`'s array,
-and an object or an array of what the others were given, as `optional`'s `{schema}`, an object schema's entries, and a `union`'s options in order:
+`def` is `undefined` for a kind with no options and otherwise what the factory was given:
 [`docs/design.md`](docs/design.md#what-def-holds) has it for every kind.
 
 `message`, `flavor`, and `brand` have no kind: the result has the `kind` and `def` of the schema given.
-`void` has none either: it is a `literal` whose `def` is `undefined`.
 
 `is_schema(value)` checks for the shape — an object with a string `kind`, a `def`, and a `run` function —
 and narrows to `SchemaNode`. It is structural: it doesn't check that the kind is known
@@ -738,15 +698,13 @@ while one typed as a bare `Schema` or `AnySchema` (as recursive schemas usually 
 whose output type is `unknown`.
 
 `introspect.ts` has the walks a consumer would otherwise write:
-`unwrap_schema` goes through `optional`, `nullable`, `with_default`, `with_default_fn`, `pipe`, and `lazy`;
-`get_schema_meta` finds a key on the outermost layer that has it;
-`find_schema_meta` finds every value of a key on any schema a value can reach:
-every step of a `pipe`, every option of a `union` or a `variant`, and, with `{structural: true}`,
-object entries and an `object_with_rest`'s `rest`, what an `array` or `record` holds, and a `keyed_record`'s key and value schemas,
-reading each schema once so a recursion through one schema object ends;
-`get_schema_entries` reads an object schema's entries under its wrappers, and `get_schema_fields` each one
-with its default and description, never calling a `with_default_fn`'s function;
-`format_schema_type` renders the type a schema accepts, for help output.
+
+- `unwrap_schema` goes through `optional`, `nullable`, `with_default`, `with_default_fn`, `pipe`, and `lazy`
+- `get_schema_meta` finds a key on the outermost layer that has it
+- `find_schema_meta` finds every value of a key on any schema a value can reach, `{structural: true}` for containers' children too, reading each schema once so a recursion ends
+- `get_schema_entries` reads an object schema's entries under its wrappers
+- `get_schema_fields` reads each entry with its default and description, never calling a `with_default_fn`'s function
+- `format_schema_type` renders the type a schema accepts, for help output
 
 ```ts
 import {meta} from '@fuzdev/fuz_schema/meta.ts';
@@ -762,8 +720,7 @@ format_schema_type(Args); // '{port?: number}'
 ### Metadata
 
 `meta` attaches metadata to a schema and `get_meta` reads it back.
-They are a module of their own, backed by a `WeakMap`, so a schema stays `{kind, def, run}`
-and a bundle that attaches no metadata carries none of the module: only `message`, which carries metadata over, reads the registry.
+Metadata lives in a `WeakMap` beside the schema, not on it.
 
 ```ts
 import {meta, get_meta} from '@fuzdev/fuz_schema/meta.ts';
@@ -816,20 +773,16 @@ import {to_standard_schema} from '@fuzdev/fuz_schema/standard_schema.ts';
 const standard = to_standard_schema(User); // {'~standard': {version: 1, vendor, validate}}
 ```
 
-The types follow version 1.1 of the spec and are copied from it, so there's no dependency on it.
+It implements version 1.1 of the spec, with no dependency on it.
 `validate` is synchronous and ignores the spec's options argument,
 and the input and output types are carried by the result's type, for the spec's own inference to read.
 An issue there is `{message, path}`: the issue's `message`, or `expected X, received Y` where it has none, and its `path`.
-
-It's an adapter so that schemas don't each carry a `~standard` property, a flat cost to every bundle,
-[measured and declined](docs/declined.md#standard-schema).
 
 ### Serializing
 
 `to_schema_json` writes a schema as plain JSON: every node as `{kind, def}`,
 in an envelope whose `defs` hold what each `lazy` names.
-It is the form the [Rust side](docs/rust.md) loads, and a module of its own.
-The Rust crate isn't published; the form is plain JSON and stands without it.
+It is the form the [Rust side](docs/rust.md) loads.
 
 ```ts
 import {to_schema_json} from '@fuzdev/fuz_schema/schema_json.ts';
@@ -839,8 +792,7 @@ to_schema_json(s.array(s.optional(s.number)));
 ```
 
 It throws on a schema the form can't hold, saying where:
-among them `regex`, `check`, `transform`, and `with_default_fn`, which hold JS values
-(`uuid` and `iso_datetime` are written, in place of a `regex` for a UUID or a date and time in UTC, and so is `to_lower_case`),
+among them `regex`, `check`, `transform`, and `with_default_fn`, which hold JS values,
 and `object_with_rest`, `keyed_record`, and `to_integer`, which the crate doesn't carry yet.
 The text of `message` and the names of `flavor` and `brand` are not in a schema's data, and are not written,
 and neither is metadata.
@@ -848,8 +800,8 @@ and neither is metadata.
 
 ### JSON Schema
 
-`to_json_schema` writes a schema as JSON Schema draft 2020-12, in the shapes Zod's `toJSONSchema` writes,
-a module of its own. `io` picks the side of a parse it describes, `'output'` by default or `'input'`,
+`to_json_schema` writes a schema as JSON Schema draft 2020-12, in the shapes Zod's `toJSONSchema` writes.
+`io` picks the side of a parse it describes, `'output'` by default or `'input'`,
 which differ on defaults, `strip_object`, `transform`, `to_lower_case`, and `to_integer`.
 
 ```ts
@@ -871,9 +823,8 @@ Metadata from `meta` is copied in. [`docs/design.md`](docs/design.md#json-schema
 
 ### Compiling a schema
 
-`compile_guard` and `compile_parse` compile a schema to a function of straight-line code, a module of its own:
+`compile_guard` and `compile_parse` compile a schema to a function of straight-line code:
 a guard that gives what `is` gives, and a parse that gives what `parse` gives.
-The compile reads the schema once, when it is called, and the caller keeps the function.
 
 ```ts
 import {compile_guard, compile_parse} from '@fuzdev/fuz_schema/compile.ts';
@@ -888,31 +839,23 @@ parse_user({name: 'Ada'}); // {ok: true, value: {name: 'Ada', tags: []}}
 parse_user({name: 1}); // {ok: false, issues: [...]}, the issues `parse` gives
 ```
 
-A compiled function gives exactly what the interpreter gives: the verdict, the output, the input coming back as itself where nothing changed,
-and the issues of `is` and `parse`. Compiled code builds no issue, so a compiled parse of an input that fails calls `parse`.
+Results match the interpreter's exactly, down to the input coming back as itself; a compiled parse of an input that fails calls `parse` for the issues.
 It costs the module's bytes, time to compile each schema, and `new Function`:
 where that is refused, as under a content security policy without `unsafe-eval`, the functions returned run the interpreter.
-The claims [at the top](#fuz_schema) say what it gains and costs; an input that fails costs about what it costs `parse`.
 
 - A schema of a kind the compiler has no code for, [one of your own](#writing-a-schema) among them, is run in place by its own `run`,
   and the code around it is compiled. A compiled parse does the same for a `keyed_record`, an `object_with_rest`,
   a `union` that may try an option again without its key, and a `memo_union` that can change a value.
-- It throws on a schema the library can walk in time exponential in the depth of an input, saying where and what to write instead:
-  a recursive `union` whose options could walk one array or object again, unless one key holds a `literal` of a different value in each, before any entry that walks on into the cycle,
-  which is looked for only where each of those options is an `object`, a `loose_object`, or a `strip_object`, through a wrapper or a `lazy`, and a recursive `pipe` more than one step of which walks on.
-  A `memo_union` is never refused.
-  So on an input that is a tree, what compiles does work bounded by the size of the input times its depth and a factor of the schema,
-  in a guard, a parse that matches, and a parse that fails. Not seen, and outside that bound: what a kind of your own or a `check` walks.
+- It throws on a recursive `union` or `pipe` the library would walk in time exponential in the input's depth, saying where and what to write instead;
+  a `memo_union` is never refused. What compiles does work bounded by the input's size times its depth,
+  but for what a `check` or a kind of your own walks. [`docs/design.md`](docs/design.md#compiling) has the rule.
 - A user's `check`, `transform`, and `with_default_fn` that ran before a failure run again in the `parse` that reports it.
 - What is read of the input can differ, which a getter or a `Proxy` can tell.
 - Where compiled code runs out of stack the interpreter answers, so it never throws a `RangeError` where the interpreter doesn't.
-- A guard leaves out a `to_lower_case` that ends a `pipe` after a `string`, as nothing reads its output:
-  on a string whose lowercase is longer than the engine's longest string, `is` throws a `RangeError` and the guard answers.
 - It also throws where the schema it is given, or what a `lazy`'s function returns, is no schema, saying where, and on a schema nested deeper than `COMPILE_MAX_DEPTH`.
 
 `to_guard_source(schema, name)` is the build-time half: it returns the text of an ES module that exports the guard, for a build to write to a file.
 The guard then ships with no `new Function`, and without the library where the schema uses no `uuid`, `iso_datetime`, or `to_integer`, which a written module imports from it.
-The claims [at the top](#fuz_schema) say how it compares.
 
 ```ts
 // user_guard.gen.ts, a Gro generator of user_guard.ts
@@ -923,7 +866,7 @@ import {User} from './user.ts';
 export const gen: Gen = () => to_guard_source(User, 'is_user');
 ```
 
-- The text is JavaScript that a TypeScript file can hold as it is, and a linter passes over. The guard takes any value and returns a boolean:
+- The guard takes any value and returns a boolean:
   a type predicate is a cast where it is imported, to the input type `is` narrows to, as `is_user as (value: unknown) => value is s.InferInput<typeof User>`.
 - It throws on what has no text, saying where: a `check`, a `transform`, a `with_default_fn`, a kind of your own,
   what a compiled guard hands to the interpreter, which [`docs/design.md`](docs/design.md#a-guard-written-as-a-module) lists, and all that `compile_guard` throws on.
@@ -938,9 +881,7 @@ The benchmarks in `src/benchmarks/` compare this library with Valibot, Valita, Z
 [The benchmarks page](https://schema.fuz.dev/docs/benchmarks) has the numbers of every comparison, rendered from one published results file,
 [`results/latest.json`](results/latest.json), which names the machine, the versions, and the commit it came from.
 
-A library interprets a schema, walking it for every input, or compiles one to code,
-as the program starts or ahead of time (AOT), as it is built.
-This library does either, so the comparisons pair like with like:
+How each library runs a schema, and what it is compared with:
 
 | Library | Interprets | Compiles | Measured |
 | --- | --- | --- | --- |
@@ -953,10 +894,8 @@ This library does either, so the comparisons pair like with like:
 | Sury | no | always | with the compiled |
 | ArkType | where `new Function` is refused, or under `jitless` | otherwise, as a type is built, or ahead of time with `@ark/aot`: ArkType AOT | with the compiled, as it is imported and AOT |
 
-Each claim at the top states a direction, not a figure, and a test holds it to the published run.
 A claim of bundle size, cold start, or memory held holds on every scenario, and a claim of speed compares geometric means.
 Libraries whose means are within a quarter of each other count as about equal, a gap the next run can close or turn round.
-[`docs/benchmarks.md`](docs/benchmarks.md) says how a claim reads the run.
 
 ### Caveats
 
@@ -964,8 +903,8 @@ Libraries whose means are within a quarter of each other count as about equal, a
   the rest are synthetic. The page has two wider readings: the survey, of many small shapes row by row,
   and the harvested sets, consumers' own schemas and data in the library each was written in and in this one.
   No claim reads either.
-- An AOT guard ships none of the library where its schema has no format action, and writes each schema's code out, so its bytes grow with each schema, where an interpreter's are mostly its own code, paid once:
-  the few small scenarios favor it, and the page shows how each library's bundle of guards grows as scenarios are added.
+- An AOT guard writes each schema's code out, so its bytes grow with each schema, where an interpreter's are mostly its own code, paid once:
+  the few small scenarios favor it.
 - Timings come from one machine, which the page names with its state as the run started and ended, and nothing is pinned or isolated.
   Bundle sizes are exact. Allocation is exact for the code the engine is running when it is sampled.
 - Inside a tier the libraries still don't do the same work. Valibot's bundles carry what this library leaves out or makes opt-in,
@@ -974,7 +913,7 @@ Libraries whose means are within a quarter of each other count as about equal, a
   A guard row sets the copy aside only where the guard builds none. Three guards run the parser, which still copies: Valibot's `is`,
   Zod's `z.validate` where a schema has no compiled path, and this library's `is` of a `strip_object` given a key to drop.
 - `src/test/benchmarks.test.ts` holds every library to the same answer on every scenario's valid and invalid input,
-  so the benchmarks at least compare the same question.
+  so the benchmarks compare the same question.
 
 [`docs/benchmarks.md`](docs/benchmarks.md) has the method behind every number.
 
@@ -991,22 +930,10 @@ which its changeset says. An added export is not.
 It runs on Node 20 and later, and declares no `engines`: the newest built-ins it calls are
 `Array.prototype.toReversed`, only when `message` is given a function, and `String.prototype.isWellFormed`, only in `to_schema_json`.
 
-- [x] the schemas and actions in the [API](#api) table, with output and input type inference
-- [x] custom messages, as an opt-in wrapper
-- [x] Standard Schema v1, as an opt-in adapter
-- [x] metadata, as an opt-in module
-- [x] serializing a schema to JSON, as an opt-in module
-- [x] JSON Schema output, as an opt-in module
-- [x] compiling a schema to a guard and a parse, as an opt-in module
-- [x] copy-on-write output
-- [x] `flavor` and `brand`, type-level only
-- [ ] each option's issues for a failed `union`, which reports one issue at its own path: a `variant` reports the option its key picks, and [parsing again](#a-failed-unions-options) gets each option's
-- [ ] `tuple`, `intersect`
-- [x] extend, merge, pick, omit, and partial, as a spread of `def`, see [Composing object schemas](#composing-object-schemas)
-- [ ] abort-early as a caller option
-- [ ] the Rust side: the schema model, whether a JSON text matches, its issues, and a wasm build to measure are built, output is not
-- [ ] async validation: not planned, see [Async checks](#async-checks)
-- [ ] translated messages: no registry is planned, see [Translating issues](#translating-issues)
+Not yet built:
+
+- abort-early as a caller option
+- the Rust side's output: the schema model, whether a JSON text matches, its issues, and a wasm build to measure are built
 
 ## Develop
 
@@ -1018,19 +945,16 @@ gro test
 
 The repo's own tests and benchmarks need Node 24.14, for its type stripping, as `devEngines` says.
 
-The benchmarks, which [Measurements](#measurements) reads, and the deeper tests:
+The benchmarks and the deeper tests:
 
 ```bash
 npm run benchmark             # parse time, every library on every scenario, and each as a guard
-npm run results -- --smoke    # every benchmark but the wasm, which --wasm adds, into one results file, briefly
-npm run results:publish -- results/<file>.json # make a full run the published one
 npm run differential          # generated schemas and inputs against Zod and Valibot, see docs/testing.md
 npm run mutate                # break the library on purpose and check the tests fail
 npm run fixtures:deep         # many generated JSON fixtures through the Rust fixture tests, see docs/rust.md
 ```
 
-Each benchmark has a script of its own, bundle size, allocation, cold start, retained heap, type-checking cost, a survey, harvested sets, and the wasm,
-which [`docs/benchmarks.md`](docs/benchmarks.md) lists, and each takes `--help`.
+Every benchmark script takes `--help`, and [`docs/benchmarks.md`](docs/benchmarks.md) lists them.
 [`results/README.md`](results/README.md) has how a run is taken and published.
 
 `npm run grade` compares the working tree with HEAD, see [`docs/grading.md`](docs/grading.md).
@@ -1045,21 +969,13 @@ npm run build:wasm      # needs wasm-pack
 
 ## Docs
 
-- [`docs/design.md`](docs/design.md) — the internals and why: the one shape,
-  probe mode, copy-on-write and what it gives up, issues and messages, the
-  types of the schemas, metadata, JSON Schema, compiling
-- [`docs/benchmarks.md`](docs/benchmarks.md) — what each benchmark measures and how,
-  how far to trust each number, and how to extend them
-- [`docs/testing.md`](docs/testing.md) — what holds the library to more than its own examples:
-  conformance, the differential, the JSON fixtures, the compiler against the interpreter, and mutants
+- [`docs/design.md`](docs/design.md) — the internals and why
+- [`docs/benchmarks.md`](docs/benchmarks.md) — what each benchmark measures, and how far to trust it
+- [`docs/testing.md`](docs/testing.md) — conformance, the differential, fixtures, and mutants
 - [`docs/grading.md`](docs/grading.md) — `npm run grade` and the rules a change is accepted by
-- [`docs/declined.md`](docs/declined.md) — trades that were measured and not taken, each with
-  what it gave, what it cost, and what would reopen it
-- [`docs/formats.md`](docs/formats.md) — the grammars of `uuid`, `iso_datetime`, and `to_integer`,
-  and what decides a grammar where Zod and Valibot disagree
-- [`docs/rust.md`](docs/rust.md) — the Rust side: the model, the interchange form,
-  the two evaluators, the issues, where they differ from this library, what is
-  refused, the fixtures, and the wasm build
+- [`docs/declined.md`](docs/declined.md) — trades measured and not taken
+- [`docs/formats.md`](docs/formats.md) — the grammars of `uuid`, `iso_datetime`, and `to_integer`
+- [`docs/rust.md`](docs/rust.md) — the Rust side
 - `CLAUDE.md` — layout, commands, and invariants (also the context file for AI agents)
 - [fuz-stack skill](https://docs.fuz.dev/skills/fuz-stack) — coding conventions shared across the Fuz stack
 

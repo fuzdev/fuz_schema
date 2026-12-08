@@ -153,7 +153,7 @@ const FLIPS: Array<[starts: string, change: (results: BenchmarkResults, lib: str
 	[
 		LABELS.aot,
 		(results, lib) =>
-			(to_measured(results, 'bundle').guards!.rows[2]!.libs[lib] = {
+			(to_measured(results, 'bundle').guards.rows[2]!.libs[lib] = {
 				minified: 1,
 				gzip: 1,
 				brotli: 1
@@ -497,7 +497,7 @@ describe('the claims', () => {
 		const others = to_claim_others(claim, load_fixture());
 		// a library with no guard of its own is read by its parse's bundle
 		const parse = load_fixture();
-		assert.ok('none' in to_measured(parse, 'bundle').guards!.all.valita!);
+		assert.ok('none' in to_measured(parse, 'bundle').guards.all.valita!);
 		to_measured(parse, 'bundle').rows[1]!.libs.valita!.gzip = 1;
 		assert.include(check_readme_claim(claim, parse, others), 'valita');
 		// the schemas of the last scenario made to add more to a library's guards than to the
@@ -506,10 +506,10 @@ describe('the claims', () => {
 		for (const lib of others) {
 			const results = load_fixture();
 			const bundle = to_measured(results, 'bundle');
-			const guards = bundle.guards!.growth!.rows;
+			const guards = bundle.guards.growth.rows;
 			const added_to = (lib: string) => {
 				const last = guards.at(-1)!.libs[lib]!;
-				return 'gzip' in last ? guards : bundle.growth!.rows;
+				return 'gzip' in last ? guards : bundle.growth.rows;
 			};
 			const ours = added_to(AOT);
 			const added =
@@ -524,10 +524,6 @@ describe('the claims', () => {
 				: before + added + 1;
 			assert.include(check_readme_claim(claim, results, others), `to ${lib}'s`, lib);
 		}
-		// a file with no growth of guards
-		const none = load_fixture();
-		delete to_measured(none, 'bundle').guards!.growth;
-		assert.include(check_readme_claim(claim, none, others), 'no growth of a bundle of guards');
 	});
 
 	test('about as fast or faster holds inside the margin and on the faster side, and fails past it', () => {

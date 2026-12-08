@@ -217,7 +217,7 @@ export const to_size_group = (
  * the row of every scenario in one bundle. A library with no guard of its own
  * has a cell that says so.
  *
- * @returns the group, or null for a file with no guard bundles
+ * @returns the group, or null for a file that didn't measure bundles
  */
 export const to_guard_size_group = (results: BenchmarkResults): MatrixGroup | null => {
 	const guards = to_section_data(results, 'bundle')?.guards;
@@ -261,11 +261,11 @@ export interface GrowthGroups {
  * that kind in that place. A library with no guard of its own has a cell of
  * the guards that says so.
  *
- * @returns the totals and the steps, or null for a file that didn't measure them
+ * @returns the totals and the steps, or null for a file that didn't measure bundles
  */
 export const to_growth_groups = (results: BenchmarkResults, of: GrowthOf): GrowthGroups | null => {
 	const data = to_section_data(results, 'bundle');
-	const growth = of === 'parse' ? data?.growth : data?.guards?.growth;
+	const growth = of === 'parse' ? data?.growth : data?.guards.growth;
 	if (!growth) return null;
 	const whose = of === 'parse' ? 'scenario' : "scenario's guards";
 	const to_label = (row: (typeof growth)['rows'][number]): string =>
@@ -435,10 +435,7 @@ export const COLDSTART_SUMMARY_STAGE = 'first_parse';
  * whole process is read against the bare process's own band: inside it the
  * addition can't be told from zero and is not ranked, and past it that band is
  * its spread. The parses after the first and the peak memory each carry half
- * of their own samples' p10 to p90 band as a spread where the file has it. A
- * file written before the script emitted those bands has figures with no
- * measure of what they range over, and their rows are then shown and not
- * compared.
+ * of their own samples' p10 to p90 band as a spread.
  *
  * @returns the groups, none when the file measured no cold start
  */
@@ -446,14 +443,6 @@ export const to_coldstart_groups = (results: BenchmarkResults): Array<MatrixGrou
 	const data = to_section_data(results, 'coldstart');
 	if (!data) return [];
 	const { bare } = data;
-	// a row whose figures have no band in the file is drawn and not ranked
-	const to_unbanded_options = (banded: boolean): Partial<MatrixRow> =>
-		banded
-			? {}
-			: {
-					compared: false,
-					note: 'one figure a library, with no measure of what it ranges over in this file: shown, not compared'
-				};
 	return data.rows.map((row) => {
 		// the libraries that have an entry of the form: one without is a cell that says so
 		const libs = Object.values(row.libs).filter(
@@ -492,22 +481,11 @@ export const to_coldstart_groups = (results: BenchmarkResults): Array<MatrixGrou
 					}),
 					kind: stage === COLDSTART_SUMMARY_STAGE ? ('summary' as const) : ('cell' as const)
 				})),
-				to_row(
-					'later',
-					'parses 2 to 100 alone',
-					'ms',
-					(figures) =>
-						to_value_entry(figures.later_ms, {
-							spread:
-								figures.later_band_ms !== undefined && figures.later_ms > 0
-									? figures.later_band_ms / 2 / figures.later_ms
-									: null,
-							details:
-								figures.later_band_ms === undefined
-									? []
-									: [`p10 to p90 band ${format_ms(figures.later_band_ms)}`]
-						}),
-					to_unbanded_options(libs.every((figures) => figures.later_band_ms !== undefined))
+				to_row('later', 'parses 2 to 100 alone', 'ms', (figures) =>
+					to_value_entry(figures.later_ms, {
+						spread: figures.later_ms > 0 ? figures.later_band_ms / 2 / figures.later_ms : null,
+						details: [`p10 to p90 band ${format_ms(figures.later_band_ms)}`]
+					})
 				),
 				to_row('process', 'the whole process, over a bare one', 'ms', (figures) =>
 					figures.added_ms < bare.band_ms
@@ -523,24 +501,13 @@ export const to_coldstart_groups = (results: BenchmarkResults): Array<MatrixGrou
 								]
 							})
 				),
-				to_row(
-					'memory',
-					'peak memory, over a bare one',
-					'bytes',
-					(figures) =>
-						figures.added_rss_kb <= 0
-							? to_value_entry(0, { text: '≈ bare', unranked: 'no more than a bare process' })
-							: to_value_entry(figures.added_rss_kb * 1024, {
-									spread:
-										figures.rss_band_kb === undefined
-											? null
-											: figures.rss_band_kb / 2 / figures.added_rss_kb,
-									details:
-										figures.rss_band_kb === undefined
-											? []
-											: [`p10 to p90 band ${format_bytes(figures.rss_band_kb * 1024)}`]
-								}),
-					to_unbanded_options(libs.every((figures) => figures.rss_band_kb !== undefined))
+				to_row('memory', 'peak memory, over a bare one', 'bytes', (figures) =>
+					figures.added_rss_kb <= 0
+						? to_value_entry(0, { text: '≈ bare', unranked: 'no more than a bare process' })
+						: to_value_entry(figures.added_rss_kb * 1024, {
+								spread: figures.rss_band_kb / 2 / figures.added_rss_kb,
+								details: [`p10 to p90 band ${format_bytes(figures.rss_band_kb * 1024)}`]
+							})
 				)
 			]
 		};

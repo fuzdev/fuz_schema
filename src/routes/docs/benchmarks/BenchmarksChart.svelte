@@ -184,6 +184,7 @@
 	}
 	.bar-notes {
 		margin: var(--space_xs) 0 0 0;
+		line-height: var(--line_height_sm);
 	}
 	/* the chart is the grid and its rows are subgrids, so the columns size to their
 	 * content; the ratio column is held at a fixed width so re-baselining shifts nothing */

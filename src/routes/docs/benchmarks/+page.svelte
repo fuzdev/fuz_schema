@@ -13,8 +13,7 @@
 	import { site_context } from '@fuzdev/fuz_ui/site.svelte.ts';
 	import { tome_get_by_slug } from '@fuzdev/fuz_ui/tome.ts';
 
-	import { format_bytes, format_list, format_ns, format_percent } from './benchmark_format.ts';
-	import { to_maintained_columns } from './benchmark_matrix.ts';
+	import { format_bytes, format_ns, format_percent } from './benchmark_format.ts';
 	import {
 		ALLOCATION_TOLERANCE,
 		BENCHMARK_SECTION_TITLES as TITLES,
@@ -65,14 +64,10 @@
 
 	const results = $derived(data?.benchmarks.results ?? null);
 	const columns = $derived(results ? to_lib_columns(results.meta.libs) : []);
-	// the maintainer's columns that are its library in another mode, as a file has them
-	const modes = $derived(to_maintained_columns(columns).modes);
 	// the columns of a table of what a parse costs: a library with no parse is a guard,
 	// which beside a parse would read as the same work, so it is in the tables of guards alone
 	const guard_only = $derived(results ? to_guard_only_libs(results) : []);
 	const parse_columns = $derived(columns.filter((column) => !guard_only.includes(column.id)));
-	// whether the roster says how each library runs a schema, which the charts then stripe by
-	const tiered = $derived(columns.some((column) => column.tier !== null));
 
 	// the charts that open each section, the landing page's among them
 	const charts = $derived(results ? to_headline_charts(results) : []);
@@ -137,8 +132,7 @@
 	{:else if !results}
 		<section>
 			<p>
-				<strong>No run is published yet.</strong> This page renders one results file, of one run of
-				every benchmark on one named machine, and shows no measured number without it.
+				<strong>No run is published yet.</strong>
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
 				<a href={docs_url}>The method</a> says what each benchmark measures and how to run it.
 			</p>
@@ -149,17 +143,10 @@
 			<p>The libraries differ in how each runs a schema:</p>
 			<BenchmarksKinds {columns} />
 			<p>
-				Compare a figure with those of its kind; the notes under each table say what else applies.
-				Each section opens with summary charts, each a geometric mean over the rows of the tables
-				under it or the bundle of every scenario{#if tiered}
-					, and a chart stripes the row of a compiled library, AOT or not
-				{/if}.
-			</p>
-			<p>
-				Every figure here is rendered from one results file, of one run. Each number has its ratio
-				to the least in its row beside it, which reads <code>1.00×</code>: <code>2.00×</code> is
-				twice as slow or twice as large. Hover a number to compare its row against that library
-				instead, and click or tap it to keep that.
+				Each section's summary charts are geometric means over the tables under them. Each number's
+				ratio is to the least in its row: <code>2.00×</code> is twice as slow or twice as large.
+				Hover a number to compare its row against that library instead, and click or tap it to keep
+				that.
 			</p>
 			<ul>
 				<li>
@@ -172,12 +159,11 @@
 					<code>±</code> beside a number is its spread, and two numbers of a row range over their
 					two spreads together. A geometric mean has a band under it in place of a spread, from the
 					mean of its rows' least readings to the mean of their most, and two means whose bands
-					overlap are level. Each table says how its own figures are compared.
+					overlap are level.
 				</li>
 				<li>
-					A cell with no number says why it has none. A number that can't be ranked, as a zero
-					can't, or a time too small to tell from none, leaves its row with no ratios and no tint
-					until a library is hovered or tapped.
+					A number that can't be ranked, as a zero can't, or a time too small to tell from none,
+					leaves its row with no ratios and no tint until a library is hovered or tapped.
 				</li>
 				<li>Bytes are in decimal units throughout: <code>1 kB</code> is 1,000 bytes.</li>
 			</ul>
@@ -191,8 +177,7 @@
 				Each figure is what a library adds to a page that validates one thing: an entry that imports
 				one scenario's schema and calls it, bundled and
 				minified{results.meta.tools.rolldown ? ` by Rolldown ${results.meta.tools.rolldown}` : ''},
-				then compressed. These are bytes, so they are exact: the same sources, bundler, and zlib
-				give the same figures on any machine.
+				then compressed.
 			</p>
 			{#each size_groups.slice(0, 1) as group (group.key)}
 				<BenchmarksTable
@@ -227,11 +212,9 @@
 			{/if}
 			{#if growth}
 				<p>
-					This table shows how a bundle grows: each row bundles every scenario up to its own, one
-					more each row, in the same order for every library. A library's own code is paid once, and
-					each schema adds its definition, or the code written for it where a library writes code
-					ahead of time, so the lines cross where one grows faster than another. A row's scenario is
-					a kind of schema of its own, so what it adds is that kind's cost in that place.
+					Each row bundles every scenario up to its own. A library's own code is paid once, and each
+					schema adds its definition, or the code written for it where a library writes code ahead
+					of time, so the order changes where one grows faster than another.
 				</p>
 				<BenchmarksTable
 					columns={growth_columns}
@@ -291,10 +274,6 @@
 						The libraries do different amounts: a smaller bundle is fewer bytes for these scenarios,
 						not the same features in fewer bytes.
 					</li>
-					<li>
-						The compiled Zod rows carry the compiler <code>z.compile</code> needs, whether or not a
-						scenario's schema compiles.
-					</li>
 				</ul>
 			</aside>
 		</TomeSection>
@@ -317,32 +296,17 @@
 				about={['valid', 'invalid', 'guard', 'issues']}
 			>
 				Time per call. Each group leads with a geometric mean over the scenarios every library has a
-				figure of, with its band: the mean of the scenarios' fastest passes to the mean of their
-				slowest. Two times of a scenario are compared by the spreads of their passes, and two means
-				by their bands.
+				figure of.
 			</BenchmarksTable>
 			<aside>
 				<p>Notes:</p>
 				<ul>
 					<li>
-						On a valid input a strict schema of this library returns the input itself, where
-						Valibot, Zod, Zod Mini, and Sury return a copy of it, so a parse row there compares a
-						check with a check and a copy. A guard that builds no output sets that aside, but
-						Valibot's <code>is</code>, Zod's and Zod Mini's <code>z.validate</code>, and this
-						library's <code>is</code> of a <code>strip_object</code> given a key to drop run the
-						parser, which still copies.
+						The invalid input is timed twice: with its issues read and counted, so each library has
+						found every failure and where it is, and with them unread, which is what a caller that
+						only branches on failure pays. A library that works its issues out when they are read
+						has built none by then. An issue's text is in neither.
 					</li>
-					<li>A root <code>z.compile</code> hands back uncompiled reads <em>not compiled</em>.</li>
-					{#if run?.rows.some((row) => row.input === 'issues')}
-						<li>
-							The invalid input is timed twice. With its issues read and counted, each library has
-							found every failure and where it is. The text of an issue is not in the count: some
-							libraries write it in the parse, and the rest when it is asked for. With its issues
-							unread, a row reads only whether the parse failed, which is what a caller that
-							branches on it pays, and a library that works its issues out when they are read has
-							built none by then.
-						</li>
-					{/if}
 					{#if run}
 						<li>
 							Every figure has a call in it: a function that does nothing took
@@ -412,17 +376,14 @@
 					</li>
 					<li>
 						The parses after the first and the peak memory over a bare process are each compared by
-						the band of their own samples. A results file without those bands shows the two rows
-						without comparing them.
+						the band of their own samples.
 					</li>
 					<li>
-						Each build adds one more optional key to the scenario's schema, named for the build, so
-						every build is a distinct definition, as an app's schemas are, and no library can reuse
-						an earlier one. The definitions differ by that key alone, so a library or the engine
-						still shares what nearly alike schemas share, where an app's schemas differ by more.
-						<code>string</code> and <code>union</code> have no object to add a key to, so they build
-						one definition again and again. A library built ahead of time builds no schema as the
-						program runs, so it has no figure: its cold start pays for what its module makes.
+						Each build adds one optional key to the scenario's schema, so every build is a distinct
+						definition no library can reuse, though nearly alike ones still share what a library or
+						the engine shares. <code>string</code> and <code>union</code> have no object to add a
+						key to, so they build one definition repeatedly. An AOT library builds no schema as the
+						program runs, so it has no figure.
 					</li>
 				</ul>
 			</aside>
@@ -432,13 +393,10 @@
 			<TomeSectionHeader text={TITLES.memory} />
 			{@render section_charts('memory')}
 			<p>
-				These measure what a parse allocates, and what a library still holds once its schemas are
-				built. Allocation is the growth of V8's heap across a sample of calls, with no collection
-				forced. It is exact for the code the engine runs when it is sampled, which each process
-				settles, not always the same way: a row can settle at one of a few figures, tens of bytes to
-				a couple of kilobytes apart, each process at one of them. So each library is measured in
-				fresh processes{#if allocations}, {allocations.processes} of them{/if}, and a figure is
-				their median.
+				Allocation is the growth of V8's heap across a sample of calls, with no collection forced.
+				It is exact for the code the engine runs, which each process settles at one of a few
+				figures, tens of bytes to a couple of kilobytes apart, so a figure is the median of fresh
+				processes{#if allocations}, {allocations.processes} a library{/if}.
 			</p>
 			<BenchmarksTable
 				columns={parse_columns}
@@ -478,17 +436,13 @@
 					</li>
 					<li>A library that returns a copy of its input counts the copy in its bytes.</li>
 					<li>
-						Every further schema is the scenario's with one more optional key, named for its place,
-						so each is a distinct definition, as an app's schemas are. They differ by that key
-						alone, so a library or the engine still shares what nearly alike schemas share, where an
-						app's schemas differ by more. The key, and the shapes the engine makes for an object
-						that shares no key's place with another, add about a kilobyte to every figure, the same
-						for every library, which narrows the ratios. A figure includes the schema's bytecode and
-						machine code, which the group under it shows alone: next to nothing for a library that
-						interprets, and much of what a further schema costs one that compiles it or ships its
-						code. Each schema has parsed once, so a figure leaves out the code the engine makes for
-						a schema parsed many times. A library built ahead of time has each definition written
-						out, in a bundle built for the count.
+						Every further schema is the scenario's with one more optional key, a distinct definition
+						as in the timings of building one. The key and the shapes the engine makes for it add
+						about a kilobyte to every library's figure, which narrows the ratios. A figure includes
+						the schema's bytecode and machine code, shown alone in the group under it: next to
+						nothing for an interpreter, and much of a further schema's cost for a library that
+						compiles or ships code. Each schema has parsed once, so the code the engine makes for a
+						schema parsed many times is left out.
 					</li>
 				</ul>
 			</aside>
@@ -497,12 +451,11 @@
 		<TomeSection>
 			<TomeSectionHeader text={TITLES.types} />
 			<p>
-				This measures what each library's types cost the TypeScript
+				What each library's types cost the TypeScript
 				checker{results.meta.tools.typescript ? ` (${results.meta.tools.typescript})` : ''}:
 				<code>tsc</code> over one module of every scenario, and over a file that reads properties of
-				the types the schemas infer, as a consumer's code does. Instantiations are the same on every
-				run. The scenarios are small, so this ranks the libraries and doesn't predict a large
-				codebase.
+				the types the schemas infer, as a consumer's code does. The scenarios are small, so this
+				ranks the libraries and doesn't predict a large codebase.
 			</p>
 			{#if types_group}
 				<BenchmarksTable
@@ -613,12 +566,10 @@
 						The sets are all from projects of this library's maintainer, not a sample of the
 						ecosystem.
 					</li>
-					{#if modes.length}
-						<li>
-							The sets have no side of {format_list(modes.map(({ column }) => column.label))}:
-							{modes[0]!.of.label} is here as it is imported.
-						</li>
-					{/if}
+					<li>
+						The sets have no side of fuz_schema's compiled or AOT modes: it is here as it is
+						imported.
+					</li>
 				</ul>
 			</aside>
 		</TomeSection>
@@ -629,10 +580,8 @@
 			<ul>
 				<li>
 					<strong>Bundle bytes and instantiations are exact:</strong> the same sources and tools
-					give the same figures on any machine. Allocation is exact for the code the engine is
-					running, which a process settles and not always the same way, so a figure of it is the
-					median of several processes, compared by what they ranged over. A retained total repeats
-					to about a kilobyte, and the tables compare it with that much either side.
+					give the same figures on any machine. Allocation and retained heap repeat closely, and the
+					tables compare them by how far they repeat.
 				</li>
 				<li>
 					<strong>Times are one machine's.</strong> They come from the machine named above, on one

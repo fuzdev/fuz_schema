@@ -562,8 +562,8 @@ const check_guards_grow_most = (
 	subject: string
 ): string | null => {
 	const data = to_section_data(results, 'bundle');
-	const guards = data?.guards?.growth?.rows ?? [];
-	const parses = data?.growth?.rows ?? [];
+	const guards = data?.guards.growth.rows ?? [];
+	const parses = data?.growth.rows ?? [];
 	const index = guards.findIndex((row) => row.added === README_CLAIMS_GROWTH_SCENARIO);
 	if (index < 1 || parses[index]?.added !== README_CLAIMS_GROWTH_SCENARIO) {
 		return `the file has no growth of a bundle of guards with ${README_CLAIMS_GROWTH_SCENARIO} added to scenarios before it`;

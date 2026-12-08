@@ -221,8 +221,7 @@ export const RunData = s.object({
 			/**
 			 * `guard` is each library's guard on the valid input, which returns no
 			 * output, and `issues` its parse of the invalid input with the list of
-			 * issues read, where `invalid` reads only whether the parse failed. A
-			 * run from before the `issues` rows has none.
+			 * issues read, where `invalid` reads only whether the parse failed.
 			 */
 			input: s.one_of(['valid', 'invalid', 'guard', 'issues']),
 			libs: s.record(TimingCell)
@@ -409,46 +408,37 @@ export const BundleData = s.object({
 	/**
 	 * How a bundle grows: every scenario up to one in one bundle, a row a step
 	 * in the order of the scenarios, each with the scenario it adds and how
-	 * many scenarios and roots the bundle holds. A file written before the
-	 * script measured it has none.
+	 * many scenarios and roots the bundle holds.
 	 */
-	growth: s.optional(
-		s.object({
+	growth: s.object({
+		rows: s.array(
+			s.object({
+				added: NonEmptyString,
+				scenarios: PositiveInt,
+				roots: PositiveInt,
+				libs: s.record(BundleSizes)
+			})
+		)
+	}),
+	/**
+	 * Each library's guard alone, from its builders module, by scenario and
+	 * every scenario in one, and how a bundle of guards grows, step by step as
+	 * `growth` does: none of a library with no guard of its own.
+	 */
+	guards: s.object({
+		rows: s.array(s.object({ scenario: NonEmptyString, libs: s.record(to_cell(BundleSizes)) })),
+		all: s.record(to_cell(BundleSizes)),
+		growth: s.object({
 			rows: s.array(
 				s.object({
 					added: NonEmptyString,
 					scenarios: PositiveInt,
 					roots: PositiveInt,
-					libs: s.record(BundleSizes)
+					libs: s.record(to_cell(BundleSizes))
 				})
 			)
 		})
-	),
-	/**
-	 * Each library's guard alone, from its builders module, by scenario and
-	 * every scenario in one, and how a bundle of guards grows, step by step as
-	 * `growth` does: none of a library with no guard of its own. A file written
-	 * before the script measured them has none, and one written before it
-	 * measured their growth has no `growth`.
-	 */
-	guards: s.optional(
-		s.object({
-			rows: s.array(s.object({ scenario: NonEmptyString, libs: s.record(to_cell(BundleSizes)) })),
-			all: s.record(to_cell(BundleSizes)),
-			growth: s.optional(
-				s.object({
-					rows: s.array(
-						s.object({
-							added: NonEmptyString,
-							scenarios: PositiveInt,
-							roots: PositiveInt,
-							libs: s.record(to_cell(BundleSizes))
-						})
-					)
-				})
-			)
-		})
-	),
+	}),
 	/** This library alone, in bytes of `measure`. */
 	library: s.object({
 		measure: s.one_of(['gzip', 'minified']),
@@ -526,21 +516,17 @@ export const ColdstartFigures = s.object({
 	}),
 	/** Parses 2 to 100, timed inside the process of the hundredth, in milliseconds. */
 	later_ms: NonnegativeNumber,
-	/**
-	 * The p10 to p90 band of the samples `later_ms` is the median of. A file
-	 * written before the script emitted it has none, and its figure is then
-	 * shown and not compared.
-	 */
-	later_band_ms: s.optional(NonnegativeNumber),
+	/** The p10 to p90 band of the samples `later_ms` is the median of. */
+	later_band_ms: NonnegativeNumber,
 	/** What the first parse added to the whole process over bare: inside `bare.band_ms` it can't be told from zero. */
 	added_ms: s.number,
 	/** Kilobytes of peak resident memory the first parse added over bare. */
 	added_rss_kb: s.number,
 	/**
 	 * The p10 to p90 band, in kilobytes, of the peak resident memory of the
-	 * samples `added_rss_kb` is read from. As `later_band_ms`, a file may lack it.
+	 * samples `added_rss_kb` is read from.
 	 */
-	rss_band_kb: s.optional(NonnegativeNumber)
+	rss_band_kb: NonnegativeNumber
 });
 export type ColdstartFigures = s.Infer<typeof ColdstartFigures>;
 
@@ -779,16 +765,11 @@ export const BenchmarkLib = s.object({
 	 * The kinds of figure a chart is scaled without it for: where its figure is
 	 * so far past every other library's that bars to its scale would flatten
 	 * theirs, its bar is drawn cut short, beside its number and its ratio, and
-	 * the chart says so. A table's numbers are whole either way. A file from
-	 * before the field has none.
+	 * the chart says so. A table's numbers are whole either way.
 	 */
-	off_scale: s.with_default_fn(s.array(s.one_of(BENCHMARK_FIGURE_KINDS)), () => []),
-	/**
-	 * How it runs a schema. The landing page's charts mark the entries that
-	 * are compiled, and its text names each kind's. A file from before the
-	 * field has none, and its entries are not marked.
-	 */
-	tier: s.with_default(s.nullable(s.one_of(BENCHMARK_LIB_TIERS)), null)
+	off_scale: s.array(s.one_of(BENCHMARK_FIGURE_KINDS)),
+	/** How it runs a schema. The charts stripe the entries that are compiled. */
+	tier: s.one_of(BENCHMARK_LIB_TIERS)
 });
 export type BenchmarkLib = s.Infer<typeof BenchmarkLib>;
 

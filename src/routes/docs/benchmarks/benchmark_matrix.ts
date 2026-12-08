@@ -69,7 +69,7 @@ export interface MatrixColumn {
 	/**
 	 * How it runs a schema, as the results file's roster says: a chart draws the
 	 * row of one that is compiled striped. Null for a side that is no library
-	 * of the roster, and for a file from before the roster said.
+	 * of the roster.
 	 */
 	tier: BenchmarkLibTier | null;
 }

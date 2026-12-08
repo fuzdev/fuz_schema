@@ -245,6 +245,10 @@ export const RESULTS_LIB_INFO: Readonly<
 		note: null,
 		notes: [
 			{
+				about: ['bundle'],
+				text: 'Its bundle carries what fuz_schema leaves out or makes opt-in: messages looked up by language, the failed value in each issue, and a Standard Schema property on every schema.'
+			},
+			{
 				about: ['guard'],
 				text: 'Its guard, `is`, runs the parser, which copies what it reads, and drops the copy.'
 			}

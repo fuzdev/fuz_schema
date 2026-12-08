@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { docs_slugify } from '@fuzdev/fuz_ui/docs_helpers.svelte.ts';
 
-	import { list_separator } from './benchmark_format.ts';
+	import { format_list } from './benchmark_format.ts';
 	import { BENCHMARK_SECTION_TITLES } from './benchmark_sections.ts';
 	import { to_maintained_columns, type MatrixColumn } from './benchmark_matrix.ts';
 	import BenchmarksLabel from './BenchmarksLabel.svelte';
@@ -13,30 +13,15 @@
 		columns: ReadonlyArray<MatrixColumn>;
 	} = $props();
 
-	// What the page compares with what, by the roster alone: the maintainer's library,
-	// the columns that are it in another mode, and every other library. A file with no
-	// such mode names none.
-	const maintained = $derived(to_maintained_columns(columns));
+	// this library as it is imported, which its modes are columns of, and every other library
+	const subject = $derived(to_maintained_columns(columns).libs[0]!);
 	const compared = $derived(columns.filter((column) => !column.by_maintainer));
 </script>
 
 <p>
-	This page compares
-	{#each maintained.libs as column, i (column.id)}
-		{i === 0 ? '' : ' and '}<BenchmarksLabel {column} />
-	{/each}
-	with
-	{#each compared as column, i (column.id)}
-		{list_separator(i, compared.length)}{column.label}
-	{/each}: the bytes each ships, how long a parse takes, what a fresh process pays before its first
-	parse, what stays in memory, and what the types cost the compiler.
-	{#if maintained.modes.length}
-		fuz_schema offers opt-in compiled and AOT modes, each a column of its own, and the notes under
-		each table say what their figures include.
-	{/if}
-	The maintainer of these benchmarks also maintains
-	{#each maintained.libs as column, i (column.id)}{i === 0 ? '' : ' and '}{column.label}{/each}, so
-	that library is marked wherever it is named{maintained.modes.length ? ', in each mode' : ''}, and
+	This page compares <BenchmarksLabel column={subject} /> with
+	{format_list(compared.map((column) => column.label))}. Its maintainer wrote these benchmarks, so
+	it is marked wherever it is named, and
 	<a href="#{docs_slugify(BENCHMARK_SECTION_TITLES.method)}">how every number was measured</a> is
-	published with the numbers.
+	published with them.
 </p>

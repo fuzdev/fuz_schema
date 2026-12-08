@@ -140,9 +140,3 @@ export const to_creation_figures = (figures: AllocationFigures): CreationFigures
 	}
 	return figures.create;
 };
-
-/** The cells of a cold start row that hold figures: every library's but one with no entry of its form. */
-export const to_coldstart_measured = (
-	libs: Record<string, ColdstartFigures | BenchmarkMissing>
-): Array<ColdstartFigures> =>
-	Object.values(libs).filter((cell): cell is ColdstartFigures => !is_benchmark_missing(cell));

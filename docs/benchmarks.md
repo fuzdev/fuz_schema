@@ -766,8 +766,9 @@ published run.
   commit, so a file from a run without a library has no column of it, and
   parses and renders as it is: `src/test/results_roster.test.ts` holds a file
   with this library's compiled and AOT modes and one with neither to parsing,
-  rendering, and bearing the README's claims. A file from before the guard and
-  growth tables parses and renders without them. A library in another mode is an entry of the
+  rendering, and bearing the README's claims. A file must say how each library
+  runs a schema, and have the guard and growth tables and the cold-start
+  bands: an older run's file doesn't parse. A library in another mode is an entry of the
   roster like any other, labeled with its library's label first. The page
   says of one the maintainer also maintains that it is that library and not
   another, and compares this library with the rest.
@@ -805,8 +806,8 @@ published run.
   its code among it, each a named constant of `benchmark_sections.ts`. The
   parses after a cold start's first, and its peak memory, carry the p10 to
   p90 band of their own samples. A figure with no measure of what it ranges
-  over, as a time of building a schema in a file of one process is, or either
-  of those two in a file without its band, is shown and not compared.
+  over, as a time of building a schema in a file of one process is, is shown
+  and not compared.
 - **What sets a library's figure apart is said under it.** The roster a file
   carries has notes for each library, each with the kinds of figure it
   qualifies, from `RESULTS_LIB_INFO` in `results_plan.ts`, and a chart or
@@ -881,8 +882,8 @@ says how it runs a schema, in the three words the README, the site, and the
 roster's labels use: `interpreted`, `compiled`, as the program runs, or `aot`,
 compiled ahead of time, as it is built. A run writes it to the file's roster.
 A chart then stripes the row of each compiled library, AOT or not, and each
-page lists the libraries of each kind above its charts. A file from before the
-field names none, and its charts are unmarked. The tiers are the ones the
+page lists the libraries of each kind above its charts. A file must name a
+tier for every library. The tiers are the ones the
 README's claims pair like with like by, which `src/test/results_roster.test.ts`
 holds them to: Zod as it is imported is with the interpreted, as it is what an
 import of it gives, though it compiles a parser for an object schema where it
