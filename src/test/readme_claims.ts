@@ -670,6 +670,18 @@ const about_equal =
 		);
 
 /**
+ * The label each claim's bullet opens with, in the README and in its row of
+ * `README_CLAIMS`, by which a test finds the claim.
+ */
+export const README_CLAIM_LABELS = {
+	interpreted: '**Interpreted:**',
+	compiled: '**Compiled:**',
+	aot: '**AOT:**',
+	behind_interpreted: '**Behind, interpreted:**',
+	behind_compiled: '**Behind, compiled:**'
+} as const;
+
+/**
  * The claims, in the order the README makes them: what the library is ahead
  * on as it is imported, what its compiled mode is ahead on, what its guards
  * written ahead of time are, and where any is behind. Each sentence states a direction, or that two are about equal,
@@ -679,7 +691,8 @@ const about_equal =
 export const README_CLAIMS: ReadonlyArray<ReadmeClaim> = [
 	{
 		sentence:
-			'**As it is imported:** the smallest bundle, the quickest cold start, and the least memory held of every library measured. Faster than Valibot, Zod, and Zod Mini on valid input, as a guard, and on invalid input, and about as fast as Valita.',
+			README_CLAIM_LABELS.interpreted +
+			' the smallest bundle, the quickest cold start, and the least memory held of every library measured. Faster than Valibot, Zod, and Zod Mini on valid input, as a guard, and on invalid input, and about as fast as Valita.',
 		others: README_CLAIMS_EVERY_OTHER,
 		check: (
 			results: BenchmarkResults,
@@ -706,7 +719,8 @@ export const README_CLAIMS: ReadonlyArray<ReadmeClaim> = [
 	},
 	{
 		sentence:
-			'**Compiled:** a smaller bundle, a quicker cold start, and less memory held than compiled Zod, TypeBox, Sury, and ArkType. Faster than compiled Zod and TypeBox on valid input and as a guard, and about as fast as, or faster than, Sury, ArkType, and ArkType AOT.',
+			README_CLAIM_LABELS.compiled +
+			' a smaller bundle, a quicker cold start, and less memory held than compiled Zod, TypeBox, Sury, and ArkType. Faster than compiled Zod and TypeBox on valid input and as a guard, and about as fast as, or faster than, Sury, ArkType, and ArkType AOT.',
 		subject: COMPILED,
 		others: README_CLAIMS_COMPILERS,
 		check: (
@@ -738,7 +752,8 @@ export const README_CLAIMS: ReadonlyArray<ReadmeClaim> = [
 	},
 	{
 		sentence:
-			"**AOT:** a guard `to_guard_source` writes has the smallest guard bundle of every library measured, though the schemas of a larger app add more to it than to any library's guards but ArkType AOT's. It answers faster than every library but Sury and ArkType AOT, and about as fast as, or faster than, those two.",
+			README_CLAIM_LABELS.aot +
+			" a guard `to_guard_source` writes has the smallest guard bundle of every library measured, though the schemas of a larger app add more to it than to any library's guards but ArkType AOT's. It answers faster than every library but Sury and ArkType AOT, and about as fast as, or faster than, those two.",
 		subject: AOT,
 		others: README_CLAIMS_EVERY_OTHER,
 		check: (
@@ -765,7 +780,8 @@ export const README_CLAIMS: ReadonlyArray<ReadmeClaim> = [
 	},
 	{
 		sentence:
-			'**Behind, as it is imported:** compiled Zod, TypeBox, Sury, ArkType, and ArkType AOT check valid input and answer a guard faster. TypeBox, whose check builds no issues, and ArkType and ArkType AOT, which build them when they are read, refuse invalid input faster, and ArkType AOT does with the issues read too.',
+			README_CLAIM_LABELS.behind_interpreted +
+			' compiled Zod, TypeBox, Sury, ArkType, and ArkType AOT check valid input and answer a guard faster. TypeBox, whose check builds no issues, and ArkType and ArkType AOT, which build them when they are read, refuse invalid input faster, and ArkType AOT does with the issues read too.',
 		others: README_CLAIMS_COMPILERS,
 		check: (results, others, subject) =>
 			first_failure(
@@ -784,7 +800,8 @@ export const README_CLAIMS: ReadonlyArray<ReadmeClaim> = [
 	},
 	{
 		sentence:
-			"**Behind, compiled:** TypeBox, ArkType, and ArkType AOT still refuse invalid input faster, and ArkType AOT starts quicker and holds less. Compiling makes the bundle larger and the memory held more than Valibot's and Valita's.",
+			README_CLAIM_LABELS.behind_compiled +
+			" TypeBox, ArkType, and ArkType AOT still refuse invalid input faster, and ArkType AOT starts quicker and holds less. Compiling makes the bundle larger and the memory held more than Valibot's and Valita's.",
 		subject: COMPILED,
 		others: ['typebox', 'arktype', 'arktype_aot', 'valibot', 'valita'],
 		check: (results, others, subject) =>

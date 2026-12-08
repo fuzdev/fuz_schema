@@ -48,6 +48,7 @@ import { SURVEY_LIBS } from '../benchmarks/survey_shapes.ts';
 import SiteHarness from './SiteHarness.svelte';
 import {
 	README_CLAIMS,
+	README_CLAIM_LABELS,
 	README_CLAIMS_EVERY_OTHER,
 	README_CLAIMS_COMPILERS,
 	README_CLAIMS_INTERPRETERS,
@@ -374,7 +375,7 @@ describe("each kind of file bears the README's claims", () => {
 	test('the claims about the libraries compared hold where the compiled mode leads, and fail where another library does', () => {
 		// the one claim of this library as it is imported against every library, and each of its
 		// figures of every library made to lead: this library's own figure, a little less
-		const starts = '**As it is imported:**';
+		const starts = README_CLAIM_LABELS.interpreted;
 		const changes: Array<[part: string, change: (results: BenchmarkResults, lib: string) => void]> =
 			[
 				[

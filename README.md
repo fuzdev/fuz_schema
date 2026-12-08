@@ -38,13 +38,13 @@ and an AOT guard, which `compile.ts` writes as the program is built, against eve
 
 <!-- claims: each bullet is held to results/latest.json by src/test/readme_measurements.test.ts -->
 
-- **As it is imported:** the smallest bundle, the quickest cold start, and the least memory held of every library measured.
+- **Interpreted:** the smallest bundle, the quickest cold start, and the least memory held of every library measured.
   Faster than Valibot, Zod, and Zod Mini on valid input, as a guard, and on invalid input, and about as fast as Valita.
 - **Compiled:** a smaller bundle, a quicker cold start, and less memory held than compiled Zod, TypeBox, Sury, and ArkType.
   Faster than compiled Zod and TypeBox on valid input and as a guard, and about as fast as, or faster than, Sury, ArkType, and ArkType AOT.
 - **AOT:** a guard `to_guard_source` writes has the smallest guard bundle of every library measured, though the schemas of a larger app add more to it than to any library's guards but ArkType AOT's.
   It answers faster than every library but Sury and ArkType AOT, and about as fast as, or faster than, those two.
-- **Behind, as it is imported:** compiled Zod, TypeBox, Sury, ArkType, and ArkType AOT check valid input and answer a guard faster.
+- **Behind, interpreted:** compiled Zod, TypeBox, Sury, ArkType, and ArkType AOT check valid input and answer a guard faster.
   TypeBox, whose check builds no issues, and ArkType and ArkType AOT, which build them when they are read, refuse invalid input faster, and ArkType AOT does with the issues read too.
 - **Behind, compiled:** TypeBox, ArkType, and ArkType AOT still refuse invalid input faster, and ArkType AOT starts quicker and holds less.
   Compiling makes the bundle larger and the memory held more than Valibot's and Valita's.

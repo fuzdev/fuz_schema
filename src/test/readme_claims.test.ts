@@ -2,6 +2,7 @@ import { assert, describe, test } from 'vitest';
 
 import {
 	README_CLAIMS,
+	README_CLAIM_LABELS,
 	README_CLAIMS_CLOSE,
 	README_CLAIMS_ABOUT_EQUAL,
 	README_CLAIMS_AOT_ABOUT_AS_FAST_OR_FASTER,
@@ -25,11 +26,18 @@ import {
 	check_readme_claims,
 	find_readme_claims,
 	to_claim_others,
-	to_subject_modes
+	to_subject_modes,
+	type ReadmeClaim
 } from './readme_claims.ts';
 import { HEAP_TOTAL_TOLERANCE_BYTES } from '#routes/docs/benchmarks/benchmark_sections.ts';
 import type { BenchmarkResults } from '../benchmarks/results_schema.ts';
 import { load_fixture, to_coldstart_figures, to_measured } from './results_test_helpers.ts';
+
+const LABELS = README_CLAIM_LABELS;
+
+/** The claim whose bullet opens with `label`. */
+const find_claim = (label: string): ReadmeClaim =>
+	README_CLAIMS.find((claim) => claim.sentence.startsWith(label))!;
 
 /** A README that makes these claims, wrapped as a person would. */
 const to_readme = (sentences: ReadonlyArray<string>): string =>
@@ -136,14 +144,14 @@ const AOT = README_CLAIMS_AOT_SUBJECT;
 const FLIPS: Array<[starts: string, change: (results: BenchmarkResults, lib: string) => void]> = [
 	// a bundle made a byte on one row, smaller than this library's
 	[
-		'**As it is imported:**',
+		LABELS.interpreted,
 		(results, lib) => (to_measured(results, 'bundle').rows[2]!.libs[lib]!.gzip = 1)
 	],
 	// a library said to be slower than the compiled mode, or about as fast, made twice as fast
-	['**Compiled:**', (results, lib) => scale_times(results, 'guard', lib, 0.5, COMPILED)],
+	[LABELS.compiled, (results, lib) => scale_times(results, 'guard', lib, 0.5, COMPILED)],
 	// a guard alone made a byte on one row, for a library with no guard of its own too
 	[
-		'**AOT:**',
+		LABELS.aot,
 		(results, lib) =>
 			(to_measured(results, 'bundle').guards!.rows[2]!.libs[lib] = {
 				minified: 1,
@@ -152,10 +160,10 @@ const FLIPS: Array<[starts: string, change: (results: BenchmarkResults, lib: str
 			})
 	],
 	// a library said to be faster than this one as it is imported made slower
-	['**Behind, as it is imported:**', (results, lib) => scale_times(results, 'guard', lib, 3)],
+	[LABELS.behind_interpreted, (results, lib) => scale_times(results, 'guard', lib, 3)],
 	// one said to refuse invalid input faster made slower, and one said to be smaller made larger
 	[
-		'**Behind, compiled:**',
+		LABELS.behind_compiled,
 		(results, lib) => {
 			if (README_CLAIMS_FASTER_ON_INVALID.includes(lib)) {
 				scale_times(results, 'invalid', lib, 3, COMPILED);
@@ -195,99 +203,99 @@ type Part = [
  */
 const PARTS: Array<Part> = [
 	[
-		'**As it is imported:**',
+		LABELS.interpreted,
 		'cold start',
 		'every library it names',
 		(results, lib) => set_first_parse(results, lib, 0.01)
 	],
 	[
-		'**As it is imported:**',
+		LABELS.interpreted,
 		'memory',
 		'every library it names',
 		(results, lib) => set_held(results, lib, 1)
 	],
 	...(['valid', 'guard', 'invalid'] as const).flatMap((input): Array<Part> => [
 		[
-			'**As it is imported:**',
+			LABELS.interpreted,
 			`faster on ${input}`,
 			README_CLAIMS_IMPORTED_FASTER_THAN,
 			(results, lib) => scale_times(results, input, lib, 0.5)
 		],
 		[
-			'**As it is imported:**',
+			LABELS.interpreted,
 			`about as fast on ${input}`,
 			README_CLAIMS_IMPORTED_ABOUT_AS_FAST_AS,
 			(results, lib) => scale_times(results, input, lib, 3)
 		]
 	]),
 	[
-		'**Compiled:**',
+		LABELS.compiled,
 		'bundle',
 		README_CLAIMS_COMPILED_LIGHTER_THAN,
 		(results, lib) => (to_measured(results, 'bundle').rows[2]!.libs[lib]!.gzip = 1)
 	],
 	[
-		'**Compiled:**',
+		LABELS.compiled,
 		'cold start',
 		README_CLAIMS_COMPILED_LIGHTER_THAN,
 		(results, lib) => set_first_parse(results, lib, 0.01)
 	],
 	[
-		'**Compiled:**',
+		LABELS.compiled,
 		'memory',
 		README_CLAIMS_COMPILED_LIGHTER_THAN,
 		(results, lib) => set_held(results, lib, 1)
 	],
 	[
-		'**Compiled:**',
+		LABELS.compiled,
 		'valid input',
 		README_CLAIMS_COMPILERS,
 		(results, lib) => scale_times(results, 'valid', lib, 0.5, COMPILED)
 	],
 	[
-		'**AOT:**',
+		LABELS.aot,
 		'guard',
 		'every library it names',
 		(results, lib) => scale_times(results, 'guard', lib, 0.5, AOT)
 	],
 	[
-		'**Behind, as it is imported:**',
+		LABELS.behind_interpreted,
 		'valid input',
 		README_CLAIMS_COMPILERS,
 		(results, lib) => scale_times(results, 'valid', lib, 3)
 	],
 	[
-		'**Behind, as it is imported:**',
+		LABELS.behind_interpreted,
 		'invalid input',
 		README_CLAIMS_FASTER_ON_INVALID,
 		(results, lib) => scale_times(results, 'invalid', lib, 3)
 	],
 	[
-		'**Behind, as it is imported:**',
+		LABELS.behind_interpreted,
 		'issues read',
 		README_CLAIMS_FASTER_WITH_ISSUES_READ,
 		(results, lib) => scale_times(results, 'issues', lib, 3)
 	],
 	[
-		'**Behind, compiled:**',
+		LABELS.behind_compiled,
 		'invalid input',
 		README_CLAIMS_FASTER_ON_INVALID,
 		(results, lib) => scale_times(results, 'invalid', lib, 3, COMPILED)
 	],
 	[
-		'**Behind, compiled:**',
+		LABELS.behind_compiled,
 		'cold start',
 		README_CLAIMS_STARTS_QUICKER_THAN_COMPILED,
 		(results, lib) => set_first_parse(results, lib, 1000)
 	],
 	[
-		'**Behind, compiled:**',
+		LABELS.behind_compiled,
 		'memory, of the library quicker to start',
 		README_CLAIMS_STARTS_QUICKER_THAN_COMPILED,
 		(results, lib) => set_held(results, lib, held_of(results, COMPILED) * 2)
 	],
 	[
-		'**Behind, compiled:**',
+		LABELS.behind_compiled,
 		'bundle, of an interpreter',
 		['valibot', 'valita'],
 		(results, lib) => {
@@ -296,7 +304,7 @@ const PARTS: Array<Part> = [
 		}
 	],
 	[
-		'**Behind, compiled:**',
+		LABELS.behind_compiled,
 		'memory, of an interpreter',
 		['valibot', 'valita'],
 		(results, lib) => set_held(results, lib, held_of(results, COMPILED) * 2)
@@ -402,7 +410,7 @@ describe('the claims', () => {
 		// every claim has its parts here
 		assert.deepStrictEqual([...starts_of].sort(), FLIPS.map(([starts]) => starts).sort());
 		for (const [starts, part, libs, change] of PARTS) {
-			const claim = README_CLAIMS.find((c) => c.sentence.startsWith(starts))!;
+			const claim = find_claim(starts);
 			const others = to_claim_others(claim, load_fixture());
 			const of = libs === 'every library it names' ? others : libs;
 			assert.isAbove(of.length, 0, `${starts} ${part}`);
@@ -424,15 +432,17 @@ describe('the claims', () => {
 			const others = to_claim_others(claim, results);
 			for (const mode of modes) assert.notInclude(others, mode, claim.sentence);
 			// a sentence that opens on the mode is of it
-			if (/^\*\*(Compiled|Behind, compiled):\*\*/.test(claim.sentence)) {
+			if (
+				[LABELS.compiled, LABELS.behind_compiled].some((label) => claim.sentence.startsWith(label))
+			) {
 				assert.strictEqual(claim.subject, COMPILED, claim.sentence);
-			} else if (claim.sentence.startsWith('**AOT')) {
+			} else if (claim.sentence.startsWith(LABELS.aot)) {
 				assert.strictEqual(claim.subject, AOT, claim.sentence);
 			} else {
 				assert.strictEqual(claim.subject, undefined, claim.sentence);
 			}
 		}
-		const claim = README_CLAIMS.find((c) => c.sentence.startsWith('**Compiled:**'))!;
+		const claim = find_claim(LABELS.compiled);
 		const others = to_claim_others(claim, results);
 		// this library as it is imported made faster than the compiled mode changes nothing
 		scale_times(results, 'guard', README_CLAIMS_SUBJECT, 0.1, COMPILED);
@@ -453,24 +463,23 @@ describe('the claims', () => {
 				};
 			}
 		};
-		const find = (starts: string) => README_CLAIMS.find((c) => c.sentence.startsWith(starts))!;
 		// the mode alone made slower than every library as a guard
 		const slower = load_fixture();
 		scale_mode(slower, 'guard', 20);
-		const compiled = find('**Compiled:**');
+		const compiled = find_claim(LABELS.compiled);
 		assert.include(check_readme_claim(compiled, slower), 'on guard rows');
 		// and the claims of the library as it is imported still hold
-		for (const starts of ['**As it is imported:**', '**Behind, as it is imported:**']) {
-			assert.strictEqual(check_readme_claim(find(starts), slower), null, starts);
+		for (const starts of [LABELS.interpreted, LABELS.behind_interpreted]) {
+			assert.strictEqual(check_readme_claim(find_claim(starts), slower), null, starts);
 		}
 		// the mode alone made faster than TypeBox's check fails what is said of TypeBox against it
 		const faster = load_fixture();
 		scale_mode(faster, 'invalid', 0.01);
 		assert.include(
-			check_readme_claim(find('**Behind, compiled:**'), faster),
+			check_readme_claim(find_claim(LABELS.behind_compiled), faster),
 			'as a geometric mean'
 		);
-		assert.strictEqual(check_readme_claim(find('**Behind, as it is imported:**'), faster), null);
+		assert.strictEqual(check_readme_claim(find_claim(LABELS.behind_interpreted), faster), null);
 		// a predicate is handed the mode its claim names, and reads no other
 		for (const claim of README_CLAIMS) {
 			const results = load_fixture();
@@ -484,7 +493,7 @@ describe('the claims', () => {
 	});
 
 	test("the written guards' growth is read, and a library with no guard by its parse", () => {
-		const claim = README_CLAIMS.find((c) => c.sentence.startsWith('**AOT:**'))!;
+		const claim = find_claim(LABELS.aot);
 		const others = to_claim_others(claim, load_fixture());
 		// a library with no guard of its own is read by its parse's bundle
 		const parse = load_fixture();
@@ -523,15 +532,15 @@ describe('the claims', () => {
 
 	test('about as fast or faster holds inside the margin and on the faster side, and fails past it', () => {
 		for (const [starts, subject, inputs, libs] of [
-			['**AOT:**', AOT, ['guard'], README_CLAIMS_AOT_ABOUT_AS_FAST_OR_FASTER],
+			[LABELS.aot, AOT, ['guard'], README_CLAIMS_AOT_ABOUT_AS_FAST_OR_FASTER],
 			[
-				'**Compiled:**',
+				LABELS.compiled,
 				COMPILED,
 				['valid', 'guard'],
 				README_CLAIMS_COMPILED_ABOUT_AS_FAST_OR_FASTER
 			]
 		] as const) {
-			const claim = README_CLAIMS.find((c) => c.sentence.startsWith(starts))!;
+			const claim = find_claim(starts);
 			const others = to_claim_others(claim, load_fixture());
 			for (const input of inputs) {
 				for (const lib of others) {
@@ -574,7 +583,7 @@ describe('the claims', () => {
 	});
 
 	test('two libraries called about equal are within the margin either way, and fail the claim past it', () => {
-		const claim = README_CLAIMS.find((c) => c.sentence.startsWith('**As it is imported:**'))!;
+		const claim = find_claim(LABELS.interpreted);
 		const inside = README_CLAIMS_ABOUT_EQUAL * 0.98;
 		const outside = README_CLAIMS_ABOUT_EQUAL * 1.05;
 		for (const lib of README_CLAIMS_IMPORTED_ABOUT_AS_FAST_AS) {
@@ -601,11 +610,9 @@ describe('the claims', () => {
 
 	test('a library the predicate is not given is one the results are not asked about', () => {
 		// what dropping a library from a claim does, which the test of names above refuses
-		const claim = README_CLAIMS.find((c) =>
-			c.sentence.startsWith('**Behind, as it is imported:**')
-		)!;
+		const claim = find_claim(LABELS.behind_interpreted);
 		const results = load_fixture();
-		FLIPS.find(([starts]) => starts === '**Behind, as it is imported:**')![1](results, 'sury');
+		FLIPS.find(([starts]) => starts === LABELS.behind_interpreted)![1](results, 'sury');
 		assert.isString(check_readme_claim(claim, results, to_claim_others(claim, results)));
 		assert.strictEqual(
 			check_readme_claim(
@@ -618,9 +625,7 @@ describe('the claims', () => {
 	});
 
 	test("two means inside each other's bands bear out neither direction", () => {
-		const claim = README_CLAIMS.find((c) =>
-			c.sentence.startsWith('**Behind, as it is imported:**')
-		)!;
+		const claim = find_claim(LABELS.behind_interpreted);
 		const results = load_fixture();
 		// TypeBox a little faster as a mean, with passes that range past this library's
 		for (const row of to_measured(results, 'run').rows) {
@@ -640,7 +645,7 @@ describe('the claims', () => {
 	});
 
 	test('a cold start inside the two bands is not less time', () => {
-		const claim = README_CLAIMS.find((c) => c.sentence.startsWith('**As it is imported:**'))!;
+		const claim = find_claim(LABELS.interpreted);
 		const results = load_fixture();
 		const row = to_measured(results, 'coldstart').rows.find((r) => r.form === 'bundled')!;
 		const ours = to_coldstart_figures(row.libs[README_CLAIMS_SUBJECT]).stages.first_parse;
@@ -659,10 +664,10 @@ describe('the claims', () => {
 
 	test('the claims that TypeBox refuses invalid input faster are means, the other way round', () => {
 		for (const [starts, subject] of [
-			['**Behind, as it is imported:**', README_CLAIMS_SUBJECT],
-			['**Behind, compiled:**', COMPILED]
+			[LABELS.behind_interpreted, README_CLAIMS_SUBJECT],
+			[LABELS.behind_compiled, COMPILED]
 		] as const) {
-			const claim = README_CLAIMS.find((c) => c.sentence.startsWith(starts))!;
+			const claim = find_claim(starts);
 			const results = load_fixture();
 			// the fixture's TypeBox is the faster on every row, which the row rule would refuse
 			assert.strictEqual(check_readme_claim(claim, results, ['typebox']), null, starts);
@@ -677,11 +682,11 @@ describe('the claims', () => {
 		const inside = README_CLAIMS_ABOUT_EQUAL * 0.98;
 		const outside = README_CLAIMS_ABOUT_EQUAL * 1.05;
 		for (const [starts, lib, input, subject, slower] of [
-			['**As it is imported:**', 'valibot', 'valid', README_CLAIMS_SUBJECT, true],
-			['**Compiled:**', 'typebox', 'guard', COMPILED, true],
-			['**Behind, as it is imported:**', 'typebox', 'invalid', README_CLAIMS_SUBJECT, false]
+			[LABELS.interpreted, 'valibot', 'valid', README_CLAIMS_SUBJECT, true],
+			[LABELS.compiled, 'typebox', 'guard', COMPILED, true],
+			[LABELS.behind_interpreted, 'typebox', 'invalid', README_CLAIMS_SUBJECT, false]
 		] as const) {
-			const claim = README_CLAIMS.find((c) => c.sentence.startsWith(starts))!;
+			const claim = find_claim(starts);
 			// the library the way the sentence says, and just inside the margin
 			const close = load_fixture();
 			scale_times(close, input, lib, slower ? inside : 1 / inside, subject);
@@ -694,7 +699,7 @@ describe('the claims', () => {
 	});
 
 	test('the cold start claims read the hundredth parse', () => {
-		const claim = README_CLAIMS.find((c) => c.sentence.startsWith('**As it is imported:**'))!;
+		const claim = find_claim(LABELS.interpreted);
 		const results = load_fixture();
 		const row = to_measured(results, 'coldstart').rows.find((r) => r.form === 'bundled')!;
 		to_coldstart_figures(row.libs.valibot).stages.parse_100.work_ms = 0.01;
@@ -702,7 +707,7 @@ describe('the claims', () => {
 	});
 
 	test('retained memory is the least only by more than what a total repeats to', () => {
-		const claim = README_CLAIMS.find((c) => c.sentence.startsWith('**As it is imported:**'))!;
+		const claim = find_claim(LABELS.interpreted);
 		const results = load_fixture();
 		const row = to_measured(results, 'heap').rows[0]!;
 		const ours = row.libs[README_CLAIMS_SUBJECT]!.total_bytes;
@@ -717,7 +722,7 @@ describe('the claims', () => {
 	});
 
 	test('the cold start claim is of both forms of entry, and fails on a file with one', () => {
-		const claim = README_CLAIMS.find((c) => c.sentence.startsWith('**As it is imported:**'))!;
+		const claim = find_claim(LABELS.interpreted);
 		for (const form of README_CLAIMS_COLDSTART_FORMS) {
 			// a library ahead in one form alone fails it
 			const results = load_fixture();
@@ -733,7 +738,7 @@ describe('the claims', () => {
 	});
 
 	test('a row a library has no figure of is not compared, and one with none at all fails', () => {
-		const claim = README_CLAIMS.find((c) => c.sentence.startsWith('**Compiled:**'))!;
+		const claim = find_claim(LABELS.compiled);
 		const results = load_fixture();
 		const rows = to_measured(results, 'run').rows.filter((row) => row.input === 'valid');
 		// the fixture has one such row already, and the claim holds over it

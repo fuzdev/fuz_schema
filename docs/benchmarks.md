@@ -15,7 +15,7 @@ and [this library ahead of time](#this-library-ahead-of-time).
 |---|---|
 | `npm run benchmark` | parse time per scenario, valid and invalid, each library's guard, and its parse of the invalid input with the issues read, a library to a process |
 | `npm run benchmark:bundle` | bundle size per scenario, minified and gzipped, then each library's guard alone, then how a bundle of each grows a scenario at a time, then this library's export by export |
-| `npm run benchmark:allocations` | heap bytes per parse and per schema built, and the time to build one, two processes for each library with a parse |
+| `npm run benchmark:allocations` | heap bytes per parse and per schema built, and the time to build one, two processes for each library with a parse in each of three passes |
 | `npm run benchmark:coldstart` | a fresh process: import, build, first parse, peak memory |
 | `npm run benchmark:heap` | memory still held after building and parsing |
 | `npm run benchmark:types` | cost to the TypeScript checker, of a scenario module and of a consumer's reads of what its schemas infer |
@@ -191,8 +191,8 @@ defaults to 1000.
   and otherwise interprets: under `z.config({jitless: true})`, or a content
   security policy that refuses eval. `zod jitless` is the interpreter, asked
   for a parse at a time on the same schemas. `zod compiled` is each row's
-  root through `z.compile`, its ahead-of-time mode, compiled as the process
-  makes its rows: a root it can't compile it hands back unchanged, and
+  root through `z.compile`, its compiled mode, as the process makes its
+  rows: a root it can't compile it hands back unchanged, and
   `zod compiled` has no figure of a row of one, which is `-` in its column
   and timed in no process: a set none of whose roots it compiles has no
   `zod compiled` process. The three are processes of their
