@@ -36,6 +36,7 @@
 		to_survey_groups,
 		to_survey_summary,
 		to_time_groups,
+		to_time_stand_ins,
 		to_types_group,
 		type BenchmarkSectionId
 	} from './benchmark_sections.ts';
@@ -82,6 +83,7 @@
 	// the one figure of how a written guard grows
 	const growth_columns = $derived(guard_growth ? parse_columns : columns);
 	const time_groups = $derived(results ? to_time_groups(results) : []);
+	const time_stand_ins = $derived(results ? to_time_stand_ins(results) : []);
 	const run = $derived(results && to_section_data(results, 'run'));
 	const coldstart_groups = $derived(results ? to_coldstart_groups(results) : []);
 	const coldstart = $derived(results && to_section_data(results, 'coldstart'));
@@ -162,8 +164,8 @@
 					overlap are level.
 				</li>
 				<li>
-					A number that can't be ranked, as a zero can't, or a time too small to tell from none,
-					leaves its row with no ratios and no tint until a library is hovered or tapped.
+					A number that can't be ranked, like a zero or a time too small to tell from none, leaves
+					its row with no ratios and no tint until a library is hovered or tapped.
 				</li>
 				<li>Bytes are in decimal units throughout: <code>1 kB</code> is 1,000 bytes.</li>
 			</ul>
@@ -193,10 +195,10 @@
 			{/each}
 			{#if guard_size_group}
 				<p>
-					A page that only asks whether a value matches ships a guard: each library's own, of the
-					same schemas, as its guard rows time it. Most libraries' guards reach the code their parse
-					does. A guard written ahead of time ships none of the library where its schema has no
-					format action, as none here does, and grows by more with each schema it writes out.
+					A page that only asks whether a value matches ships a guard: each library's own, for the
+					same schemas, the one its guard rows time. Most libraries' guards reach the code their
+					parse does. A guard written ahead of time ships none of the library unless its schema has
+					a format action, which none here does, and grows by more with each schema it writes out.
 				</p>
 				<BenchmarksTable
 					{columns}
@@ -213,8 +215,8 @@
 			{#if growth}
 				<p>
 					Each row bundles every scenario up to its own. A library's own code is paid once, and each
-					schema adds its definition, or the code written for it where a library writes code ahead
-					of time, so the order changes where one grows faster than another.
+					schema adds its definition, or for an AOT library the code written for it, so the order
+					changes where one library grows faster than another.
 				</p>
 				<BenchmarksTable
 					columns={growth_columns}
@@ -246,7 +248,7 @@
 						label="Bundle size of guards by scenarios held and library, minified and gzipped"
 						about={['bundle']}
 					>
-						The same of each library's guards, in bytes: the totals, then what each scenario added.
+						The same for each library's guards, in bytes: the totals, then what each scenario added.
 					</BenchmarksTable>
 				</Details>
 			{/if}
@@ -296,7 +298,10 @@
 				about={['valid', 'invalid', 'guard', 'issues']}
 			>
 				Time per call. Each group leads with a geometric mean over the scenarios every library has a
-				figure of.
+				figure for.
+				{#each time_stand_ins as stand_in (stand_in.text)}
+					<BenchmarksText text={stand_in.text} />{' '}
+				{/each}
 			</BenchmarksTable>
 			<aside>
 				<p>Notes:</p>
@@ -325,7 +330,7 @@
 			<TomeSectionHeader text={TITLES.coldstart} />
 			{@render section_charts('coldstart')}
 			<p>
-				Cold start is what a fresh Node process pays before it validates anything: one process a
+				Cold start is what a fresh Node process pays before it validates anything: one process per
 				sample, in stages that each include the ones before, timed inside the process from its
 				module's first line{#if coldstart}, as the median of {coldstart.samples} samples{/if}. A
 				bundled entry is the minified chunk a bundler makes of one scenario, and an unbundled one
@@ -354,7 +359,7 @@
 					Building a scenario's schema again and again in a warm process, timed once in each of the
 					allocation benchmark's processes.
 					{#if allocations && allocations.processes > 1}
-						A time is the median of {allocations.processes} processes a library, and the
+						A time is the median of {allocations.processes} processes per library, and the
 						<code>±</code> beside it is half of what they range over: two times are compared by
 						their spreads, as times of passes are.
 					{:else}
@@ -394,9 +399,9 @@
 			{@render section_charts('memory')}
 			<p>
 				Allocation is the growth of V8's heap across a sample of calls, with no collection forced.
-				It is exact for the code the engine runs, which each process settles at one of a few
-				figures, tens of bytes to a couple of kilobytes apart, so a figure is the median of fresh
-				processes{#if allocations}, {allocations.processes} a library{/if}.
+				It is exact for the code the engine runs, but which code that is settles per process, at one
+				of a few figures tens of bytes to a couple of kilobytes apart, so a figure is the median of
+				fresh processes{#if allocations}, {allocations.processes} per library{/if}.
 			</p>
 			<BenchmarksTable
 				columns={parse_columns}
@@ -406,7 +411,7 @@
 				about={['allocation', 'creation']}
 			>
 				Heap bytes per call. Two figures are compared by what their processes ranged over, and at
-				least {format_percent(ALLOCATION_TOLERANCE)} either side of each, as processes that agree
+				least {format_percent(ALLOCATION_TOLERANCE)} either side of each, since processes that agree
 				can all have settled at one level: two whose ranges overlap are level. Hover a figure for
 				its processes' range.
 			</BenchmarksTable>
@@ -420,12 +425,12 @@
 				groups={heap_groups}
 				heading="scenario"
 				label="Retained heap by scenario and library"
-				about={['heap']}
+				about={['heap', 'heap_further']}
 			>
 				Bytes held. The first group carries each library's own fixed memory, and the second is what
 				an app that defines many schemas pays for each. A total is compared with
 				{format_bytes(HEAP_TOTAL_TOLERANCE_BYTES)} either side of it and a figure per further schema
-				with {format_bytes(HEAP_FURTHER_TOLERANCE_BYTES)}, what each repeats to.
+				with {format_bytes(HEAP_FURTHER_TOLERANCE_BYTES)}, which is how closely each repeats.
 			</BenchmarksTable>
 			<aside>
 				<p>Notes:</p>
@@ -539,7 +544,7 @@
 					>
 						The bundle of a module that parses one document, then time per parse and heap bytes per
 						parse over the set's documents, each summarized as a geometric mean over the rows every
-						side has a number of. Open a group for its rows. Bundle bytes are exact, times are
+						side has a number for. Open a group for its rows. Bundle bytes are exact, times are
 						compared by the spreads of their passes, and heap bytes with
 						{format_percent(ALLOCATION_TOLERANCE)} either side of each.
 					</BenchmarksTable>
@@ -567,7 +572,7 @@
 						ecosystem.
 					</li>
 					<li>
-						The sets have no side of fuz_schema's compiled or AOT modes: it is here as it is
+						The sets don't measure fuz_schema's compiled or AOT modes, only the library as it is
 						imported.
 					</li>
 				</ul>

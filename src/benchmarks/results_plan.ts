@@ -171,11 +171,11 @@ export const RESULTS_LIB_INFO: Readonly<
 		notes: [
 			{
 				about: ['valid', 'allocation'],
-				text: 'A strict or identity parse of valid input returns the input itself, where Valibot and Zod return a copy.'
+				text: 'A parse of valid input that changes nothing returns the input itself, where Valibot and Zod return a copy.'
 			},
 			{
 				about: ['invalid'],
-				text: '`parse` builds its issues in the walk that gives its verdict, whether or not they are read. Working them out when they are read, which lets ArkType and Valita refuse faster here, was declined so that the verdict and the issues always agree, callers that report them pay for one walk, and failed results hold nothing of the input. Callers that only branch on the verdict use `is`, which builds none, so refusals whose issues go unread are not the common use of `parse`.'
+				text: '`parse` builds its issues in the walk that gives its verdict, read or not. Building them when they are read, which lets ArkType and Valita refuse faster here, was declined: the verdict and the issues always agree, a caller that reports them pays for one walk, and a failed result holds nothing of the input. A caller that only branches on the verdict uses `is`, which builds none, so a refusal whose issues go unread is not the common use of `parse`.'
 			}
 		]
 	},
@@ -188,23 +188,23 @@ export const RESULTS_LIB_INFO: Readonly<
 		notes: [
 			{
 				about: ['valid', 'allocation'],
-				text: 'Each schema through `compile_parse`, whose compiled code builds what `parse` returns for a valid input: the input itself where nothing changed.'
+				text: 'Each schema through `compile_parse`, whose compiled code builds what `parse` returns for a valid input: the input itself when nothing changed.'
 			},
 			{
 				about: ['invalid', 'issues', 'allocation'],
-				text: "Compiled code builds no issue: an invalid input is handed to `parse`, so a figure is the interpreter's parse after the compiled code has run to its first failure."
+				text: "Compiled code builds no issue: it hands an invalid input to `parse`, so its figure is the interpreter's parse after the compiled code has run to its first failure."
 			},
 			{
 				about: ['guard'],
 				text: 'Each schema through `compile_guard`, which gives what `is` gives.'
 			},
 			{
-				about: ['bundle', 'coldstart', 'creation', 'heap'],
+				about: ['bundle', 'coldstart', 'creation', 'heap', 'heap_further'],
 				text: 'It carries the compiler of `compile.ts`, and compiles while the schema is built.'
 			},
 			{
 				about: ['types'],
-				text: "Its module calls `compile_parse` on each schema, and its reads are of what a compiled parse gives: the interpreter's types and what the compile's add."
+				text: "Its module calls `compile_parse` on each schema and reads what a compiled parse gives: the interpreter's types and what the compiler's add."
 			}
 		]
 	},
@@ -217,19 +217,19 @@ export const RESULTS_LIB_INFO: Readonly<
 		notes: [
 			{
 				about: ['valid', 'invalid', 'issues'],
-				text: 'It writes a guard and no parse, so it has no figure of one.'
+				text: 'It writes a guard and no parse, so it has no figure for a parse.'
 			},
 			{
 				about: ['guard'],
-				text: 'Each guard `to_guard_source` wrote, the code `compile_guard` makes, which gives what `is` gives: nothing is compiled as the program runs.'
+				text: 'Each guard is the code `compile_guard` makes, written out by `to_guard_source`, and gives what `is` gives: nothing compiles as the program runs.'
 			},
 			{
 				about: ['bundle'],
-				text: 'Its bundle holds the written guards alone, as a guard of a schema with no `uuid`, `iso_datetime`, or `to_integer` imports nothing of the library.'
+				text: 'Its bundle holds the written guards alone: a guard imports nothing from the library unless its schema uses `uuid`, `iso_datetime`, or `to_integer`.'
 			},
 			{
 				about: ['bundle'],
-				text: 'It ships none of the library and writes each guard out, so its bundle grows by more for each further schema than one of definitions does: the scenarios, each one schema or a few, favor it.'
+				text: "Each guard's code is written out, so its bundle grows by more for each further schema than a bundle of definitions does: the scenarios, each one schema or a few, favor it."
 			},
 			{
 				about: ['types'],
@@ -263,7 +263,7 @@ export const RESULTS_LIB_INFO: Readonly<
 		notes: [
 			{
 				about: ['valid', 'invalid', 'coldstart'],
-				text: 'Classic `zod` generates a parser for each object schema on its first parse where the environment allows eval.'
+				text: 'Classic `zod` generates a parser for each object schema on its first parse, when the environment allows eval.'
 			},
 			{
 				about: ['guard'],
@@ -276,22 +276,22 @@ export const RESULTS_LIB_INFO: Readonly<
 		tier: 'compiled',
 		package: 'zod',
 		by_maintainer: false,
-		note: 'Zod with each root through `z.compile`, compiled as the schema is built.',
+		note: 'Zod with each root through `z.compile`.',
 		notes: [
 			{
 				about: ['valid', 'guard'],
-				text: 'Each root through `z.compile`, which generates its parser and its validator as the schema is built.'
+				text: "`z.compile` generates each root's parser and validator as the schema is built."
 			},
 			{
 				about: ['invalid', 'issues'],
-				text: "Each root through `z.compile`, which hands an invalid input to Zod's regular parser."
+				text: "Its compiled parser hands an invalid input to Zod's regular parser."
 			},
 			{
 				about: ['valid', 'invalid', 'guard', 'issues'],
 				text: 'A root it hands back uncompiled has no timed figure.'
 			},
 			{
-				about: ['bundle', 'coldstart', 'creation', 'heap'],
+				about: ['bundle', 'coldstart', 'creation', 'heap', 'heap_further'],
 				text: 'It carries the compiler `z.compile` needs, and compiles while the schema is built.'
 			}
 		]
@@ -305,7 +305,7 @@ export const RESULTS_LIB_INFO: Readonly<
 		notes: [
 			{
 				about: ['valid', 'invalid'],
-				text: 'Its objects never compile: `zod/mini` has no generated parser.'
+				text: 'Its objects never compile: it has no generated parser.'
 			},
 			{
 				about: ['guard'],
@@ -323,11 +323,11 @@ export const RESULTS_LIB_INFO: Readonly<
 		notes: [
 			{
 				about: ['valid', 'invalid', 'guard', 'allocation'],
-				text: 'Every row is a `Check` of its compiled validator, which stops at the first failure and builds no issues and no output.'
+				text: 'Every row is a `Check`, which stops at the first failure and builds no issues and no output.'
 			},
 			{
 				about: ['issues'],
-				text: 'Its row is `Errors` after a `Check` that fails, the one place it builds any, and it reports one error for each option of a union that matches none.'
+				text: 'Its row is `Errors` after a failed `Check`, the one place it builds issues, and it reports one error for each option of a union that matches none.'
 			}
 		]
 	},
@@ -340,7 +340,7 @@ export const RESULTS_LIB_INFO: Readonly<
 		notes: [
 			{
 				about: ['valid', 'allocation'],
-				text: 'As this library does, it hands back a valid input that needs no change, and builds no copy of it.'
+				text: 'Like fuz_schema, it returns a valid input that needs no change as it is, and builds no copy.'
 			},
 			{
 				about: ['guard'],
@@ -348,7 +348,7 @@ export const RESULTS_LIB_INFO: Readonly<
 			},
 			{
 				about: ['invalid', 'issues'],
-				text: 'A parse that fails builds its list of issues when the list is read, so a figure that reads only whether it failed holds none of it.'
+				text: 'A failed parse builds its list of issues when the list is read, so a figure that reads only whether it failed includes none of that work.'
 			}
 		]
 	},
@@ -365,10 +365,10 @@ export const RESULTS_LIB_INFO: Readonly<
 			},
 			{
 				about: ['valid', 'allocation'],
-				text: 'A parse of valid input returns a new object with every key of its schema, an optional key the input lacks among them, with no value.'
+				text: 'A parse of valid input returns a new object with every key of its schema, including an optional key the input lacks, with no value.'
 			},
 			{
-				about: ['bundle', 'coldstart', 'creation', 'heap'],
+				about: ['bundle', 'coldstart', 'creation', 'heap', 'heap_further'],
 				text: 'It carries its compiler, and compiles while the schema is built.'
 			}
 		]
@@ -383,23 +383,23 @@ export const RESULTS_LIB_INFO: Readonly<
 		notes: [
 			{
 				about: ['valid', 'invalid', 'guard', 'issues'],
-				text: 'Each row is code it generates with `new Function` as the type is built, a call of the type for a parse and `allows` for a guard.'
+				text: 'Each row is code it generates with `new Function` as the type is built: a call of the type for a parse, and `allows` for a guard.'
 			},
 			{
 				about: ['invalid', 'issues'],
-				text: 'A call that fails returns errors it works out when they are read, so a figure that reads only whether it failed holds none of them.'
+				text: 'A failed call returns errors it works out when they are read, so a figure that reads only whether it failed includes none of that work.'
 			},
 			{
 				about: ['valid', 'allocation'],
 				text: 'A parse of a type that drops unknown keys returns a new object, whether or not the input has a key to drop.'
 			},
 			{
-				about: ['bundle', 'coldstart', 'creation', 'heap'],
-				text: 'It carries its parser of definitions and its compiler, and compiles while the type is built.'
+				about: ['bundle', 'coldstart', 'creation', 'heap', 'heap_further'],
+				text: 'It carries its definition parser and its compiler, and compiles while the type is built.'
 			},
 			{
-				about: ['creation', 'heap'],
-				text: 'It keeps the schema of each definition it builds, so a figure of distinct definitions holds every one.'
+				about: ['creation', 'heap_further'],
+				text: 'It keeps the schema of each definition it builds, so its figures for distinct definitions hold every one.'
 			}
 		]
 	},
@@ -412,11 +412,11 @@ export const RESULTS_LIB_INFO: Readonly<
 		notes: [
 			{
 				about: ['valid', 'invalid', 'guard', 'issues'],
-				text: 'Each row is a validator `@ark/aot` wrote as the module was bundled, a call of it for a parse and `allows` for a guard: nothing is compiled as the program runs.'
+				text: 'Each row is a validator `@ark/aot` wrote as the module was bundled, a call of it for a parse and `allows` for a guard: nothing compiles as the program runs.'
 			},
 			{
 				about: ['invalid', 'issues'],
-				text: 'A call that fails returns errors it works out when they are read, so a figure that reads only whether it failed holds none of them.'
+				text: 'A failed call returns errors it works out when they are read, so a figure that reads only whether it failed includes none of that work.'
 			},
 			{
 				about: ['valid', 'allocation'],
@@ -424,18 +424,18 @@ export const RESULTS_LIB_INFO: Readonly<
 			},
 			{
 				about: ['bundle', 'coldstart', 'heap'],
-				text: "Its bundle holds the validators and ArkType's runtime, without its parser of definitions or its compiler."
+				text: "Its bundle holds the validators and ArkType's runtime, without its definition parser or its compiler."
 			},
 			{
 				about: ['coldstart'],
-				text: 'It has no entry that imports its package, as its build step inlines it: it is measured bundled alone.'
+				text: 'It has no entry that imports its package, since its build step inlines it: it is measured bundled alone.'
 			},
 			{
 				about: ['creation'],
-				text: 'Its validators are made as its module loads, so it builds no schema as the program runs, and has no figure of building one.'
+				text: 'Its validators are made as its module loads, so it builds no schema as the program runs, and has no figure for building one.'
 			},
 			{
-				about: ['heap'],
+				about: ['heap_further'],
 				text: 'Each further schema is a definition its build step wrote out, in a bundle built for the count of them.'
 			},
 			{

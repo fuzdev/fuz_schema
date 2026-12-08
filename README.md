@@ -69,24 +69,24 @@ with a human steering the design.
 
 - When valid input must parse as fast as possible without compiling at runtime:
   ArkType AOT is faster there, and this library's AOT mode writes only a guard.
-- Where refusing invalid input fast matters most: TypeBox, ArkType, and ArkType AOT are faster.
-- Where the output must be a fresh copy, or the input comes from code that isn't trusted, whose getter or `Proxy` can change a value between reads:
+- When refusing invalid input fast matters most: TypeBox, ArkType, and ArkType AOT are faster.
+- When the output must be a fresh copy, or the input comes from untrusted in-process code, whose getter or `Proxy` can change a value between reads:
   see [What copy-on-write gives up](#what-copy-on-write-gives-up).
 - Off V8: the one shape is tuned to V8's hidden classes, and nothing is measured on another engine.
-- Where a check must await inside the schema, as Valibot's `pipeAsync` and Zod's async `refine` do:
+- When a check must await inside the schema, like Valibot's `pipeAsync` and Zod's async `refine`:
   `parse` is synchronous, and an async check runs after it, on its output, see [Async checks](#async-checks).
-- Where translated messages should come from a registry or a shipped locale:
-  here a consumer's catalogue writes them from an issue's data, see [Translating issues](#translating-issues).
-- For `tuple` or `intersect`, which it doesn't have,
-  or where a failed `union` must report each option's issues, which a caller [gets by parsing again](#a-failed-unions-options).
-- Where the API must be stable: it [isn't yet](#status).
+- When translated messages should come from a registry or a shipped locale:
+  here your own catalogue writes them from an issue's data, see [Translating issues](#translating-issues).
+- When you need `tuple` or `intersect`, which it doesn't have,
+  or a failed `union` that reports each option's issues, which a caller [gets by parsing again](#a-failed-unions-options).
+- When the API must be stable: it [isn't yet](#status).
 
 ## Priorities
 
 In order:
 
-1. correctness — a schema accepts what it says and nothing else, and that holds of input a remote party wrote:
-   a fix of over-acceptance, of time or memory an input can force, or of input leaking into an issue goes ahead of speed and size
+1. correctness — a schema accepts what it says and nothing else, including on input a remote party wrote:
+   a fix for over-acceptance, for time or memory an input can force, or for input leaking into an issue goes ahead of speed and size
 2. speed and size together — some bytes are worth paying for a significant speedup,
    judged by [written rules](docs/grading.md), not taste
 3. memory — per parse, per schema held, and at startup
@@ -96,7 +96,7 @@ Flexibility comes after all four.
 A feature that not everyone needs, and that would cost every user, is a separate export
 the core never reaches: custom messages, message formatting, metadata, serializing,
 JSON Schema output, the readers of a schema, the compiler, and the Standard Schema adapter are all like this,
-and all bundle to nothing unused.
+and bundle to nothing when unused.
 
 A guarantee is kept whole or not offered.
 The library refuses a hazard it can see at no one's cost:
@@ -110,10 +110,10 @@ The library refuses a hazard it can see at no one's cost:
 - **Output is copy-on-write.** A valid value that needs no change comes back as itself, and a change copies only the path to it.
 - **Trying an option builds no issue.** A `union` tries its options without building an issue for the ones that fail, and `s.is` builds none at all,
   where Valibot's `union` builds each failed option's issues and its `is` builds the first.
-- **Issues are data, and hold no value of the input.** `{kind, expected, received, path, message}`,
+- **Issues are data, and never hold a value from the input.** `{kind, expected, received, path, message}`,
   where `received` is the type of the value that failed, not the value, and `path` the keys to it:
   a Valibot issue holds the value, as its `input` and in each item of its path.
-  Text is derived by `format_issue`.
+  `format_issue` writes the text.
 - **`variant` dispatches by map**, not by scanning its options, so each option's discriminator is a `literal`.
 
 ### What copy-on-write gives up
@@ -122,7 +122,7 @@ The library refuses a hazard it can see at no one's cost:
 - Validation is not a snapshot. A value that can change between reads
   (a getter, a proxy, an object someone else holds) can pass and then differ.
   Parsed JSON can't do this; objects from untrusted in-process code can.
-  A caller who needs a snapshot parses a clone, `s.parse(schema, structuredClone(input))`.
+  For a snapshot, parse a clone: `s.parse(schema, structuredClone(input))`.
 - A class instance that matches and needs no change comes back as that instance, not a plain object.
   A copy of one is a plain object.
 
@@ -152,10 +152,13 @@ The input is never mutated, and `strip_object` still drops unknown keys.
 | The issues of a failing parse | the first hundred | every one | every one |
 | `parse` | returns a result, and `parse_or_throw` throws | throws, and `safeParse` returns a result | throws, and `safeParse` returns a result |
 
+Three of these catch ported code:
+
 - An array or object default is shared by every output it fills: `s.with_default_fn(s.array(s.string), () => [])` gives each its own.
-- Ported code that calls `parse` expecting a throw gets a result object, which nothing catches in untyped code.
-- Before moving a recursive `union` over from Zod, see [Recursion and deep input](#recursion-and-deep-input).
-  The formats and `to_integer` are in [`docs/formats.md`](docs/formats.md), and missing keys in [Missing keys](#missing-keys).
+- Code that calls `parse` expecting a throw gets a result object, and in untyped code nothing flags it.
+- A recursive `union` moved over from Zod can take exponential time: see [Recursion and deep input](#recursion-and-deep-input).
+
+[`docs/formats.md`](docs/formats.md) has the formats and `to_integer`, and [Missing keys](#missing-keys) the rules for a missing key.
 
 ### Names, coming from Valibot or Zod
 
@@ -190,9 +193,9 @@ The input is never mutated, and `strip_object` still drops unknown keys.
 
 ## API
 
-The package has no root entry: a module is imported by its path,
-`@fuzdev/fuz_schema/schema.js`, or `schema.ts`, which names the same file.
-Everything here is a named export of `schema.ts`, used through a namespace import.
+The package has no root entry: import a module by its path,
+`@fuzdev/fuz_schema/schema.ts` or `schema.js`, which name the same file.
+Everything in this table is a named export of `schema.ts`, used through a namespace import.
 [Metadata](#metadata), the [Standard Schema](#standard-schema) adapter, the [serializer](#serializing),
 [JSON Schema](#json-schema) output, the [readers of a schema](#introspection), and the [compiler](#compiling-a-schema) are modules of their own.
 
@@ -219,9 +222,9 @@ Everything here is a named export of `schema.ts`, used through a namespace impor
 // refinement: a pipe runs its steps in order and stops at the first that fails
 const Port = s.pipe(s.number, s.integer, s.min_value(1), s.max_value(65535));
 const Tags = s.pipe(s.string, s.transform((text) => text.split(',')));
-// a check of the consumer's, with the text an issue says was expected
+// your own check, with the text its issue says was expected
 const Odd = s.pipe(s.number, s.check((n) => n % 2 === 1, 'an odd number'));
-// an integer read from a string, as a query parameter or an environment variable is
+// an integer read from a string, like a query parameter or an environment variable
 const Limit = s.pipe(s.string, s.to_integer(), s.min_value(1), s.max_value(1000));
 
 // a discriminated union, recursive through `lazy`
@@ -244,28 +247,31 @@ const email: s.Infer<typeof Email> = 'a@b.c'; // ok
 const uuid: s.Infer<typeof Uuid> = 'abc'; // error: a Uuid comes from a parse
 ```
 
-A `pipe` is typed for one to four actions; a pipe of more starts with a pipe, `s.pipe(s.pipe(schema, a, b, c, d), e)`.
-An action is a step of a `pipe`: as a schema of its own it is handed the value unchecked,
+A `pipe` is typed for one to four actions; for more, start with a pipe: `s.pipe(s.pipe(schema, a, b, c, d), e)`.
+An action is a step of a `pipe`: used alone as a schema, it's handed the value unchecked,
 so `s.object({a: s.min_length(1)})` throws a `TypeError` on `{}`, see [`docs/design.md`](docs/design.md#actions-outside-a-pipe).
 A recursive schema needs its type written. Annotated as `s.Schema<Tree>`, its `kind` is typed `string`, its `def` `unknown`,
-and its input type is its output's: where it holds a default, give the input too, `s.Schema<Tree, TreeInput>`.
+and its input type is its output's: if it holds a default, give the input type too, `s.Schema<Tree, TreeInput>`.
 
 `flavor` and `brand` change only the output type.
 `null` and `undefined` are left unmarked, so `flavor(nullable(string), 'Email')` is the flavored string or `null`.
 Marks compose: a brand of a branded schema, `s.brand(Path, 'DirPath')`, is assignable to `Path` and not the reverse, and so is a flavor of a flavored one.
-A mark goes outside a step that changes the value, as in `s.brand(s.pipe(s.string, s.uuid, s.to_lower_case), 'Uuid')`,
-which takes a UUID in either case and gives it lowercase: one on a step before it is dropped, as the output is a new string.
+Put a mark outside any step that changes the value, as in `s.brand(s.pipe(s.string, s.uuid, s.to_lower_case), 'Uuid')`,
+which takes a UUID in either case and gives it lowercase: a mark on an earlier step is dropped, since the output is a new string.
 
-The object schemas differ only on keys the schema doesn't name:
-`object` rejects them, `loose_object` keeps them and is the cheapest when nothing changes,
-`strip_object` drops them and pays for a copy when there are any,
-and `object_with_rest(entries, rest)` validates the value of each own one with `rest`,
-as Valibot's `objectWithRest` does; Zod's `catchall` validates an inherited one too.
+The object schemas differ only in what they do with keys the schema doesn't name:
+
+- `object` rejects them
+- `loose_object` keeps them, and is the cheapest when nothing changes
+- `strip_object` drops them, and pays for a copy when there are any
+- `object_with_rest(entries, rest)` validates the value of each own one with `rest`,
+  as Valibot's `objectWithRest` does; Zod's `catchall` validates an inherited one too
+
 With no entries, `object` and `strip_object` output `Record<string, never>`, not `{}`,
 which TypeScript reads as any value but `null` and `undefined`.
 
-`record(value)` validates the value of every own enumerable string key, and `keyed_record(key, value)` the key too,
-with `key`, a schema of strings, whose output is the output's key:
+`record(value)` validates the value of every own enumerable string key, and `keyed_record(key, value)` validates the key too,
+with `key`, a schema of strings whose output becomes the output's key:
 
 ```ts
 const Scores = s.keyed_record(s.pipe(s.string, s.regex(/^[a-z]+$/)), s.number); // Record<string, number>
@@ -275,8 +281,8 @@ const Limits = s.keyed_record(s.one_of(['cpu', 'memory']), s.number); // {cpu?: 
 ```
 
 No key is required, so a `one_of` or `literal` key types each key as optional, as Valibot's `record` of a `picklist` and Zod's `partialRecord` do.
-A key `key` refuses is an issue of kind `invalid_key`, at the key, and `value` is not run on its value.
-Two keys that give one, as `A` and `a` under `to_lower_case`, are the last one's value in the first one's place,
+A key that `key` refuses is an `invalid_key` issue at that key, and `value` isn't run on its value.
+When two keys give the same key, like `A` and `a` under `to_lower_case`, the output has the last one's value in the first one's place,
 and a key that gives `__proto__` is left out: [`docs/design.md`](docs/design.md#records) has the rest.
 
 `s.void` is `s.literal(undefined)` typed `void`, in and out, so a parameter typed from it can be left out:
@@ -286,45 +292,50 @@ and a key that gives `__proto__` is left out: [`docs/design.md`](docs/design.md#
 
 A key the input lacks reads as `undefined`, so it fails unless its entry accepts that.
 `optional`, `with_default`, and `with_default_fn` do, which is how a key is made optional,
-and so does a `nullable`, a `lazy`, or a `union` that reaches one of them, as in Zod, where Valibot needs the key under each.
+and so does a `nullable`, a `lazy`, or a `union` that reaches one of them, as in Zod; Valibot needs the key under each.
 
 `unknown`, `literal(undefined)` (and so `s.void`), and a `one_of` with `undefined` among its values
 accept `undefined` and still need their key, own or inherited, as in Valibot and Zod:
 `{}` doesn't match `s.object({a: s.unknown})` and `{a: undefined}` does.
 They need it under `nullable`, `lazy`, `message`, a `union`, and at the start of a `pipe` too,
 so `{}` doesn't match `s.object({a: s.nullable(s.unknown)})` either: write `s.optional(s.unknown)` for a key that may be missing.
-Their missing key is a `missing_key` issue, `a: expected a required key, received undefined`, except under a `union`, whose own issue it is,
-and one whose schema refuses `undefined` has that schema's issue.
+Their missing key is a `missing_key` issue, `a: expected a required key, received undefined`, except under a `union`, which reports its own issue.
+A missing key whose schema refuses `undefined` gets that schema's issue.
 
 A `pipe` that starts with an `optional` runs none of its steps for a key that is missing, and leaves the key out, as in Valibot:
 `{}` matches `s.object({a: s.pipe(s.optional(s.string), s.check(...))})` whatever the check says,
-and a `transform` there writes no key. `s.with_default` is what fills a missing key in.
-Every step runs where the key is there, `undefined` included, and under a `nullable`, a `lazy`, or a `union`,
+and a `transform` there writes no key. To fill a missing key in, use `s.with_default`.
+Every step runs when the key is present, even as `undefined`, and under a `nullable`, a `lazy`, or a `union`,
 where the pipe is a step of the entry and not the entry.
 
-[`docs/design.md`](docs/design.md#missing-keys) has how the object schemas tell a missing key, and what a `union` does whose option fills one in.
+[`docs/design.md`](docs/design.md#missing-keys) has how the object schemas detect a missing key, and what a `union` does when an option fills one in.
 
 ### Recursion and deep input
 
 A recursive `union` whose options walk a node's children before an entry tells them apart
-takes time exponential in the input's depth, as each option walks them again:
-with two such options the time doubles with each level, as in Valibot, where Zod's `union` walks them once, see [`docs/design.md`](docs/design.md#unions-and-recursion).
-On untrusted input of that shape, use `variant`, or put first in each option the `literal` entries that tell the options apart, where there are some.
-For the rest, `memo_union` is a `union` that keeps, for one parse, what it gave each object or array it was probed with,
-so it is asked of each once: a `transform`, a `check`, or a `with_default_fn`'s `make` under it can run fewer times,
+takes time exponential in the input's depth, since each option walks them again:
+with two such options the time doubles with each level. Valibot's does the same, and Zod's `union` walks them once, see [`docs/design.md`](docs/design.md#unions-and-recursion).
+On untrusted input of that shape:
+
+- use `variant`, or
+- put the `literal` entries that tell the options apart first in each option, if there are any, or
+- use `memo_union`, a `union` that keeps, for one parse, what it gave each object or array it was probed with,
+  so it's asked about each once
+
+Under a `memo_union`, a `transform`, a `check`, or a `with_default_fn`'s `make` can run fewer times,
 and an object the input holds twice gets one output object in both places.
 Each recursive union that should be walked once must itself be a `memo_union`.
 
 A schema runs its children by calling them, so input nested past the engine's stack makes
 `parse`, `parse_or_throw`, `is`, and a Standard Schema's `validate` throw a `RangeError`,
 at a depth far short of what `JSON.parse` reads, see [`docs/design.md`](docs/design.md#running).
-On untrusted JSON that can nest without bound, catch it or bound the depth first.
+On untrusted JSON that can nest without bound, catch the error or bound the depth first.
 
 ### Composing object schemas
 
-An object schema's `def` is its entries, so a new one is a spread of it into a factory.
-There are no `extend`, `pick`, `omit`, or `partial` helpers.
-A schema made from another's `def` stays in a bundle that doesn't use it, as a bundler can't tell that reading `def` has no side effect.
+An object schema's `def` is its entries, so a new schema is a spread of them into a factory:
+there are no `extend`, `pick`, `omit`, or `partial` helpers.
+A schema made from another's `def` stays in a bundle that doesn't use it, since a bundler can't tell that reading `def` has no side effect.
 
 ```ts
 const User = s.object({id: s.string, name: s.string, password: s.string});
@@ -354,14 +365,14 @@ const More = s.object_with_rest({...Counts.def.entries, label: s.string}, Counts
 const Range = s.pipe(s.object({...Bounds.def, step: s.number}), s.check(in_order));
 ```
 
-A `message`, `brand`, `flavor`, or `meta` on the base is not carried over; one on an entry is, as the entry is the same schema.
-A generic function that overrides a key types its entries as `Omit<T, keyof U> & U`,
-since a spread of generic entries types as `T & U` and an overridden key's type collapses.
+A `message`, `brand`, `flavor`, or `meta` on the base is not carried over; one on an entry is, since the entry is the same schema.
+In a generic function that overrides a key, type the entries as `Omit<T, keyof U> & U`:
+a spread of generic entries types as `T & U`, and an overridden key's type collapses.
 
 ### Exporting schemas from a library
 
 Name the type of each exported object schema, and of each exported `pipe` whose output is an object,
-so the declaration emitted for it holds references and doesn't write the type out:
+so its emitted declaration refers to the type by name and doesn't write it out:
 
 ```ts
 const UserEntries = {kind: s.literal('user'), name: s.string, age: s.optional(s.number)};
@@ -379,14 +390,14 @@ export interface StampedSchema extends s.PipeSchema<Stamped, UserSchema> {}
 export const Stamped: StampedSchema = s.pipe(User, s.transform((user) => ({...user, at: Date.now()})));
 ```
 
-Every other schema has a type named for its factory, as `s.ArraySchema<typeof schema>`, which a declaration writes by name:
+Every other schema has a type named for its factory, like `s.ArraySchema<typeof schema>`, which a declaration writes by name:
 `memo_union` has `union`'s, and `message` and `meta` keep the type of the schema given.
 `strip_object`, `loose_object`, and `object_with_rest` have `s.StripObjectSchema`,
 `s.LooseObjectSchema`, and `s.ObjectWithRestSchema`, extended as `s.ObjectSchema` is.
-A type of entries shared between schemas is a type alias:
-an interface has no index signature, so it is not a `SchemaEntries`.
+To share a type of entries between schemas, use a type alias:
+an interface has no index signature, so it isn't a `SchemaEntries`.
 
-The output's name is the consumer's to write.
+Name the output type yourself.
 `Infer` is a conditional type, so a tool that prints types names an output by what it resolves to,
 and writes out one that has no name:
 
@@ -396,20 +407,14 @@ export interface User extends s.Infer<typeof User> {}
 export interface UserInput extends s.SchemaStrictObjectInput<typeof UserEntries> {}
 ```
 
-The name is for the consumer's own annotations: a parse of `User` is still typed by the written-out output.
-A `pipe` named with its output, as `StampedSchema` is, parses to the name.
+The name is for your own annotations: a parse of `User` is still typed by the written-out output.
+A `pipe` named with its output, like `StampedSchema`, parses to the name.
 
-A doc comment on an entry is its property's in the output and input types, the named ones included,
-so the entries are where a field is documented.
+A doc comment on an entry carries to its property in the output and input types, the named ones included,
+so document a field on its entry.
 
 ### Issues
 
-A failing parse reports its first hundred issues, and builds no issue for the rest.
-Nothing on the result says the hundred was reached, so a result of a hundred issues may be of an input that failed more often.
-`parse_or_throw`'s message counts every failure past the ten it lists (`and 490 more`), with the hundred issues on `error.issues`;
-a `SchemaError` made by hand counts the issues it is given, unless it is given the count too.
-`instanceof s.SchemaError` is true only of an error from the same copy of the library:
-across two installed copies, `error.name === 'SchemaError'` and `error.issues` are what hold.
 An issue is `{kind, expected, received, path, message}`:
 
 - `kind` is the kind of the schema or action that failed, or `unknown_key`, `missing_key`, or `invalid_key`, a key a `keyed_record` refused
@@ -431,13 +436,13 @@ Two things in an issue do come from the input:
 
 `format_issue` writes an issue as `path: expected X, received Y`, the keys joined with `.`,
 with no `path: ` for an issue at the root, and with the issue's `message` in place of the
-`expected X, received Y` where it has one.
+`expected X, received Y` if it has one.
 A key that isn't only word characters is quoted as JSON, so a key can't pass for two keys,
 for the rest of the line, or, with a `\n` or a `\r` in it, for a line of its own:
 `a.b` is two keys and `"a.b"` is one.
-U+0085, U+2028, and U+2029 are written as they are, as JSON leaves them, and are line breaks to a reader that splits on them.
+U+0085, U+2028, and U+2029 are written unescaped, as JSON leaves them, and are line breaks to a reader that splits on them.
 
-There are two ways to the value:
+There are two ways to get the value:
 
 ```ts
 // a `message` function is handed it
@@ -456,11 +461,12 @@ if (!result.ok) {
 A `message` labels every issue of the schema it wraps that has no message yet, its children's included,
 and the innermost `message` wins: `s.message(s.object({a: s.message(s.string, 'a')}), 'o')`
 labels an issue at `a` with `'a'` and any other with `'o'`.
-A `message` function's `value` is what the schema it wraps was given.
-Around an action that is the action's input, so the output of the pipe's steps before it.
-Around a whole `pipe` it is the pipe's input, whichever step failed,
-and for a child's issue it is still that input, with the issue's `path` relative to it,
-so `s.get_issue_value(issue, value)` finds the child's.
+A `message` function's `value` is what the schema it wraps was given:
+
+- around an action, the action's input, so the output of the pipe's steps before it
+- around a whole `pipe`, the pipe's input, whichever step failed
+- for a child's issue, still the wrapped schema's input, with the issue's `path` relative to it,
+  so `s.get_issue_value(issue, value)` finds the child's
 
 `get_issue_value(issue, input)` follows `issue.path` through `input`
 and returns `{ok: true, value}` or `{ok: false}`, refusing where it would have to guess.
@@ -470,7 +476,7 @@ the issue is about the replacement, and `get_issue_value` returns the input's va
 with the value it finds in place of its type when it is a string, a number, or a boolean:
 `kind: expected "function" | "variable", received "funtion"`.
 [`docs/design.md`](docs/design.md#issues) has the rest of both.
-A `SchemaError` never holds the input, so the caller that does builds this text:
+A `SchemaError` never holds the input, so the caller that has it builds this text:
 
 ```ts
 try {
@@ -483,8 +489,15 @@ try {
 }
 ```
 
-A check of an object that is about one of its fields reports at that field with `check_at`,
-which takes a key or the keys from the value in, as Zod's `refine` takes a `path`:
+A failing parse reports its first hundred issues, and builds no issue for the rest.
+Nothing on the result says the hundred was reached, so a result with a hundred issues may come from an input that failed more often.
+`parse_or_throw`'s message counts every failure past the ten it lists (`and 490 more`), with the hundred issues on `error.issues`;
+a `SchemaError` made by hand counts the issues it's given, unless it's given the count too.
+`instanceof s.SchemaError` is true only for an error from the same copy of the library:
+across two installed copies, check `error.name === 'SchemaError'` and read `error.issues`.
+
+When a check of an object is about one of its fields, `check_at` reports it at that field.
+It takes a key, or the keys leading in from the value, as Zod's `refine` takes a `path`:
 
 ```ts
 const Signup = s.pipe(
@@ -494,14 +507,14 @@ const Signup = s.pipe(
 // an issue at ['confirm'], below the keys above the object, received the type of `confirm`
 ```
 
-The path is typed by the value: a key or each of the keys must be one of what it leads into,
+The path is typed by the value: each key must be a key of what it leads into,
 so `s.check_at('confrim', ...)` fails to compile.
 A `pipe` stops at its first failure, so of several `check_at`s only one reports at a time.
 
 #### A failed `union`'s options
 
-A failed `union` reports one issue, at its own path, as its options are only probed.
-Each option's issues come from parsing the value at that path with each option in the union's `def`:
+A failed `union` reports one issue, at its own path, since its options are only probed.
+To get each option's issues, parse the value at that path with each option in the union's `def`:
 
 <!-- recipe: union_options -->
 
@@ -537,17 +550,17 @@ const per_option = !result.ok && explain_union(Contact, result.issues[0]!, input
 //  ['contact.phone: expected length >= 7, received string']]
 ```
 
-The caller names the union, and picks its issue by the path where a schema has several.
+The caller names the union, and picks its issue by the path if the schema has several.
 Each option runs again, checks and transforms included, on the input's value at the path,
-so the answer is the union's only where that value is what the union was given:
-not after a `pipe` step that changed the value but kept its type, and not for a missing key, which an option that needs its key matches as `undefined`.
-An option with no issues signals either, but the first only where the input's value matches an option.
-It gives `undefined` where `get_issue_value` finds no value, as after a step that changed the value's type.
+so the answer is the union's only when that value is what the union was given.
+It isn't after a `pipe` step that changed the value but kept its type, or for a missing key, which an option that needs its key matches as `undefined`.
+An option with no issues signals either, but the first only when the input's value matches an option.
+`explain_union` gives `undefined` when `get_issue_value` finds no value, like after a step that changed the value's type.
 
 ### Translating issues
 
-An issue's `kind`, `expected`, `received`, and `path` are data, and a catalogue the consumer writes
-gives them its own words, with `message` given keys in place of text:
+An issue's `kind`, `expected`, `received`, and `path` are data, so a catalogue you write
+can give them its own words, with `message` given the catalogue's keys in place of text:
 
 <!-- recipe: translating_issues -->
 
@@ -591,12 +604,12 @@ The catalogue reads `expected` as the library writes it, which doesn't tell ever
 - a bound is a number inside the text, `length >= 3` or `<= 10`
 - a bigint is written without its `n`, so `one_of([1n, 1])` expects `1 | 1`, and `-0` is written `0`, in a literal and in a bound
 - a `regex` expects the text it was given or its pattern, and a `check` the text it was given or `check`:
-  the author's words, which a catalogue has nothing to translate from but a key
+  the author's words, which a catalogue can translate only by using them as a key
 
 ### Async checks
 
 `parse` is synchronous, and async validation is not planned.
-A check that awaits, as a lookup of whether a name is taken, runs on the output after `parse`,
+A check that awaits, like a lookup of whether a name is taken, runs on the output after `parse`,
 and reports issues in the shape `fail` builds:
 
 <!-- recipe: async_checks -->
@@ -636,14 +649,14 @@ const signup = parse_then(Signup, {username: 'alice', email: 'a@b.c'}, [username
 //   received: 'string', path: ['username'], message: undefined}]}
 ```
 
-A `check` given an async function is a type error, as its function returns a boolean,
+A `check` given an async function is a type error, since its function returns a boolean,
 and in untyped code it always passes: its promise is truthy.
 A `transform` given one puts the promise in the output.
 
 ### Writing a schema
 
-Most validation the library lacks is a `check` in a `pipe`.
-A schema of its own is the one shape, `{kind, def, run}` in that order,
+Most validation the library lacks can be a `check` in a `pipe`.
+A schema of your own is the one shape, `{kind, def, run}` in that order,
 whose `run` returns the output or reports a failure with `fail`:
 
 ```ts
@@ -656,10 +669,10 @@ const Even: s.Schema<number> = {
 ```
 
 As an entry, `run` is also handed the object, the key, and `1`, so a schema that accepts `undefined`
-can tell a missing key: `Schema`'s doc comment says who passes them on,
+can detect a missing key: `Schema`'s doc comment says who passes them on,
 and a `run` that reads them declares them as plain parameters.
 `to_schema_json` and `to_json_schema` refuse a kind the library doesn't define.
-The kind joins `SchemaDefs`, and so `SchemaNode`, by declaration merging, as a key joins [`SchemaMeta`](#metadata).
+Add the kind to `SchemaDefs`, and so to `SchemaNode`, by declaration merging, the way a key joins [`SchemaMeta`](#metadata).
 [`docs/design.md`](docs/design.md#running) has what a `run` may read of its `SchemaContext`.
 
 ### Introspection
@@ -697,7 +710,7 @@ The narrowed type is for reading a schema as data: a schema typed with its kind 
 while one typed as a bare `Schema` or `AnySchema` (as recursive schemas usually are) reads as `SchemaNode`,
 whose output type is `unknown`.
 
-`introspect.ts` has the walks a consumer would otherwise write:
+`introspect.ts` has the walks you'd otherwise write:
 
 - `unwrap_schema` goes through `optional`, `nullable`, `with_default`, `with_default_fn`, `pipe`, and `lazy`
 - `get_schema_meta` finds a key on the outermost layer that has it
@@ -813,10 +826,10 @@ to_json_schema(s.object({name: s.string, port: s.optional(s.number)}));
 //  required: ['name'], additionalProperties: false}
 ```
 
-It throws on what JSON Schema can't say, saying where, among them: a `bigint`, a `check`, a `transform` on the output side,
-a `regex` with flags other than `d` and `u` or whose source isn't a pattern under `u`, a literal of `undefined`.
+It throws on what JSON Schema can't express, saying where: among them a `bigint`, a `check`, a `transform` on the output side,
+a `regex` with flags other than `d` and `u` or whose source isn't a pattern under `u`, and a literal of `undefined`.
 With `unrepresentable: 'any'` it writes `{}` there instead, or leaves out the keyword of a `pipe`'s step.
-A mistake of the schema's author, as a metadata key that is a JSON Schema keyword, throws in both.
+A mistake by the schema's author, like a metadata key that is a JSON Schema keyword, throws either way.
 A `to_lower_case` or a `to_integer` makes the two sides differ: a step around a `to_lower_case` is refused or written on one side only,
 and `to_integer` is an `integer` on the output side and on the input side a `pattern` of the strings it reads, where Zod writes the bare string.
 Metadata from `meta` is copied in. [`docs/design.md`](docs/design.md#json-schema) has the mapping and where it differs from Zod's.
@@ -841,7 +854,7 @@ parse_user({name: 1}); // {ok: false, issues: [...]}, the issues `parse` gives
 
 Results match the interpreter's exactly, down to the input coming back as itself; a compiled parse of an input that fails calls `parse` for the issues.
 It costs the module's bytes, time to compile each schema, and `new Function`:
-where that is refused, as under a content security policy without `unsafe-eval`, the functions returned run the interpreter.
+where that is refused, like under a content security policy without `unsafe-eval`, the returned functions run the interpreter.
 
 - A schema of a kind the compiler has no code for, [one of your own](#writing-a-schema) among them, is run in place by its own `run`,
   and the code around it is compiled. A compiled parse does the same for a `keyed_record`, an `object_with_rest`,
@@ -850,12 +863,12 @@ where that is refused, as under a content security policy without `unsafe-eval`,
   a `memo_union` is never refused. What compiles does work bounded by the input's size times its depth,
   but for what a `check` or a kind of your own walks. [`docs/design.md`](docs/design.md#compiling) has the rule.
 - A user's `check`, `transform`, and `with_default_fn` that ran before a failure run again in the `parse` that reports it.
-- What is read of the input can differ, which a getter or a `Proxy` can tell.
+- What it reads of the input can differ, which a getter or a `Proxy` can observe.
 - Where compiled code runs out of stack the interpreter answers, so it never throws a `RangeError` where the interpreter doesn't.
 - It also throws where the schema it is given, or what a `lazy`'s function returns, is no schema, saying where, and on a schema nested deeper than `COMPILE_MAX_DEPTH`.
 
 `to_guard_source(schema, name)` is the build-time half: it returns the text of an ES module that exports the guard, for a build to write to a file.
-The guard then ships with no `new Function`, and without the library where the schema uses no `uuid`, `iso_datetime`, or `to_integer`, which a written module imports from it.
+The guard then ships with no `new Function`, and without the library unless the schema uses `uuid`, `iso_datetime`, or `to_integer`, which a written module imports from it.
 
 ```ts
 // user_guard.gen.ts, a Gro generator of user_guard.ts
@@ -867,11 +880,11 @@ export const gen: Gen = () => to_guard_source(User, 'is_user');
 ```
 
 - The guard takes any value and returns a boolean:
-  a type predicate is a cast where it is imported, to the input type `is` narrows to, as `is_user as (value: unknown) => value is s.InferInput<typeof User>`.
+  for a type predicate, cast it where it's imported, to the input type `is` narrows to, `is_user as (value: unknown) => value is s.InferInput<typeof User>`.
 - It throws on what has no text, saying where: a `check`, a `transform`, a `with_default_fn`, a kind of your own,
-  what a compiled guard hands to the interpreter, which [`docs/design.md`](docs/design.md#a-guard-written-as-a-module) lists, and all that `compile_guard` throws on.
-- A written guard has no interpreter behind it: where it runs out of stack it throws the `RangeError`,
-  and for a recursive schema whose object has many entries it can run out at a depth `is` answers.
+  what a compiled guard hands to the interpreter, which [`docs/design.md`](docs/design.md#a-guard-written-as-a-module) lists, and everything `compile_guard` throws on.
+- A written guard has no interpreter behind it: when it runs out of stack it throws the `RangeError`,
+  and for a recursive schema whose object has many entries it can run out at a depth `is` still answers.
 
 [`docs/design.md`](docs/design.md#compiling) has what is compiled, what is left to the interpreter, and how the emitted source is kept safe.
 
@@ -894,15 +907,15 @@ How each library runs a schema, and what it is compared with:
 | Sury | no | always | with the compiled |
 | ArkType | where `new Function` is refused, or under `jitless` | otherwise, as a type is built, or ahead of time with `@ark/aot`: ArkType AOT | with the compiled, as it is imported and AOT |
 
-A claim of bundle size, cold start, or memory held holds on every scenario, and a claim of speed compares geometric means.
-Libraries whose means are within a quarter of each other count as about equal, a gap the next run can close or turn round.
+A claim about bundle size, cold start, or memory held holds on every scenario, and a claim about speed compares geometric means.
+Libraries whose means are within a quarter of each other count as about equal, a gap the next run can close or reverse.
 
 ### Caveats
 
 - The scenarios are few and small. `type_json` is a real schema taken from [svelte-docinfo](https://github.com/fuzdev/svelte-docinfo);
   the rest are synthetic. The page has two wider readings: the survey, of many small shapes row by row,
   and the harvested sets, consumers' own schemas and data in the library each was written in and in this one.
-  No claim reads either.
+  No claim rests on either.
 - An AOT guard writes each schema's code out, so its bytes grow with each schema, where an interpreter's are mostly its own code, paid once:
   the few small scenarios favor it.
 - Timings come from one machine, which the page names with its state as the run started and ended, and nothing is pinned or isolated.
@@ -933,7 +946,7 @@ It runs on Node 20 and later, and declares no `engines`: the newest built-ins it
 Not yet built:
 
 - abort-early as a caller option
-- the Rust side's output: the schema model, whether a JSON text matches, its issues, and a wasm build to measure are built
+- the Rust side's output: so far it has the schema model, whether a JSON text matches, its issues, and a wasm build to measure
 
 ## Develop
 

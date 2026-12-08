@@ -693,7 +693,7 @@ export type BenchmarkMachineState = s.Infer<typeof BenchmarkMachineState>;
  * What a figure is of, by which a note about a library says which figures it
  * qualifies: the bytes of a bundle, a parse of valid input, a parse of invalid
  * input, a guard, a parse of invalid input with its issues read, a cold start, what a parse allocates, building a schema,
- * what stays held, and what the types cost the compiler.
+ * what stays held, what each further schema adds to it, and what the types cost the compiler.
  */
 export const BENCHMARK_FIGURE_KINDS = [
 	'bundle',
@@ -705,6 +705,7 @@ export const BENCHMARK_FIGURE_KINDS = [
 	'allocation',
 	'creation',
 	'heap',
+	'heap_further',
 	'types'
 ] as const;
 export type BenchmarkFigureKind = (typeof BENCHMARK_FIGURE_KINDS)[number];

@@ -21,6 +21,7 @@ import {
 	to_survey_columns,
 	to_survey_summary,
 	to_time_groups,
+	to_time_stand_ins,
 	to_types_group
 } from '#routes/docs/benchmarks/benchmark_sections.ts';
 import {
@@ -100,7 +101,7 @@ describe("what qualifies a library's figure is on the page as text, where the fi
 	test('the notes are a line a library, with its code as code and no backtick', () => {
 		const html = render(BenchmarksNotes, { props: { columns, about: ['invalid'] } }).body;
 		const text = render_text(BenchmarksNotes, { columns, about: ['invalid'] });
-		assert.include(text, 'TypeBox: Every row is a Check of its compiled validator');
+		assert.include(text, 'TypeBox: Every row is a Check , which stops at the first failure');
 		assert.include(text, 'builds no issues and no output');
 		assert.notInclude(text, '`');
 		assert.include(html, '<code>Check</code>');
@@ -122,7 +123,7 @@ describe("what qualifies a library's figure is on the page as text, where the fi
 		assert.strictEqual(html.match(/bar-fill[^"]*\bcut\b/g)?.length, 1);
 		assert.match(
 			text,
-			/Cut short, as a bar to the others' scale would run off the chart: ArkType\b/
+			/Cut short, since a bar at the others' scale would run off the chart: ArkType\b/
 		);
 		// its number is drawn as any other's
 		assert.include(text, format_matrix_value(matrix_row_value(chart.row, 'arktype')!, 'bytes'));
@@ -147,7 +148,7 @@ describe("what qualifies a library's figure is on the page as text, where the fi
 		const text = to_chart_text('Parsing valid input');
 		assert.include(
 			text,
-			'fuz_schema: A strict or identity parse of valid input returns the input itself, where Valibot and Zod return a copy.'
+			'fuz_schema: A parse of valid input that changes nothing returns the input itself, where Valibot and Zod return a copy.'
 		);
 		assert.include(text, 'TypeBox: Every row is a Check');
 	});
@@ -156,7 +157,7 @@ describe("what qualifies a library's figure is on the page as text, where the fi
 		const text = to_chart_text('Rejecting invalid input, issues unread');
 		assert.include(
 			text,
-			"Zod compiled: Each root through z.compile , which hands an invalid input to Zod's regular parser"
+			"Zod compiled: Its compiled parser hands an invalid input to Zod's regular parser"
 		);
 		assert.include(text, 'TypeBox: Every row is a Check');
 		// what is about a valid parse alone is not under it
@@ -194,7 +195,8 @@ describe("what qualifies a library's figure is on the page as text, where the fi
 			data: {
 				benchmarks: {
 					columns,
-					charts: to_landing_charts(results)
+					charts: to_landing_charts(results),
+					stand_ins: to_time_stand_ins(results)
 				}
 			}
 		});
@@ -232,7 +234,8 @@ describe("what qualifies a library's figure is on the page as text, where the fi
 			data: {
 				benchmarks: {
 					columns,
-					charts: to_landing_charts(results)
+					charts: to_landing_charts(results),
+					stand_ins: to_time_stand_ins(results)
 				}
 			}
 		});
@@ -451,13 +454,13 @@ describe('this library in its compiled mode is a column of its own, and reads as
 		// a parse of valid input is compiled code, and gives the input back where the interpreter does
 		assert.include(
 			to_chart_text('Parsing valid input'),
-			'fuz_schema compiled: Each schema through compile_parse , whose compiled code builds what parse returns for a valid input: the input itself where nothing changed.'
+			'fuz_schema compiled: Each schema through compile_parse , whose compiled code builds what parse returns for a valid input: the input itself when nothing changed.'
 		);
 		// a parse of invalid input is the interpreter's
 		const invalid = to_chart_text('Rejecting invalid input, issues unread');
 		assert.include(
 			invalid,
-			"fuz_schema compiled: Compiled code builds no issue: an invalid input is handed to parse , so a figure is the interpreter's parse after the compiled code has run to its first failure."
+			"fuz_schema compiled: Compiled code builds no issue: it hands an invalid input to parse , so its figure is the interpreter's parse after the compiled code has run to its first failure."
 		);
 		assert.notInclude(invalid, 'whose compiled code builds what');
 		assert.include(
@@ -491,11 +494,11 @@ describe('this library in its compiled mode is a column of its own, and reads as
 		);
 		const allocation = to_table_text(to_allocation_groups(results), ['allocation', 'creation']);
 		assert.include(allocation, 'fuz_schema compiled: Each schema through compile_parse');
-		assert.include(allocation, 'an invalid input is handed to parse');
+		assert.include(allocation, 'it hands an invalid input to parse');
 		assert.include(allocation, 'compiles while the schema is built');
 		assert.include(
 			to_table_text([to_types_group(results)!], ['types']),
-			'fuz_schema compiled: Its module calls compile_parse on each schema, and its reads are of what a compiled parse gives'
+			'fuz_schema compiled: Its module calls compile_parse on each schema and reads what a compiled parse gives'
 		);
 	});
 
@@ -519,7 +522,8 @@ describe('this library in its compiled mode is a column of its own, and reads as
 				data: {
 					benchmarks: {
 						columns: to_lib_columns(of.meta.libs),
-						charts: to_landing_charts(of)
+						charts: to_landing_charts(of),
+						stand_ins: to_time_stand_ins(of)
 					}
 				}
 			});
@@ -551,7 +555,8 @@ describe('this library in its compiled mode is a column of its own, and reads as
 			data: {
 				benchmarks: {
 					columns: to_lib_columns(of.meta.libs),
-					charts: to_landing_charts(of)
+					charts: to_landing_charts(of),
+					stand_ins: to_time_stand_ins(of)
 				}
 			}
 		});
@@ -623,7 +628,7 @@ describe('this library in its compiled mode is a column of its own, and reads as
 		);
 		assert.notInclude(
 			shared.get('fuz_schema') ?? [],
-			'A strict or identity parse of valid input returns the input itself, where Valibot and Zod return a copy.'
+			'A parse of valid input that changes nothing returns the input itself, where Valibot and Zod return a copy.'
 		);
 		// and no chart is drawn with a note the table has
 		for (const column of without_shared_notes(columns, shared)) {

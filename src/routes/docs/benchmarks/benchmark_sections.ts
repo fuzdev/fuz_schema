@@ -351,9 +351,10 @@ export const to_run_call_floor = (data: BenchmarkData['run']): number =>
  * A row a compiled mode has no figure of, as its compiler handed the root
  * back uncompiled, is in the mean all the same, with the time of the library
  * the mode is of standing in for it there: that library's parser is what a
- * consumer of the mode runs on such a root. The mean's note names each such
- * row, and the row itself keeps its cell without a figure. Without the stand-in
- * one column would take a row out of every library's mean.
+ * consumer of the mode runs on such a root. `to_time_stand_ins` names each such
+ * row, which a page says once, and the row itself keeps its cell without a
+ * figure. Without the stand-in one column would take a row out of every
+ * library's mean.
  *
  * @returns the groups, none when the file timed no scenario
  */
@@ -387,30 +388,69 @@ export const to_time_groups = (results: BenchmarkResults): Array<MatrixGroup> =>
 				})
 			);
 		// the rows the mean is of: each, with a stand-in for a cell that is uncompiled
-		const stood_in: Array<string> = [];
 		const of_input = data.rows.filter((row) => row.input === id);
 		const mean_rows = rows.map((row, i) => {
 			const entries = { ...row.entries };
-			for (const [column, cell] of Object.entries(of_input[i]!.libs)) {
-				if (!is_missing(cell) || cell.none !== 'uncompiled') continue;
-				// the library a mode with no figure of an uncompiled root runs there: the one it is a mode of
-				const stand_in = find_column_mode_of({ id: column }, results.meta.libs)?.id ?? null;
-				const entry = stand_in === null ? undefined : row.entries[stand_in];
-				if (entry?.kind !== 'value') continue;
-				entries[column] = entry;
-				const label_of = (lib: string): string =>
-					results.meta.libs.find((l) => l.id === lib)?.label ?? lib;
-				stood_in.push(
-					`\`${row.label}\` counts for ${label_of(column)} at the time of ${label_of(stand_in!)}, which is what runs where its root comes back uncompiled`
-				);
+			for (const column of Object.keys(of_input[i]!.libs)) {
+				const stand_in = to_stand_in(results, of_input[i]!.libs, column);
+				if (stand_in !== null) entries[column] = row.entries[stand_in]!;
 			}
 			return { ...row, entries };
 		});
 		const mean = to_geomean_row(mean_rows, columns, `time:${id}`, 'every scenario');
 		if (!mean) return [];
-		const note = stood_in.length ? [mean.note, ...stood_in].join('; ') : mean.note;
-		return [{ key: `time:${id}`, label, note: null, rows: [{ ...mean, note }, ...rows] }];
+		return [{ key: `time:${id}`, label, note: null, rows: [mean, ...rows] }];
 	});
+};
+
+/**
+ * The library whose time stands in for a column's in a mean of a row of parse
+ * times: the one the column is a mode of, where the column's compiler handed
+ * the row's root back uncompiled and that library has a time of the row.
+ *
+ * @returns its id, or null where the column's own cell is what a mean reads
+ */
+const to_stand_in = (
+	results: BenchmarkResults,
+	libs: BenchmarkData['run']['rows'][number]['libs'],
+	column: string
+): string | null => {
+	const cell = libs[column];
+	if (!cell || !is_missing(cell) || cell.none !== 'uncompiled') return null;
+	// the library a mode with no figure of an uncompiled root runs there: the one it is a mode of
+	const stand_in = find_column_mode_of({ id: column }, results.meta.libs)?.id ?? null;
+	const other = stand_in === null ? undefined : libs[stand_in];
+	return other && !is_missing(other) ? stand_in : null;
+};
+
+/** A scenario one library's time stands in for another's on, in the means of `to_time_groups`. */
+export interface TimeStandIn {
+	/** The id of the library whose mean counts another's time. */
+	column: string;
+	/** What a page says of it, a sentence, with names of code between backticks. */
+	text: string;
+}
+
+/**
+ * The stand-ins of the means of `to_time_groups`, each scenario once for a
+ * library whichever inputs it stands in on, in the order of the file's rows.
+ * A page that draws several of the means says these once, and not under each.
+ */
+export const to_time_stand_ins = (results: BenchmarkResults): Array<TimeStandIn> => {
+	const data = to_section_data(results, 'run');
+	if (!data) return [];
+	const label_of = (lib: string): string =>
+		results.meta.libs.find((l) => l.id === lib)?.label ?? lib;
+	const stand_ins: Array<TimeStandIn> = [];
+	for (const row of data.rows) {
+		for (const column of Object.keys(row.libs)) {
+			const stand_in = to_stand_in(results, row.libs, column);
+			if (stand_in === null) continue;
+			const text = `A mean of times counts \`${row.scenario}\` for ${label_of(column)} at ${label_of(stand_in)}'s time, since ${label_of(stand_in)}'s parser is what runs when a root comes back uncompiled.`;
+			if (!stand_ins.some((s) => s.text === text)) stand_ins.push({ column, text });
+		}
+	}
+	return stand_ins;
 };
 
 /** The stages of a cold start, with how the page names each. */

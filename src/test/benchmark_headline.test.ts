@@ -189,7 +189,7 @@ describe('to_headline_charts', () => {
 			'Answering only whether it matches': ['guard'],
 			'Cold start': ['coldstart'],
 			'Memory held': ['heap'],
-			'Memory per further schema': ['heap']
+			'Memory per further schema': ['heap_further']
 		});
 	});
 

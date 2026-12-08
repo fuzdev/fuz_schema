@@ -162,7 +162,7 @@ export const to_headline_charts = (results: BenchmarkResults): Array<HeadlineCha
 				`what each further schema adds to what a process holds, ${further_group.note}`,
 				further
 			),
-			about: ['heap'],
+			about: ['heap_further'],
 			section: 'memory',
 			columns,
 			landing: false

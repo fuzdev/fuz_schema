@@ -201,8 +201,8 @@ describe('the roster', () => {
 				.map((note) => note.text)
 				.join(' ');
 		// an invalid input is the interpreter's parse, and what is built pays for the compile
-		assert.include(to_text('invalid'), 'handed to `parse`');
-		for (const kind of ['bundle', 'coldstart', 'creation', 'heap'] as const) {
+		assert.include(to_text('invalid'), 'hands an invalid input to `parse`');
+		for (const kind of ['bundle', 'coldstart', 'creation', 'heap', 'heap_further'] as const) {
 			assert.include(to_text(kind), 'compiles while the schema is built', kind);
 		}
 		assert.include(to_text('guard'), '`compile_guard`');

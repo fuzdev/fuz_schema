@@ -36,6 +36,7 @@ import {
 	to_guard_only_libs,
 	to_guard_size_group,
 	to_time_groups,
+	to_time_stand_ins,
 	to_types_group
 } from '#routes/docs/benchmarks/benchmark_sections.ts';
 import {
@@ -330,7 +331,14 @@ describe('to_time_groups', () => {
 			)!,
 			1e-9
 		);
-		assert.include(mean.note, '`type_json` counts for Zod compiled at the time of Zod');
+		// said once for the page, by `to_time_stand_ins`, and not in each mean's note
+		assert.notInclude(mean.note, 'type_json');
+		assert.deepStrictEqual(to_time_stand_ins(results), [
+			{
+				column: 'zod_compiled',
+				text: "A mean of times counts `type_json` for Zod compiled at Zod's time, since Zod's parser is what runs when a root comes back uncompiled."
+			}
+		]);
 		// the row itself keeps its cell without a figure, and no other library's mean moves
 		assert.strictEqual(
 			matrix_row_entry(find_row(groups, 'time:valid:type_json'), 'zod_compiled').kind,

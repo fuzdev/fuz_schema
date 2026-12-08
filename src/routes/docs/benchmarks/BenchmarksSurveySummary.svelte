@@ -28,8 +28,8 @@
 			The time of <BenchmarksLabel column={subject} /> over that of each other column, as a
 			geometric mean over the rows of one kind of work: under <code>1.00×</code> it is the faster of
 			the two, and over it the other is. A mean marked <code>≈</code> has <code>1.00×</code> inside
-			what its rows' spreads let it range over, printed under it, and names neither. Beside each
-			mean is how many of the rows the other is ahead on, by more than the two spreads together.
+			what its rows' spreads let it range over, printed under it, and names neither. Each mean also
+			says how many of its rows the other is ahead on, by more than the two spreads together.
 		</caption>
 		<thead>
 			<tr>

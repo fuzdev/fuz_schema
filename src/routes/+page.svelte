@@ -106,7 +106,8 @@
 								<small>
 									{#each [
 										...(column.note ? [column.note] : []),
-										...(shared.get(column.id) ?? [])
+										...(shared.get(column.id) ?? []),
+										...benchmarks.stand_ins.filter((s) => s.column === column.id).map((s) => s.text)
 									] as text (text)}
 										<BenchmarksText {text} />{' '}
 									{/each}

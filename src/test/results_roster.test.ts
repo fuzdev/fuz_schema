@@ -29,6 +29,7 @@ import {
 	to_survey_groups,
 	to_survey_summary,
 	to_time_groups,
+	to_time_stand_ins,
 	to_types_group
 } from '#routes/docs/benchmarks/benchmark_sections.ts';
 import { SITE_LATEST_PATH } from '#routes/docs/benchmarks/site_benchmarks.server.ts';
@@ -274,7 +275,8 @@ describe('each kind of file renders', () => {
 				data: {
 					benchmarks: {
 						columns,
-						charts: to_landing_charts(results)
+						charts: to_landing_charts(results),
+						stand_ins: to_time_stand_ins(results)
 					}
 				}
 			});

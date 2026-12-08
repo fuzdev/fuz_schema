@@ -981,7 +981,8 @@ Each was checked against the installed library's source:
   `npm run benchmark`'s tables print `-` for it there, and the survey
   and the harvest do the same for theirs. The page's mean of a parse time
   counts the row all the same, with the `zod` column's time standing in for
-  it, as Zod's parser is what runs there, and says so under the mean: left
+  it, as Zod's parser is what runs there, and says so once, under the table
+  of times and in the landing page's table of libraries: left
   out, the one real schema would be in no library's mean. That time is the
   lower of the two, so the stand-in favors `zod_compiled`. The survey and the
   harvest leave such a row out of their means (`compile_zod_root` in

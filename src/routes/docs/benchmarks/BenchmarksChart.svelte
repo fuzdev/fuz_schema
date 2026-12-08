@@ -165,7 +165,7 @@
 				. {text[0]!.toUpperCase() + text.slice(1)}:
 				{ids.map((id) => columns_by_id.get(id)!.label).join(' and ')}, as {why}
 			{/each}{#if cut.length}
-				. Cut short, as a bar to the others' scale would run off the chart:
+				. Cut short, since a bar at the others' scale would run off the chart:
 				{cut.map((bar) => columns_by_id.get(bar.column)!.label).join(', ')}
 			{/if}
 		</small>
