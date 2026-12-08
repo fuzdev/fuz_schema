@@ -361,14 +361,10 @@ describe('bars and text', () => {
 		assert.strictEqual(matrix_rows_max([to_row({ a: 50, b: NONE, c: 200 })], COLUMNS), 200);
 	});
 
-	test('an entry prints its number in the row unit, with its mark, or what it says in place of one', () => {
+	test('an entry prints its number in the row unit, or what it says in place of one', () => {
 		assert.strictEqual(format_matrix_entry(to_value_entry(1500), 'ns'), '1.50 µs');
 		assert.strictEqual(format_matrix_entry(to_value_entry(1500), 'bytes'), '1.50 kB');
 		assert.strictEqual(format_matrix_entry(to_value_entry(14175), 'count'), '14,175');
-		assert.strictEqual(
-			format_matrix_entry(to_value_entry(134, { mark: { text: '†', title: 't' } }), 'bytes'),
-			'134 B†'
-		);
 		assert.strictEqual(
 			format_matrix_entry(to_value_entry(0, { text: '≈ bare' }), 'bytes'),
 			'≈ bare'

@@ -30,13 +30,11 @@ if (result.ok) result.value;
 else result.issues; // [{kind, expected, received, path, message}]
 ```
 
-It is measured like with like, in each of its three modes.
-As it is imported it interprets a schema, and is set against the libraries that do: Valibot, Valita, Zod Mini, and Zod as it is imported.
-Compiled, by its opt-in [`compile.ts`](#compiling-a-schema), it is set against the libraries that compile a schema to code:
-compiled Zod (`z.compile`), TypeBox, Sury, ArkType, and ArkType AOT (`@ark/aot`), which is compiled ahead of time, as the program is built.
-An AOT guard, which `compile.ts` writes as the program is built, is set against every library's guard,
-of which only ArkType AOT's is also compiled ahead of time.
-A claim of speed is of a geometric mean over the scenarios, and a claim of bundle size, cold start, or memory held holds on every scenario.
+It is measured like with like, in each of its three modes:
+as it is imported against the libraries that interpret a schema,
+compiled, by its opt-in [`compile.ts`](#compiling-a-schema), against those that compile one to code,
+and an AOT guard, which `compile.ts` writes as the program is built, against every library's guard.
+[Measurements](#measurements) says which library is which.
 
 <!-- claims: each bullet is held to results/latest.json by src/test/readme_measurements.test.ts -->
 
@@ -960,6 +958,7 @@ This library does either, so the comparisons pair like with like:
 | ArkType | where `new Function` is refused, or under `jitless` | otherwise, as a type is built, or ahead of time with `@ark/aot`: ArkType AOT | with the compiled, as it is imported and AOT |
 
 The claims at the top of this README state a direction, or that two are about equal, and no figure, and `src/test/readme_measurements.test.ts` holds each to the published file.
+A claim of bundle size, cold start, or memory held holds on every scenario, and a claim of speed is of a mean.
 A mean is geometric, of two libraries over the scenarios both have a figure of:
 `z.compile` hands the recursive scenario, `type_json`, back uncompiled, so compiled Zod has no figure of it.
 A scenario where either library's time is mostly the cost of the call is left out of the mean.
@@ -971,13 +970,7 @@ a gap the next run can close or turn round.
 ### What the figures are of
 
 A valid parse that returns its input allocates the same few bytes for a list of records as for one record, as the page's allocation table shows.
-It allocates more only where something makes a new value:
-
-- a copy, where an entry changed or a key is dropped
-- the string `to_lower_case` returns, whatever its case
-- the number `to_integer` gives where the engine boxes one, as past `2 ** 31 - 1` either way, the `-0` it reads before giving `0`,
-  and under `to_integer({trim: true})` a copy of a string that holds U+0085
-- a `memo_union`'s memo, when it is probed
+[`docs/benchmarks.md`](docs/benchmarks.md#reading-the-numbers) lists where it allocates more.
 
 The exact bytes of this library's bundles, per scenario and per export, are in [`src/benchmarks/sizes.json`](src/benchmarks/sizes.json), which `src/test/sizes.test.ts` keeps current.
 
@@ -991,8 +984,6 @@ Caveats:
   the few small scenarios favor it, and the page shows how each library's bundle of guards grows as scenarios are added.
 - Timings come from one machine, which the page names with its state as the run started and ended, and nothing is pinned or isolated.
   Bundle sizes are exact. Allocation is exact for the code the engine is running when it is sampled.
-  A process doesn't always settle on the same code, so a figure repeats within about a percent,
-  except for a row that settles at one of a few figures further apart.
 - Inside a tier the libraries still don't do the same work. Valibot's bundles carry what this library leaves out or makes opt-in,
   messages looked up by language, the failed value in each issue, and a Standard Schema property on every schema,
   and where this library, Valita, and ArkType return their input, Valibot, Zod, Zod Mini, and Sury return a copy of it.

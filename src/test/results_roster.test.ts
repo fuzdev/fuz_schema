@@ -5,7 +5,10 @@ import { render } from 'svelte/server';
 import type { Component } from 'svelte';
 
 import Home from '#routes/+page.svelte';
-import { to_headline_charts } from '#routes/docs/benchmarks/benchmark_headline.ts';
+import {
+	to_headline_charts,
+	to_landing_charts
+} from '#routes/docs/benchmarks/benchmark_headline.ts';
 import {
 	matrix_row_entry,
 	to_maintained_columns,
@@ -270,7 +273,7 @@ describe('each kind of file renders', () => {
 				data: {
 					benchmarks: {
 						columns,
-						charts
+						charts: to_landing_charts(results)
 					}
 				}
 			});

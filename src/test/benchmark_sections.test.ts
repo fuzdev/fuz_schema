@@ -10,17 +10,19 @@ import {
 	to_matrix_ratios,
 	type MatrixGroup
 } from '#routes/docs/benchmarks/benchmark_matrix.ts';
+import { format_bytes } from '#routes/docs/benchmarks/benchmark_format.ts';
 import { to_geomean } from '#routes/docs/benchmarks/benchmark_ratio.ts';
 import {
 	ALLOCATION_TOLERANCE,
 	HEAP_FURTHER_TOLERANCE_BYTES,
 	HEAP_TOTAL_TOLERANCE_BYTES,
-	INTERNED_MARK,
+	DISTINCT_NOTE,
 	LIB_COLORS,
 	SURVEY_ALL,
 	to_allocation_groups,
 	to_coldstart_groups,
 	to_creation_group,
+	to_further_schema_total,
 	to_harvest_sets,
 	to_heap_groups,
 	to_lib_columns,
@@ -42,11 +44,12 @@ import {
 	to_provenance_commands
 } from '#routes/docs/benchmarks/benchmark_provenance.ts';
 import { parse_benchmark_results } from '../benchmarks/results_schema.ts';
-import { has_guard, has_parse } from '../benchmarks/lib_names.ts';
+import { NO_CREATION, has_guard, has_parse } from '../benchmarks/lib_names.ts';
 import {
 	load_fixture,
 	to_allocation_figures,
 	to_coldstart_figures,
+	to_creation_figures,
 	to_coldstart_measured,
 	to_measured
 } from './results_test_helpers.ts';
@@ -594,69 +597,112 @@ describe('memory', () => {
 		const data = to_measured(results, 'allocations');
 		assert.strictEqual(
 			matrix_row_value(find_row(groups, 'allocation:invalid_bytes:list'), 'zod'),
-			to_allocation_figures(data.rows.find((row) => row.scenario === 'list')!.libs.zod)
-				.invalid_bytes
+			to_allocation_figures(data.rows.find((row) => row.scenario === 'list')!.libs.zod).invalid
+				.bytes
 		);
 	});
 
-	test('a figure of one kept definition is marked and not ranked, only where it is one', () => {
-		// no library of the fixture keeps a definition's schema, so a copy says TypeBox does,
-		// of the scenarios that aren't recursive
-		const kept = load_fixture();
-		for (const row of to_measured(kept, 'allocations').rows) {
-			if (row.scenario !== 'type_json') to_allocation_figures(row.libs.typebox).interned = true;
+	test('building a schema has no figure for a library built ahead of time, which says why', () => {
+		const results = load_fixture();
+		const groups = [...to_allocation_groups(results), to_creation_group(results)!];
+		for (const key of ['allocation:create_bytes:string', 'creation:string']) {
+			const entry = matrix_row_entry(find_row(groups, key), 'arktype_aot');
+			assert.ok(entry.kind === 'none', key);
+			assert.strictEqual(entry.why, NO_CREATION, key);
+			assert.ok(matrix_row_entry(find_row(groups, key), 'arktype').kind === 'value', key);
 		}
-		for (const row of to_measured(kept, 'heap').rows) {
-			if (row.scenario !== 'type_json') row.libs.typebox!.interned = true;
-		}
-		const groups = [
-			...to_allocation_groups(kept),
-			to_creation_group(kept)!,
-			...to_heap_groups(kept)
-		];
-		for (const key of [
-			'allocation:create_bytes:string',
-			'creation:string',
-			'heap:further:object_flat'
+		// what it allocates as it parses is a figure
+		assert.ok(
+			matrix_row_entry(find_row(groups, 'allocation:valid_bytes:string'), 'arktype_aot').kind ===
+				'value'
+		);
+		// and the groups read from distinct definitions say so
+		for (const group of [
+			groups.find((g) => g.key === 'allocation:create_bytes')!,
+			to_creation_group(results)!,
+			to_heap_groups(results).find((g) => g.key === 'heap:further')!
 		]) {
-			const entry = matrix_row_entry(find_row(groups, key), 'typebox');
-			assert.ok(entry.kind === 'value', key);
-			assert.strictEqual(entry.mark, INTERNED_MARK, key);
-			assert.ok(entry.unranked !== null, key);
-		}
-		// a recursive scenario is not kept, and what a parse allocates never is
-		for (const key of [
-			'allocation:create_bytes:type_json',
-			'heap:further:type_json',
-			'allocation:valid_bytes:string',
-			'heap:total:object_flat'
-		]) {
-			const entry = matrix_row_entry(find_row(groups, key), 'typebox');
-			assert.ok(entry.kind === 'value' && entry.mark === null && entry.unranked === null, key);
+			assert.include(group.note, DISTINCT_NOTE, group.key);
 		}
 	});
 
-	test('a figure a parse allocates is read with a percent either side, so a closer one is level', () => {
+	test('the code of each further schema is its own group, shown and not compared', () => {
+		const results = load_fixture();
+		const groups = to_heap_groups(results);
+		assert.deepEqual(
+			groups.map((group) => group.key),
+			['heap:total', 'heap:further', 'heap:further_code']
+		);
+		const code = groups[2]!;
+		assert.include(code.note, 'shown, not compared');
+		const data = to_section_data(results, 'heap')!;
+		for (const row of code.rows) {
+			assert.ok(!row.compared, row.key);
+			assert.deepStrictEqual(to_matrix_ratios(row, LIBS, null), {}, row.key);
+			const scenario = row.key.slice('heap:further_code:'.length);
+			const libs = data.rows.find((r) => r.scenario === scenario)!.libs;
+			for (const lib of LIBS) {
+				assert.strictEqual(
+					matrix_row_value(row, lib),
+					libs[lib]!.further_schema_code_bytes,
+					`${row.key} ${lib}`
+				);
+			}
+		}
+		// and the figure per further schema has it in it, with the two parts said
+		const zod = data.rows.find((r) => r.scenario === 'object_flat')!.libs.zod!;
+		const further = matrix_row_entry(find_row(groups, 'heap:further:object_flat'), 'zod');
+		assert.ok(further.kind === 'value');
+		assert.strictEqual(further.value, zod.further_schema_bytes + zod.further_schema_code_bytes);
+		assert.lengthOf(further.details, 2);
+	});
+
+	test('heap bytes are read with what their processes ranged over, and at least a percent either side', () => {
 		assert.strictEqual(ALLOCATION_TOLERANCE, 0.01);
 		const groups = to_allocation_groups(results);
-		const row = find_row(groups, 'allocation:invalid_bytes:list');
-		const entry = matrix_row_entry(row, 'zod');
+		const list = to_measured(results, 'allocations').rows.find((r) => r.scenario === 'list')!;
+		// Zod's invalid parse ranged past the percent above its median, and less below it
+		const zod = to_allocation_figures(list.libs.zod).invalid;
+		assert.isAbove(zod.max_bytes, zod.bytes * (1 + ALLOCATION_TOLERANCE));
+		assert.isAbove(zod.min_bytes, zod.bytes * (1 - ALLOCATION_TOLERANCE));
+		const entry = matrix_row_entry(find_row(groups, 'allocation:invalid_bytes:list'), 'zod');
 		assert.ok(entry.kind === 'value' && entry.spread === null);
 		assert.deepStrictEqual(entry.band, {
-			low: entry.value * (1 - ALLOCATION_TOLERANCE),
-			high: entry.value * (1 + ALLOCATION_TOLERANCE)
+			low: zod.bytes * (1 - ALLOCATION_TOLERANCE),
+			high: zod.max_bytes
 		});
-		// two figures 1.5% apart are inside the two tolerances, and two 2.5% apart are not
+		assert.deepStrictEqual(entry.details, [
+			`processes from ${format_bytes(zod.min_bytes)} to ${format_bytes(zod.max_bytes)}`
+		]);
+		// and a figure every process read alike has the percent alone
+		const valibot = to_allocation_figures(list.libs.valibot).invalid;
+		assert.strictEqual(valibot.min_bytes, valibot.max_bytes);
+		const alike = matrix_row_entry(find_row(groups, 'allocation:invalid_bytes:list'), 'valibot');
+		assert.ok(alike.kind === 'value');
+		assert.deepStrictEqual(alike.band, {
+			low: valibot.bytes * (1 - ALLOCATION_TOLERANCE),
+			high: valibot.bytes * (1 + ALLOCATION_TOLERANCE)
+		});
+		// two figures read alike in their processes are level 1.5% apart, and not 2.5% apart
+		const exact = (bytes: number) => ({ bytes, min_bytes: bytes, max_bytes: bytes });
 		for (const [factor, level] of [
 			[1.015, 'spread'],
 			[1.025, null]
 		] as const) {
-			const close = load_fixture();
-			for (const id of ['valid_bytes', 'invalid_bytes', 'create_bytes'] as const) {
+			for (const id of ['valid_bytes', 'create_bytes'] as const) {
+				const close = load_fixture();
 				const libs = to_measured(close, 'allocations').rows.find(
 					(r) => r.scenario === 'list'
 				)!.libs;
-				to_allocation_figures(libs.zod_mini)[id] = to_allocation_figures(libs.zod)[id] * factor;
+				const [from, to] = [to_allocation_figures(libs.zod), to_allocation_figures(libs.zod_mini)];
+				if (id === 'create_bytes') {
+					const created = to_creation_figures(to);
+					Object.assign(created, exact(to_creation_figures(from).bytes * factor));
+					Object.assign(to_creation_figures(from), exact(to_creation_figures(from).bytes));
+				} else {
+					from.valid = exact(from.valid.bytes);
+					to.valid = exact(from.valid.bytes * factor);
+				}
 				const ratios = to_matrix_ratios(
 					find_row(to_allocation_groups(close), `allocation:${id}:list`),
 					LIBS,
@@ -664,6 +710,22 @@ describe('memory', () => {
 				);
 				assert.strictEqual(ratios.zod_mini!.level, level, `${id} ${factor}`);
 			}
+		}
+		// past the percent, a figure is level with one inside what its processes ranged over
+		for (const [factor, level] of [
+			[1.035, 'spread'],
+			[1.05, null]
+		] as const) {
+			const close = load_fixture();
+			const libs = to_measured(close, 'allocations').rows.find((r) => r.scenario === 'list')!.libs;
+			const [from, to] = [to_allocation_figures(libs.zod), to_allocation_figures(libs.zod_mini)];
+			to.invalid = exact(from.invalid.bytes * factor);
+			const ratios = to_matrix_ratios(
+				find_row(to_allocation_groups(close), 'allocation:invalid_bytes:list'),
+				LIBS,
+				'zod'
+			);
+			assert.strictEqual(ratios.zod_mini!.level, level, `invalid ${factor}`);
 		}
 		// a zero has no band to reach another figure with, and is not ranked
 		const zero = matrix_row_entry(find_row(groups, 'allocation:valid_bytes:list'), 'typebox');
@@ -686,8 +748,8 @@ describe('memory', () => {
 		const further = matrix_row_entry(find_row(groups, `heap:further:${scenario}`), 'zod');
 		assert.ok(further.kind === 'value');
 		assert.deepStrictEqual(further.band, {
-			low: libs.zod!.further_schema_bytes - 2,
-			high: libs.zod!.further_schema_bytes + 2
+			low: to_further_schema_total(libs.zod!) - 2,
+			high: to_further_schema_total(libs.zod!) + 2
 		});
 		// totals under two kilobytes apart are level, and further schemas under four bytes apart
 		for (const [gap_total, gap_further, level] of [
@@ -712,6 +774,7 @@ describe('memory', () => {
 		// a band never starts under zero
 		const small = load_fixture();
 		to_measured(small, 'heap').rows[0]!.libs.zod!.further_schema_bytes = 1;
+		to_measured(small, 'heap').rows[0]!.libs.zod!.further_schema_code_bytes = 0;
 		const entry = matrix_row_entry(
 			find_row(to_heap_groups(small), `heap:further:${scenario}`),
 			'zod'
@@ -720,15 +783,38 @@ describe('memory', () => {
 		assert.deepStrictEqual(entry.band, { low: 0, high: 3 });
 	});
 
-	test('the time to build a schema is shown and not compared: it is one timing', () => {
+	test('the time to build a schema is compared by the spreads of its processes, as a time of passes is', () => {
 		const group = to_creation_group(results)!;
-		assert.include(group.note, 'shown, not compared');
+		assert.include(group.note, 'the median of 3 processes');
 		for (const row of group.rows) {
-			assert.ok(!row.compared, row.key);
+			assert.ok(row.compared, row.key);
 			assert.ok(
-				LIBS.filter(has_parse).every((lib) => matrix_row_value(row, lib) !== null),
+				// a library built ahead of time builds none as the program runs
+				LIBS.filter(has_parse).every(
+					(lib) => (matrix_row_value(row, lib) !== null) === (lib !== 'arktype_aot')
+				),
 				row.key
 			);
+		}
+		const row = find_row([group], 'creation:list');
+		const figures = to_creation_figures(
+			to_allocation_figures(
+				to_measured(results, 'allocations').rows.find((r) => r.scenario === 'list')!.libs.zod
+			)
+		);
+		const entry = matrix_row_entry(row, 'zod');
+		assert.ok(entry.kind === 'value');
+		assert.strictEqual(entry.spread, figures.spread);
+		assert.deepStrictEqual(entry.band, { low: figures.min_ns, high: figures.max_ns });
+		assert.ok(Object.keys(to_matrix_ratios(row, LIBS, 'zod')).length > 0);
+		// a file of one process has no measure of what a time ranges over: shown, not compared
+		const one = load_fixture();
+		const data = to_measured(one, 'allocations');
+		data.processes = 1;
+		const of_one = to_creation_group(one)!;
+		assert.include(of_one.note, 'shown, not compared');
+		for (const row of of_one.rows) {
+			assert.ok(!row.compared, row.key);
 			assert.deepStrictEqual(to_matrix_ratios(row, LIBS, null), {}, row.key);
 			assert.deepStrictEqual(to_matrix_ratios(row, LIBS, 'zod'), {}, row.key);
 		}
@@ -1087,7 +1173,11 @@ describe("the fixture's invented figures of this library compiled", () => {
 		}
 		for (const row of to_measured(fixture, 'allocations').rows) {
 			const [ours, compiled] = of(row.libs).map(to_allocation_figures);
-			assert.isAbove(compiled!.create_bytes, ours!.create_bytes, row.scenario);
+			assert.isAbove(
+				to_creation_figures(compiled!).bytes,
+				to_creation_figures(ours!).bytes,
+				row.scenario
+			);
 		}
 	});
 	test('costs the checker more than the interpreter', () => {

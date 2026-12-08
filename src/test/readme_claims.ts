@@ -32,9 +32,9 @@
  * its tables with. Two times of a row differ when the gap is more than their
  * two spreads together and neither is at the call floor. Two geometric means
  * differ when their bands don't overlap, a mean's band running from the mean
- * of its rows' fastest passes to the mean of their slowest. Heap bytes a parse
- * allocates and bytes retained are compared with the tolerance the page gives
- * each. Bundle bytes and instantiations are exact, and compared as they are.
+ * of its rows' fastest passes to the mean of their slowest. Bytes retained
+ * are compared with the tolerance the page gives them. Bundle bytes and
+ * instantiations are exact, and compared as they are.
  *
  * A close call is not given a direction. Two libraries whose geometric means
  * are within `README_CLAIMS_ABOUT_EQUAL` of each other are called about

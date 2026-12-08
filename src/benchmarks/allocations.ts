@@ -3,9 +3,9 @@
  * and per schema creation, plus warm creation time. See `measure.ts` for the
  * method and its limits.
  *
- * **A library is two processes.** This script starts itself again for each
- * library, under `ALLOCATION_NODE_FLAGS`, twice, and each process imports that
- * library's scenario module and no other. In one process of every library,
+ * **A library is two processes a pass.** This script starts itself again for
+ * each library, under `ALLOCATION_NODE_FLAGS`, twice, and each process imports
+ * that library's scenario module and no other. In one process of every library,
  * Valibot's and Zod's `app` rows read a couple of kilobytes more than in a
  * process of their own, which loads no other library. Every scenario asked
  * for is measured in its library's process, in order, so a row's library code
@@ -14,18 +14,34 @@
  * order: the bytes of a parse are read from the first, and creation from the
  * second.
  *
- * **Creation pays every compile.** A row's creation builds the scenario's
- * schema from its one definition again and again, and a library that makes
- * code per schema would read a compile after the first as V8's compilation
- * cache hands it back. The second process runs under
- * `NO_COMPILATION_CACHE_FLAG`, so every build compiles, as an app's distinct
- * schemas do. The first runs without it: a parse compiles nothing past its
+ * **The whole is repeated in passes.** Which code the engine runs is settled
+ * per process, not always the same way, so a row can read at one of a few
+ * figures, each process at one of them. A pass starts every library's two
+ * processes, `--processes` passes in all, and a figure is the median of its
+ * passes beside the least and the most, as a timing's passes are pooled: the
+ * range is what the figure was seen to move by. A library's processes are
+ * spread through the run, so what the machine did for a while lands on one of
+ * them and not on all.
+ *
+ * **Creation builds a definition of its own each time.** A row's creation
+ * calls the scenario's factory by index, of the library's module in
+ * `libs/distinct/`, with the next index each call, so no two builds are of
+ * one definition, as no two schemas of an app are, see `distinct.ts` for what
+ * that is and is not. A library that keeps the schema of a definition then
+ * builds one each call and keeps each, so its process grows as it is
+ * measured. A scenario with no object, `DISTINCT_UNVARIED`, builds its one
+ * definition again and again. The second process runs under
+ * `NO_COMPILATION_CACHE_FLAG` too, so a library that makes code per schema
+ * compiles every build where two definitions give it one text, as those
+ * scenarios' do. The first runs without it: a parse compiles nothing past its
  * warming, and the flag moved Zod's bytes a parse by up to about one percent,
  * which no figure of a parse is to carry. Each reads the figures of the other
  * too, and they are dropped, so neither process's history differs from the
- * other's but by the flag. A library that keeps the
- * schema of a definition and hands it back, which no flag turns off, is
- * marked instead, see `INTERNING_LIBS`.
+ * other's but by the flag.
+ *
+ * **A library built ahead of time has no creation.** Its schemas are made as
+ * the program is built and as its module loads, which a cold start pays, and
+ * a running program builds none: its creation cells say so, `NO_CREATION`.
  *
  * **A library with no parse has no row.** `fuz_schema_aot` writes a guard
  * and no parse, and is started in no process: its cells say so.
@@ -45,20 +61,18 @@ import {
 	meta,
 	parse_args,
 	s,
+	to_count_arg,
 	write_benchmark_data
 } from './args.ts';
+import { LIB_NAMES, NO_CREATION, NO_PARSE, has_parse, type LibName } from './lib_names.ts';
 import {
-	INTERNED_MARK,
-	INTERNING_LIBS,
-	LIB_NAMES,
-	NO_PARSE,
-	format_interned_figure,
-	has_parse,
-	type LibName
-} from './lib_names.ts';
-import { build_libs, to_lib_module_url } from './built_libs.ts';
+	build_libs,
+	is_built_lib,
+	to_distinct_source_url,
+	to_lib_module_url
+} from './built_libs.ts';
+import { DISTINCT_UNVARIED, type DistinctModule } from './distinct.ts';
 import { SCENARIOS, type ScenarioModule } from './scenarios.ts';
-import { is_scenario_schema_kept, type ScenarioSchemaModule } from './scenario_schemas.ts';
 import { COMPARED_LIB_PACKAGES, format_benchmark_header } from './machine.ts';
 import {
 	ALLOCATION_NODE_FLAGS,
@@ -78,6 +92,11 @@ const Args = s.object({
 		description: 'scenario names to run, defaulting to all'
 	}),
 	lib: meta(s.optional(LibNamesArg), { description: 'library names to run, defaulting to all' }),
+	processes: meta(to_count_arg(3), {
+		description:
+			"fresh processes each library's figures are read in, for a parse and again for " +
+			'creation, a figure the median of theirs'
+	}),
 	child: meta(s.optional(s.one_of(['parse', 'create'])), {
 		description:
 			'measure the bytes of a parse, or creation, of the one library `--lib` names and print ' +
@@ -99,10 +118,9 @@ interface AllocationRow {
 	lib: LibName;
 	valid_bytes: number;
 	invalid_bytes: number;
-	create_bytes: number;
-	create_ns: number;
-	/** Whether the library hands back the schema it built before, `is_scenario_schema_kept`. */
-	kept: boolean;
+	/** Heap bytes building a schema allocates, or null for a library that builds none as it runs. */
+	create_bytes: number | null;
+	create_ns: number | null;
 }
 
 // every scenario asked for, in this process's one library, every figure read
@@ -110,8 +128,13 @@ interface AllocationRow {
 const measure_lib = async (lib: LibName): Promise<Array<AllocationRow>> => {
 	const module: ScenarioModule = await import(to_lib_module_url(lib, 'scenarios'));
 	const rows: Array<AllocationRow> = [];
-	// the factories measured, a row each, timed once every row's bytes are read
-	const factories: Array<() => unknown> = [];
+	// a library built ahead of time builds no schema as the program runs
+	const distinct: DistinctModule | null = is_built_lib(lib)
+		? null
+		: await import(to_distinct_source_url(lib));
+	// what builds a schema, a row each, timed once every row's bytes are read: the
+	// scenario's factory by index, given the next index each call
+	const creates: Array<(() => unknown) | null> = [];
 	for (const scenario of scenarios) {
 		const factory = module[`scenario_${scenario.name}`];
 		const run = factory();
@@ -121,30 +144,27 @@ const measure_lib = async (lib: LibName): Promise<Array<AllocationRow>> => {
 			run(valid);
 			run(invalid);
 		}
-		for (let i = 0; i < 50; i++) factory();
+		let create: (() => unknown) | null = null;
+		if (distinct) {
+			const by_index = distinct[`distinct_${scenario.name}`];
+			let next = 0;
+			create = () => by_index(next++);
+			for (let i = 0; i < 50; i++) create();
+		}
 		rows.push({
 			scenario: scenario.name,
 			lib,
 			valid_bytes: measure_bytes(() => run(valid)),
 			invalid_bytes: measure_bytes(() => run(invalid)),
-			create_bytes: measure_bytes(factory),
-			create_ns: 0,
-			kept: false
+			create_bytes: create && measure_bytes(create),
+			create_ns: create && 0
 		});
-		factories.push(factory);
+		creates.push(create);
 	}
 	// Timed after every row's bytes, so the calls a timing makes are in no row's
 	// history when its bytes are read.
-	for (const [i, factory] of factories.entries()) {
-		rows[i]!.create_ns = measure_ms(factory) * 1e6;
-	}
-	// asked of the library's builders once nothing more is measured, and only of
-	// a library that may keep a definition's schema, as building one is no row's
-	if (INTERNING_LIBS.includes(lib)) {
-		const schemas: ScenarioSchemaModule = await import(to_lib_module_url(lib, 'schemas'));
-		for (const [i, scenario] of scenarios.entries()) {
-			rows[i]!.kept = is_scenario_schema_kept(schemas, scenario);
-		}
+	for (const [i, create] of creates.entries()) {
+		if (create) rows[i]!.create_ns = measure_ms(create) * 1e6;
 	}
 	return rows;
 };
@@ -164,14 +184,17 @@ if (args.child) {
 	console.log(format_benchmark_header([...COMPARED_LIB_PACKAGES, 'rolldown']));
 	// imported here, as the processes it starts measure in this module and load none of it
 	const { start_child, to_child_env } = await import('./child.ts');
+	const { format_spread, to_pooled_timing } = await import('./timing_passes.ts');
 	// a built library's modules, before the processes that import them
 	await build_libs();
 	const script = fileURLToPath(import.meta.url);
 	const scenario_args = scenarios.flatMap((scenario) => ['--scenario', scenario.name]);
-	const measured: Array<AllocationRow> = [];
+	// each pass of processes, by library, a row a scenario of every figure
+	const passes: Map<LibName, Array<Array<AllocationRow>>> = new Map();
 	const measure_part = async (
 		lib: LibName,
-		part: 'parse' | 'create'
+		part: 'parse' | 'create',
+		pass: number
 	): Promise<Array<AllocationRow>> => {
 		const start = (): Promise<unknown> =>
 			start_child(script, {
@@ -181,7 +204,7 @@ if (args.child) {
 				],
 				args: ['--child', part, '--lib', lib, ...scenario_args],
 				env: to_child_env(process.env),
-				label: `allocations, ${lib}, ${part}`
+				label: `allocations, ${lib}, ${part}, pass ${pass + 1} of ${args.processes}`
 			});
 		// A process now and then has bytes that never settle, as Zod's invalid
 		// `strict_nested` parse can read at several levels in one process, or a
@@ -197,50 +220,107 @@ if (args.child) {
 			return start();
 		})) as Array<AllocationRow>;
 	};
-	// each process reads every figure, and only its part's are kept
-	for (const lib of libs) {
-		if (!has_parse(lib)) continue;
-		const parsed = await measure_part(lib, 'parse');
-		const created = await measure_part(lib, 'create');
-		measured.push(
-			...parsed.map((row, i) => {
-				const { create_bytes, create_ns, kept } = created[i]!;
-				return { ...row, create_bytes, create_ns, kept };
-			})
-		);
+	// a pass starts every library once, so a library's processes are spread through the
+	// run; each process reads every figure, and only its part's are kept
+	for (let pass = 0; pass < args.processes; pass++) {
+		for (const lib of libs) {
+			if (!has_parse(lib)) continue;
+			const parsed = await measure_part(lib, 'parse', pass);
+			const created = await measure_part(lib, 'create', pass);
+			const of_lib = passes.get(lib) ?? [];
+			of_lib.push(
+				parsed.map((row, i) => {
+					const { create_bytes, create_ns } = created[i]!;
+					return { ...row, create_bytes, create_ns };
+				})
+			);
+			passes.set(lib, of_lib);
+		}
 	}
+
+	/** A figure of every pass: the median, the least, and the most, with the spread. */
+	interface Pooled {
+		median: number;
+		min: number;
+		max: number;
+		/** Half the range as a share of the median, `NaN` of one pass or a median of zero. */
+		spread: number;
+	}
+	const pool = (values: Array<number>): Pooled => {
+		const { median, spread } = to_pooled_timing(values);
+		const min = Math.min(...values);
+		const max = Math.max(...values);
+		// a range of nothing is no spread, whatever the median
+		return { median, min, max, spread: values.length > 1 && min === max ? 0 : spread };
+	};
+	// the figures of a row of a library, or null for one that has no figure of it
+	const to_pooled = (
+		lib: LibName,
+		scenario: string,
+		figure: 'valid_bytes' | 'invalid_bytes' | 'create_bytes' | 'create_ns'
+	): Pooled | null => {
+		const values = passes
+			.get(lib)!
+			.map((rows) => rows.find((row) => row.scenario === scenario)![figure]);
+		return values.some((value) => value === null) ? null : pool(values as Array<number>);
+	};
+	// as the timing tables print a spread; a median of zero that a process read past has no
+	// share of it to spread by, so the most is printed
+	const format_pooled_spread = (pooled: Pooled | null): string =>
+		pooled === null
+			? '-'
+			: !Number.isNaN(pooled.spread) || pooled.max === pooled.min
+				? format_spread(pooled.spread)
+				: `to ${format_bytes(pooled.max)}`;
+
 	const rows: Array<Array<string>> = [
-		['scenario', 'lib', 'valid B/parse', 'invalid B/parse', 'create B', 'create ns']
+		[
+			'scenario',
+			'lib',
+			'valid B/parse',
+			'spread',
+			'invalid B/parse',
+			'spread',
+			'create B',
+			'spread',
+			'create ns',
+			'spread'
+		]
 	];
 	for (const scenario of scenarios) {
 		for (const lib of libs) {
 			if (!has_parse(lib)) {
-				rows.push([scenario.name, lib, '-', '-', '-', '-']);
+				rows.push([scenario.name, lib, '-', '-', '-', '-', '-', '-', '-', '-']);
 				continue;
 			}
-			const row = measured.find((r) => r.scenario === scenario.name && r.lib === lib)!;
-			rows.push([
-				scenario.name,
-				lib,
-				format_bytes(row.valid_bytes),
-				format_bytes(row.invalid_bytes),
-				format_interned_figure(lib, format_bytes(row.create_bytes), row.kept),
-				format_interned_figure(lib, format_number(row.create_ns), row.kept)
-			]);
+			const cells = (
+				['valid_bytes', 'invalid_bytes', 'create_bytes', 'create_ns'] as const
+			).flatMap((figure) => {
+				const pooled = to_pooled(lib, scenario.name, figure);
+				return [
+					pooled === null
+						? '-'
+						: figure === 'create_ns'
+							? format_number(pooled.median)
+							: format_bytes(pooled.median),
+					format_pooled_spread(pooled)
+				];
+			});
+			rows.push([scenario.name, lib, ...cells]);
 		}
 	}
 	console.log(
-		'\nallocations: heap bytes per call, and warm creation time, each library in a process of its own\n'
+		'\nallocations: heap bytes per call, and warm creation time, each library in a process of its own,\n' +
+			`the median of ${args.processes} ${args.processes === 1 ? 'pass' : 'passes'}, and its spread, half of what they range over\n`
 	);
 	console.log(format_table(rows, 2));
 	console.log(
-		"\n`create` builds a scenario's schema from its one definition again and again, each process under\n" +
-			`${NO_COMPILATION_CACHE_FLAG}, so a library that makes code pays every compile, as an app's distinct\n` +
-			'schemas do. A library that keeps the schema of a definition and hands it back for the same one\n' +
-			'reads far lower there than for distinct ones' +
-			(measured.some((row) => row.kept)
-				? `, and its figures are\nmarked ${INTERNED_MARK}, where ${INTERNING_LIBS.join(', ')} hands back the schema it built before.`
-				: '.')
+		"\n`create` builds a scenario's schema with one more optional key, named for the call, so each\n" +
+			`is a definition of its own, as an app's schemas are, each process under ${NO_COMPILATION_CACHE_FLAG}.\n` +
+			`${DISTINCT_UNVARIED.join(' and ')} have no object to add a key to, and build one definition again and again.` +
+			(libs.some((lib) => has_parse(lib) && is_built_lib(lib))
+				? `\nA library built ahead of time has no figure, \`-\`: ${NO_CREATION}.`
+				: '')
 	);
 
 	if (libs.some((lib) => !has_parse(lib))) {
@@ -251,21 +331,35 @@ if (args.child) {
 
 	if (args.data !== undefined) {
 		// what the table above was printed from, unformatted
+		const to_bytes = (pooled: Pooled): { bytes: number; min_bytes: number; max_bytes: number } => ({
+			bytes: pooled.median,
+			min_bytes: pooled.min,
+			max_bytes: pooled.max
+		});
 		write_benchmark_data(args.data, 'allocations', {
+			processes: args.processes,
 			rows: scenarios.map((scenario) => ({
 				scenario: scenario.name,
 				libs: Object.fromEntries(
 					libs.map((lib) => {
 						if (!has_parse(lib)) return [lib, { none: 'no_equivalent' as const, why: NO_PARSE }];
-						const row = measured.find((r) => r.scenario === scenario.name && r.lib === lib)!;
+						const create_bytes = to_pooled(lib, scenario.name, 'create_bytes');
+						const create_ns = to_pooled(lib, scenario.name, 'create_ns');
 						return [
 							lib,
 							{
-								valid_bytes: row.valid_bytes,
-								invalid_bytes: row.invalid_bytes,
-								create_bytes: row.create_bytes,
-								create_ns: row.create_ns,
-								interned: row.kept && INTERNING_LIBS.includes(lib)
+								valid: to_bytes(to_pooled(lib, scenario.name, 'valid_bytes')!),
+								invalid: to_bytes(to_pooled(lib, scenario.name, 'invalid_bytes')!),
+								create:
+									create_bytes === null || create_ns === null
+										? { none: 'no_equivalent' as const, why: NO_CREATION }
+										: {
+												...to_bytes(create_bytes),
+												ns: create_ns.median,
+												min_ns: create_ns.min,
+												max_ns: create_ns.max,
+												spread: args.processes === 1 ? null : create_ns.spread
+											}
 							}
 						];
 					})

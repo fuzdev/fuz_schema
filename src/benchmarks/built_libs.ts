@@ -27,7 +27,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import type { LibName } from './lib_names.ts';
-import type { ScenarioModule } from './scenarios.ts';
+import type { Scenario, ScenarioModule } from './scenarios.ts';
 import type { ScenarioSchemaModule } from './scenario_schemas.ts';
 
 /** A library's two modules: its scenario factories, and its schemas as builders. */
@@ -79,6 +79,14 @@ export const to_lib_source_path = (lib: string, kind: LibModuleKind): string =>
 	fileURLToPath(
 		new URL(kind === 'scenarios' ? `./libs/${lib}.ts` : `./libs/schemas/${lib}.ts`, import.meta.url)
 	);
+
+/** Where a library's written module of distinct definitions is, in `libs/distinct/`. */
+export const to_distinct_source_path = (lib: string): string =>
+	fileURLToPath(new URL(`./libs/distinct/${lib}.ts`, import.meta.url));
+
+/** The same as a URL, for an `import()`, of a library that is written and not built. */
+export const to_distinct_source_url = (lib: string): string =>
+	pathToFileURL(to_distinct_source_path(lib)).href;
 
 /**
  * Where the module of a library a process imports is: the written one, or for
@@ -210,6 +218,143 @@ const load_guard_source_plugin = async (): Promise<any> => {
 			guards.get(id) ??
 			(id === scenarios_path ? scenarios_text : id === schemas_path ? schemas_text : null)
 	};
+};
+
+/** The key a factory of `libs/distinct/arktype.ts` adds, as its text writes it. */
+const ARKTYPE_DISTINCT_KEY = "[`v${i}?` as 'v?']";
+
+/**
+ * A module of `count` definitions of one scenario written out, from the text
+ * of ArkType's factory of it by index, for `@ark/aot` to compile ahead of
+ * time: the build step reads a definition from the text, so one whose key is
+ * computed as the program runs is not one it can write. The module is the
+ * source's with the factory in place of every factory: each index's
+ * definition as its own text, built as the module loads, and a factory that
+ * hands the one of an index back.
+ *
+ * @param source - the text of `libs/distinct/arktype.ts`
+ * @throws Error when the text has no factory of the scenario, or one written another way
+ */
+export const to_arktype_distinct_source = (
+	source: string,
+	scenario: string,
+	count: number
+): string => {
+	const lines = source.split('\n');
+	const out: Array<string> = [];
+	let found = false;
+	for (let at = 0; at < lines.length; at++) {
+		const line = lines[at]!;
+		const match = /^export const distinct_(\w+) = (.*)$/.exec(line);
+		if (!match) {
+			out.push(line);
+			continue;
+		}
+		// a factory's statement ends at the brace that closes its block, or where it has
+		// none at the first line that ends it
+		const block = line.endsWith('=> {');
+		let end = at;
+		while (block ? lines[end] !== '};' : !lines[end]!.endsWith(';')) {
+			if (++end === lines.length) throw new Error(`distinct_${match[1]} has no end`);
+		}
+		if (match[1] === scenario) {
+			found = true;
+			const text = [match[2]!, ...lines.slice(at + 1, end + 1)].join('\n').replace(/;$/, '');
+			out.push('const made: Array<ScenarioRunner> = [');
+			for (let i = 0; i < count; i++) {
+				out.push(
+					`(${text.replace('(i: number)', '()').replaceAll(ARKTYPE_DISTINCT_KEY, `'v${i}?'`)})(),`
+				);
+			}
+			out.push('];');
+			out.push(`export const distinct_${scenario} = (i: number): ScenarioRunner => made[i]!;`);
+		}
+		at = end;
+	}
+	if (!found) throw new Error(`libs/distinct/arktype.ts has no distinct_${scenario}`);
+	const text = out.join('\n');
+	if (text.includes('${i}')) {
+		throw new Error(`distinct_${scenario} of ArkType reads its index where no key is written`);
+	}
+	return text;
+};
+
+const DISTINCT_GUARD_ID = '\0fuz_schema_aot:distinct:';
+
+// The build step of `fuz_schema_aot` for distinct definitions: this library's module
+// of them loaded as `count` written guards of one scenario, each of the schema
+// its builder gives for an index, and a factory that hands the one of an index back.
+const load_distinct_guard_source_plugin = async (
+	scenario: Pick<Scenario, 'name' | 'many_schemas'>,
+	count: number
+): Promise<any> => {
+	const { to_guard_source } = await import('../lib/compile.ts');
+	const schemas: Record<string, (i: number) => any> = await import('./libs/distinct/fuz_schema.ts');
+	const library = fileURLToPath(new URL('../lib/schema.ts', import.meta.url));
+	const build = schemas[`distinct_schema_${scenario.name}`]!;
+	const guards: Map<string, string> = new Map();
+	const imports: Array<string> = [];
+	const add_guard = (name: string, schema: unknown): string => {
+		const binding = `guard_${name}`;
+		guards.set(DISTINCT_GUARD_ID + name, to_guard_source(schema as any, 'guard', library));
+		imports.push(
+			`import { guard as ${binding} } from ${JSON.stringify(DISTINCT_GUARD_ID + name)};`
+		);
+		return binding;
+	};
+	const made: Array<string> = [];
+	for (let i = 0; i < count; i++) {
+		const schema = build(i);
+		made.push(
+			scenario.many_schemas
+				? `{${Object.keys(schema)
+						.map((key) => `${JSON.stringify(key)}: ${add_guard(`${i}_${key}`, schema[key])}`)
+						.join(', ')}}`
+				: add_guard(String(i), schema)
+		);
+	}
+	const text =
+		[
+			...imports,
+			`const made = [${made.join(', ')}];`,
+			scenario.many_schemas
+				? // every schema checks its own key, whatever the others gave, as the library's runner does
+					`export const distinct_${scenario.name} = (i) => {\nconst guards = made[i];\n` +
+						'return (value) => {\nlet ok = true;\nfor (const key in guards) ok = guards[key](value[key]) && ok;\nreturn ok;\n};\n};'
+				: `export const distinct_${scenario.name} = (i) => made[i];`
+		].join('\n') + '\n';
+	const path = to_distinct_source_path('fuz_schema');
+	return {
+		name: 'fuz_schema_aot_distinct',
+		resolveId: (id: string) => (guards.has(id) ? id : null),
+		load: (id: string) => guards.get(id) ?? (id === path ? text : null)
+	};
+};
+
+/**
+ * The plugins a bundle of one scenario's factory by index is built with, from
+ * the module of `libs/distinct/` of the library, or of the one a built
+ * library is built from. A written library needs none. A built library's
+ * definitions are written as it is built, so its plugins load that module as
+ * one of `count` of them, each index's written out: nothing varies one as the
+ * program runs, and a process that holds a count of them is built for that
+ * count.
+ *
+ * @param count - how many definitions a built library's module holds
+ */
+export const load_distinct_plugins = async (
+	lib: string,
+	scenario: Pick<Scenario, 'name' | 'many_schemas'>,
+	count: number
+): Promise<Array<any>> => {
+	if (lib === 'fuz_schema_aot') return [await load_distinct_guard_source_plugin(scenario, count)];
+	if (lib !== 'arktype_aot') return [];
+	const path = to_distinct_source_path('arktype');
+	const text = to_arktype_distinct_source(readFileSync(path, 'utf8'), scenario.name, count);
+	return [
+		{ name: 'arktype_aot_distinct', load: (id: string) => (id === path ? text : null) },
+		...(await load_build_plugins(lib))
+	];
 };
 
 /**

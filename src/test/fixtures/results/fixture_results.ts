@@ -8,9 +8,10 @@
  * It has one of every kind of cell a page must draw: a row `zod_compiled`
  * has no figure of, a survey shape a library can't express and an input one
  * answers otherwise, a row at the call floor, a spread wide enough that a gap
- * is inside it, and two libraries whose means are inside each other's bands.
- * No figure of it is of a definition's schema kept and handed back, so a test
- * that draws such a figure marks a copy.
+ * is inside it, two libraries whose means are inside each other's bands,
+ * heap bytes every process read alike and heap bytes that range over a few
+ * levels, and a library built ahead of time, with no figure of building a
+ * schema.
  *
  * `fuz_schema_compiled` is this library in its compiled mode, with factors
  * that run the way the mode does: a bigger bundle than the interpreter's, a
@@ -38,6 +39,7 @@
 
 import {
 	LIB_NAMES,
+	NO_CREATION,
 	NO_GUARD,
 	NO_PARSE,
 	has_guard,
@@ -522,7 +524,29 @@ const create_harvest = (): BenchmarkData['harvest'] => {
 	};
 };
 
+/** How many processes the fixture's allocation figures are taken to be read in. */
+const ALLOCATION_PROCESSES = 3;
+
+/**
+ * Heap bytes read alike in every process, or over a range: a share of the
+ * figure below it and another above it, as a row the engine settles at one of
+ * a few levels reads.
+ */
+const to_allocated = (
+	bytes: number,
+	below = 0,
+	above = 0
+): { bytes: number; min_bytes: number; max_bytes: number } => ({
+	bytes,
+	min_bytes: Math.round(bytes * (1 - below)),
+	max_bytes: Math.round(bytes * (1 + above))
+});
+
+/** The spread of the time to build a schema, half of what its processes range over. */
+const CREATION_SPREAD = 0.04;
+
 const create_allocations = (): BenchmarkData['allocations'] => ({
+	processes: ALLOCATION_PROCESSES,
 	rows: SCENARIOS.map((scenario) => ({
 		scenario: scenario.name,
 		libs: to_libs((lib) => {
@@ -531,24 +555,43 @@ const create_allocations = (): BenchmarkData['allocations'] => ({
 			// interpreter does, as that parse is the interpreter's, and less than it on a
 			// valid one. Building its schema allocates more, the compile.
 			const parsed_as = lib === 'fuz_schema_compiled' ? 'fuz_schema' : lib;
-			return {
+			const valid_bytes =
 				// a check builds nothing, this library returns its input, and compiled Zod and
 				// Valita are each taken to allocate less than it does on one scenario
-				valid_bytes:
-					parsed_as === 'typebox'
-						? 0
-						: lib === 'fuz_schema_compiled'
-							? Math.floor(scenario.ns / 25)
-							: (parsed_as === 'zod_compiled' && scenario.name === 'object_flat') ||
-								  (parsed_as === 'valita' && scenario.name === 'string')
-								? Math.round(scenario.ns / 20)
-								: Math.round(
-										(scenario.ns / 10) * (parsed_as === 'fuz_schema' ? 1 : VALID[parsed_as] * 3)
-									),
-				invalid_bytes: parsed_as === 'typebox' ? 0 : Math.round(scenario.ns * INVALID[parsed_as]),
-				create_bytes: Math.round(scenario.bytes * HELD[lib]),
-				create_ns: round(scenario.bytes * HELD[lib] * 0.15),
-				interned: false
+				parsed_as === 'typebox'
+					? 0
+					: lib === 'fuz_schema_compiled'
+						? Math.floor(scenario.ns / 25)
+						: (parsed_as === 'zod_compiled' && scenario.name === 'object_flat') ||
+							  (parsed_as === 'valita' && scenario.name === 'string')
+							? Math.round(scenario.ns / 20)
+							: Math.round(
+									(scenario.ns / 10) * (parsed_as === 'fuz_schema' ? 1 : VALID[parsed_as] * 3)
+								);
+			const invalid_bytes =
+				parsed_as === 'typebox' ? 0 : Math.round(scenario.ns * INVALID[parsed_as]);
+			const create_ns = round(scenario.bytes * HELD[lib] * 0.15);
+			return {
+				valid: to_allocated(valid_bytes),
+				// Zod's invalid parse is taken to settle at one of a few levels, a process at each,
+				// and Valibot's `app` at a couple of kilobytes more in one process
+				invalid:
+					parsed_as === 'zod'
+						? to_allocated(invalid_bytes, 0.005, 0.03)
+						: parsed_as === 'valibot' && scenario.name === 'app'
+							? to_allocated(invalid_bytes, 0, 2000 / invalid_bytes)
+							: to_allocated(invalid_bytes),
+				// a library built ahead of time builds no schema as the program runs
+				create:
+					lib === 'arktype_aot'
+						? { none: 'no_equivalent' as const, why: NO_CREATION }
+						: {
+								...to_allocated(Math.round(scenario.bytes * HELD[lib])),
+								ns: create_ns,
+								min_ns: round(create_ns * (1 - CREATION_SPREAD)),
+								max_ns: round(create_ns * (1 + CREATION_SPREAD)),
+								spread: CREATION_SPREAD
+							}
 			};
 		})
 	}))
@@ -705,7 +748,11 @@ const create_heap = (): BenchmarkData['heap'] => ({
 				external_bytes: 0,
 				total_bytes: heap_bytes + code_bytes,
 				further_schema_bytes: Math.round(scenario.bytes * HELD[lib] * 0.9),
-				interned: false
+				// a library that interprets holds next to none for a further schema
+				further_schema_code_bytes:
+					RESULTS_LIB_INFO[lib].tier === 'interpreted'
+						? 24
+						: Math.round(scenario.bytes * HELD[lib] * 0.3)
 			};
 		})
 	}))

@@ -16,6 +16,15 @@
 	library_context.set(() => library);
 </script>
 
-<Docs {tomes}>
+<!-- the menu at the viewport's left edge and the page filling the rest, so one that wants
+	the width has it: a page's own content keeps its measure, at the page's left -->
+<Docs {tomes} layout="flush">
 	{@render children()}
 </Docs>
+
+<style>
+	/* `body` outweighs the rule of `Docs` that sets the page's width */
+	:global(body .docs-shell.app-shell) {
+		--docs_content_max_width: none;
+	}
+</style>

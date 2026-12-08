@@ -203,6 +203,10 @@ dev server.
   - `libs/schemas/`, `scenario_schemas.ts` - the scenarios again as builders,
     with each library's guard, parse, and count of issues, which of the
     bundles only a guard's reaches
+  - `libs/distinct/`, `distinct.ts` - the scenarios once more as factories
+    that take an index, each call a definition of its own, which creation
+    and retained heap per further schema are read from, see
+    `docs/benchmarks.md` § Distinct definitions
   - `built_libs.ts` - the libraries a build step makes of another's modules,
     as `arktype_aot` is of ArkType's by `@ark/aot` and `fuz_schema_aot` of
     this library's by `to_guard_source`, a guard and no parse, built under

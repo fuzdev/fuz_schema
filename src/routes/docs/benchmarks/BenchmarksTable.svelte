@@ -103,10 +103,7 @@
 	const to_title = (entry: MatrixEntry): string | undefined => {
 		const lines =
 			entry.kind === 'value'
-				? [
-						...(entry.mark ? [entry.mark.title] : entry.unranked ? [entry.unranked] : []),
-						...entry.details
-					]
+				? [...(entry.unranked ? [entry.unranked] : []), ...entry.details]
 				: entry.why === null
 					? []
 					: [entry.why];
@@ -204,17 +201,26 @@
 									>
 										{#if entry.kind === 'value'}
 											{format_matrix_entry(entry, row.unit)}
-											{#if entry.spread !== null && entry.text === null}
-												<small class="text_70">±{format_percent(entry.spread)}</small>
-											{:else if entry.band !== null && row.kind === 'summary'}
+											{#if entry.band !== null &&
+												row.kind === 'summary' &&
+												!(entry.spread !== null && entry.text === null)
+											}
 												<small class="text_70">
 													{format_matrix_value(entry.band.low, row.unit)} to
 													{format_matrix_value(entry.band.high, row.unit)}
 												</small>
 											{/if}
-											{#if ratio !== undefined}
-												<small class="ratio" title={to_ratio_title(ratio)}>
-													{format_matrix_ratio(ratio)}
+											<!-- the ratio and the spread share a line, so a row is two lines -->
+											{#if ratio !== undefined || (entry.spread !== null && entry.text === null)}
+												<small>
+													{#if entry.spread !== null && entry.text === null}
+														<span class="text_70">±{format_percent(entry.spread)}</span>
+													{/if}
+													{#if ratio !== undefined}
+														<span class="ratio" title={to_ratio_title(ratio)}>
+															{format_matrix_ratio(ratio)}
+														</span>
+													{/if}
 												</small>
 											{/if}
 											{#if bars && max > 0}
@@ -267,13 +273,47 @@
 		font-weight: inherit;
 		text-align: left;
 	}
+	/* dense: small print in tight cells, a row two lines */
+	table {
+		font-size: var(--font_size_sm);
+		line-height: var(--line_height_sm);
+	}
+	th,
+	td {
+		padding: var(--space_xs2) var(--space_xs);
+	}
 	th small,
 	td small {
 		display: block;
 	}
+	/* a library's name wraps, so a column is as wide as its numbers */
+	thead th {
+		white-space: normal;
+		vertical-align: bottom;
+	}
+	thead th :global(.chip) {
+		display: block;
+		margin-left: 0;
+		width: fit-content;
+	}
+	thead th.benchmarks-num :global(.chip) {
+		margin-left: auto;
+	}
+	/* what a row is stays in view while its numbers scroll sideways under it, opaque
+	 * as the column headers are */
+	tr > th:first-child {
+		position: sticky;
+		left: 0;
+		z-index: 1;
+		background-color: var(--shade_00);
+	}
+	thead th:first-child {
+		z-index: 2;
+	}
+	/* over the opaque ground a sticky cell has, so it stays one */
 	.group th {
 		font-weight: 700;
-		background-color: var(--ink_05);
+		background-image: linear-gradient(var(--ink_05), var(--ink_05));
 	}
 	.group button {
 		font-size: var(--font_size_sm);
@@ -282,6 +322,12 @@
 	}
 	.summary :is(th, td) {
 		font-weight: 700;
+	}
+	/* what a summary is of runs to a sentence, which a column as narrow as a scenario's
+	 * name would stack into a row taller than its group */
+	.summary th small {
+		min-width: 12rem;
+		font-weight: 400;
 	}
 	/* a cell its row's ratios can be taken against: a mouse over it does, and a click
 	 * keeps it. `manipulation` lets a tap through without waiting to see if it is a
@@ -293,17 +339,21 @@
 	.tinted {
 		background-color: color-mix(in hsl, var(--ratio_color) 24%, transparent);
 	}
+	/* held at one width, as a chart's is, so taking a row's ratios against another
+	 * cell, which rewrites every one of them, moves no column */
 	.ratio {
+		display: inline-block;
+		min-width: 7ch;
 		font-weight: 700;
 	}
 	/* one width in every column, so a bar's length compares across the libraries */
 	.bar {
 		display: block;
-		width: 8rem;
+		width: 5rem;
 		max-width: 100%;
 		margin-left: auto;
-		height: 0.4rem;
-		margin-top: var(--space_xs3);
+		height: 0.25rem;
+		margin-top: var(--space_xs4);
 		border-radius: var(--border_radius_xs);
 		background: var(--ink_05);
 	}

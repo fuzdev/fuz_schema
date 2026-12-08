@@ -7,6 +7,7 @@ import Layout from '#routes/+layout.svelte';
 import Home from '#routes/+page.svelte';
 import {
 	to_headline_charts,
+	to_landing_charts,
 	to_shared_notes,
 	without_shared_notes
 } from '#routes/docs/benchmarks/benchmark_headline.ts';
@@ -194,11 +195,14 @@ describe("what qualifies a library's figure is on the page as text, where the fi
 			data: {
 				benchmarks: {
 					columns,
-					charts
+					charts: to_landing_charts(results)
 				}
 			}
 		});
 		assert.include(home, 'Rejecting invalid input');
+		// memory per further schema is the benchmarks page's alone
+		assert.include(home, 'Memory held');
+		assert.notInclude(home, 'Memory per further schema');
 		assert.include(home, 'returns the input itself, where Valibot and Zod return a copy');
 		assert.include(home, "hands an invalid input to Zod's regular parser");
 		// each chart's own, so a note about one figure is not repeated under all six
@@ -206,12 +210,30 @@ describe("what qualifies a library's figure is on the page as text, where the fi
 		assert.isBelow(home.match(/Every row is a Check/g)!.length, charts.length);
 	});
 
+	test('a chart over a table that prints the notes prints none, and keeps its own footer', () => {
+		const chart = charts.find((c) => c.title === 'Parsing valid input')!;
+		const props = {
+			columns,
+			row: chart.row,
+			title: chart.title,
+			note: chart.note,
+			about: chart.about
+		};
+		const html = render(BenchmarksChart, { props }).body;
+		assert.include(html, 'benchmarks-notes');
+		assert.include(render_text(BenchmarksChart, props), 'returns the input itself');
+		const bare = render(BenchmarksChart, { props: { ...props, notes: false } }).body;
+		assert.notInclude(bare, 'benchmarks-notes');
+		assert.notInclude(bare, 'returns the input itself');
+		assert.include(bare, 'lower is better');
+	});
+
 	test('the landing page calls no library the best', () => {
 		const home = render_text(Home, {
 			data: {
 				benchmarks: {
 					columns,
-					charts
+					charts: to_landing_charts(results)
 				}
 			}
 		});
@@ -259,16 +281,24 @@ describe('a chart and a table mark what is not a difference', () => {
 		assert.match(text, /~\d/);
 	});
 
-	test('the time to build a schema has its figures and no ratio', () => {
-		const text = render_text(BenchmarksTable, {
-			columns,
-			groups: [to_creation_group(results)!],
-			heading: 'scenario',
-			label: 'creation'
-		});
-		assert.include(text, 'shown, not compared');
+	test('the time to build a schema has its spread and ratios, and none of either from one process', () => {
+		const to_text = (of: typeof results): string =>
+			render_text(BenchmarksTable, {
+				columns,
+				groups: [to_creation_group(of)!],
+				heading: 'scenario',
+				label: 'creation'
+			});
+		const text = to_text(results);
+		assert.include(text, 'the median of 3 processes');
 		assert.match(text, /\d ns|\d µs/);
-		assert.notInclude(text, '×');
+		assert.include(text, '±4.0%');
+		assert.include(text, '×');
+		const one = load_fixture();
+		to_measured(one, 'allocations').processes = 1;
+		const of_one = to_text(one);
+		assert.include(of_one, 'shown, not compared');
+		assert.notInclude(of_one, '×');
 	});
 
 	test('a cold-start memory row has ratios with the band of its samples, and none without', () => {
@@ -531,7 +561,7 @@ describe('this library in its compiled mode is a column of its own, and reads as
 				data: {
 					benchmarks: {
 						columns: to_lib_columns(of.meta.libs),
-						charts: to_headline_charts(of)
+						charts: to_landing_charts(of)
 					}
 				}
 			});
@@ -552,7 +582,7 @@ describe('this library in its compiled mode is a column of its own, and reads as
 		// and in its row of the table under them
 		assert.lengthOf(
 			home.match(/fuz_schema compiled(?!:| and fuz_schema AOT)/g)!,
-			charts.length + 4
+			to_landing_charts(results).length + 4
 		);
 		assert.match(
 			home,
@@ -573,10 +603,11 @@ describe('this library in its compiled mode is a column of its own, and reads as
 			data: {
 				benchmarks: {
 					columns: to_lib_columns(of.meta.libs),
-					charts: to_headline_charts(of)
+					charts: to_landing_charts(of)
 				}
 			}
 		});
+		const landing = to_landing_charts(results);
 		// the markup, for what a class says and the text doesn't
 		const to_html = (of: typeof results): string =>
 			render(Home as Component<any>, { props: to_data(of) }).body;
@@ -591,7 +622,7 @@ describe('this library in its compiled mode is a column of its own, and reads as
 		);
 		assert.match(
 			home,
-			/AOT ?: fuz_schema AOT and ArkType AOT\. These compile the schema ahead of time, as the program is built, so nothing compiles as it runs, and each schema's code ships in the bundle/
+			/AOT ?: fuz_schema AOT and ArkType AOT\. These compile the schema ahead of time, as the program is built, so nothing compiles as it runs\. Each schema's code ships in the bundle, so an AOT bundle grows by more with each schema than the other kinds' do: the scenarios here are few and small, which favors it\./
 		);
 		// what a stripe is, once for every chart
 		assert.lengthOf(
@@ -599,14 +630,12 @@ describe('this library in its compiled mode is a column of its own, and reads as
 			1
 		);
 		// a bar with no number says why under the bars, and not only on hover
-		const interned = load_fixture();
-		for (const row of to_measured(interned, 'heap').rows) {
-			row.libs.arktype!.interned = true;
-			row.libs.arktype_aot!.interned = true;
-		}
-		const further = to_headline_charts(interned).find(
+		const further = to_headline_charts(load_fixture()).find(
 			(chart) => chart.title === 'Memory per further schema'
 		)!;
+		for (const id of ['arktype', 'arktype_aot']) {
+			further.row.entries[id] = { kind: 'none', text: 'not ranked', why: 'it has no such figure' };
+		}
 		assert.match(
 			render_text(BenchmarksChart, {
 				columns,
@@ -615,13 +644,13 @@ describe('this library in its compiled mode is a column of its own, and reads as
 				note: further.note,
 				about: further.about
 			}),
-			/Not ranked: ArkType and ArkType AOT, as the library hands back the schema it built before for the same definition/
+			/Not ranked: ArkType and ArkType AOT, as it has no such figure/
 		);
 		// the rows striped are those of the libraries the roster says are compiled, a bar to
 		// a chart, and the guard-only mode's in the one chart that draws it
 		const html = to_html(results);
 		const compiled = columns.filter((column) => column_is_compiled(column));
-		const striped = charts.reduce(
+		const striped = landing.reduce(
 			(sum, chart) =>
 				sum +
 				compiled.filter(
@@ -631,11 +660,11 @@ describe('this library in its compiled mode is a column of its own, and reads as
 				).length,
 			0
 		);
-		assert.isAbove(striped, charts.length);
+		assert.isAbove(striped, landing.length);
 		assert.lengthOf(html.match(/class="bar-fill[^"]*\bcompiled\b/g)!, striped);
 		// a note that qualifies several charts is said once, in the table under them, and
 		// one that qualifies a single chart under it
-		const shared = to_shared_notes(charts, columns);
+		const shared = to_shared_notes(landing, columns);
 		assert.include(
 			shared.get('sury')!,
 			'It carries its compiler, and compiles while the schema is built.'

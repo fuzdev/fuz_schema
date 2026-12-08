@@ -35,18 +35,6 @@ export const LIB_NAMES = [
 export type LibName = (typeof LIB_NAMES)[number];
 
 /**
- * The libraries that keep the schema of a definition and hand it back when
- * the same definition is built again, as ArkType does for a `type`. A figure
- * that builds a scenario's schema from its one definition again and again,
- * the creation figures of `allocations.ts` and the retained heap per further
- * schema of `run_heap.ts`, reads far lower for one of them than an app's
- * distinct definitions cost it, where it hands the schema back: those cells
- * are marked with `INTERNED_MARK`. `src/test/benchmarks.test.ts` fails when
- * another library comes to be one.
- */
-export const INTERNING_LIBS: ReadonlyArray<LibName> = ['arktype', 'arktype_aot', 'fuz_schema_aot'];
-
-/**
  * The libraries that have a guard and no parse, as `fuz_schema_aot` writes
  * only a guard: they have figures of the guard rows, the bundle, cold start,
  * and memory held, each a scenario's guard where another library parses, and
@@ -73,15 +61,9 @@ export const has_guard = (lib: string): boolean => !NO_GUARD_LIBS.includes(lib a
 /** Why a library of `NO_GUARD_LIBS` has no bundle of a guard, as a results file's cell says it. */
 export const NO_GUARD = 'it has no guard of its own: its guard is its parse';
 
-/** What marks a figure of a library in `INTERNING_LIBS` that its keeping flatters. */
-export const INTERNED_MARK = '†';
-
 /**
- * A figure of schemas built from one definition again, with `INTERNED_MARK`
- * after it for a library of `INTERNING_LIBS` where it hands the schema back.
- *
- * @param kept - whether building the scenario's schema again hands back the
- *   one built before, `is_scenario_schema_kept`
+ * Why a library built ahead of time has no figure of building a schema, as a
+ * results file's cell says it.
  */
-export const format_interned_figure = (lib: LibName, figure: string, kept: boolean): string =>
-	kept && INTERNING_LIBS.includes(lib) ? figure + INTERNED_MARK : figure;
+export const NO_CREATION =
+	'its schemas are made as the program is built, and it builds none as it runs';

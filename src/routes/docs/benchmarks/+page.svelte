@@ -37,9 +37,12 @@
 		to_survey_groups,
 		to_survey_summary,
 		to_time_groups,
-		to_types_group
+		to_types_group,
+		type BenchmarkSectionId
 	} from './benchmark_sections.ts';
 	import { format_run_regime } from './benchmark_provenance.ts';
+	import { to_headline_charts } from './benchmark_headline.ts';
+	import BenchmarksChart from './BenchmarksChart.svelte';
 	import BenchmarksIntro from './BenchmarksIntro.svelte';
 	import BenchmarksKinds from './BenchmarksKinds.svelte';
 	import BenchmarksLegend from './BenchmarksLegend.svelte';
@@ -68,6 +71,11 @@
 	// which beside a parse would read as the same work, so it is in the tables of guards alone
 	const guard_only = $derived(results ? to_guard_only_libs(results) : []);
 	const parse_columns = $derived(columns.filter((column) => !guard_only.includes(column.id)));
+	// whether the roster says how each library runs a schema, which the charts then stripe by
+	const tiered = $derived(columns.some((column) => column.tier !== null));
+
+	// the charts that open each section, the landing page's among them
+	const charts = $derived(results ? to_headline_charts(results) : []);
 
 	const size_groups = $derived(
 		results ? SIZE_MEASURES.flatMap((measure) => to_size_group(results, measure) ?? []) : []
@@ -84,6 +92,7 @@
 	const coldstart = $derived(results && to_section_data(results, 'coldstart'));
 	const creation_group = $derived(results && to_creation_group(results));
 	const allocation_groups = $derived(results ? to_allocation_groups(results) : []);
+	const allocations = $derived(results && to_section_data(results, 'allocations'));
 	const heap_groups = $derived(results ? to_heap_groups(results) : []);
 	const types_group = $derived(results && to_types_group(results));
 	const types = $derived(results && to_section_data(results, 'types'));
@@ -97,7 +106,27 @@
 	const results_url = $derived(`${site.repo_url}/blob/main/results/latest.json`);
 </script>
 
-<TomeContent {tome}>
+<!-- a section's charts, before its tables: the landing page's, and every other of the
+	section. The tables under them print the roster's notes, so the charts don't -->
+{#snippet section_charts(section: BenchmarkSectionId)}
+	{@const of_section = charts.filter((chart) => chart.section === section)}
+	{#if of_section.length}
+		<div class="benchmarks-charts">
+			{#each of_section as chart (chart.row.key)}
+				<BenchmarksChart
+					columns={columns.filter((column) => chart.columns.includes(column.id))}
+					row={chart.row}
+					title={chart.title}
+					note={chart.note}
+					about={chart.about}
+					notes={false}
+				/>
+			{/each}
+		</div>
+	{/if}
+{/snippet}
+
+<TomeContent {tome} class={at_root ? '' : 'benchmarks-wide'}>
 	{#if at_root}
 		<section>
 			<p>
@@ -124,29 +153,42 @@
 			<BenchmarksKinds {columns} />
 			<p>
 				A figure is like for like with those of its kind, and the notes under each table say what
-				else qualifies one.
+				else qualifies one. A section opens with its summary as charts, the landing page's among
+				them, each a geometric mean over rows of the tables under it or the bundle of every
+				scenario{#if tiered}, and a chart stripes the row of a compiled library, AOT or not{/if}.
 			</p>
 			<p>
 				Every figure here is rendered from one results file, of one run. Each number has its ratio
 				to the least in its row beside it, which reads <code>1.00×</code>: <code>2.00×</code> is
 				twice as slow or twice as large. Hover a number to compare its row against that library
-				instead, and click or tap it to keep that. A ratio marked <code>≈</code> is inside what the
-				two numbers range over, and one marked <code>~</code> has a time at the call floor: neither
-				is a difference, and each is colored as level whatever it reads. Where a number is level
-				with the row's least, the least is marked <code>≈</code> too: the readings don't tell the
-				two apart, and neither is the better. For two numbers of a row, what they range over is the
-				two spreads together, the <code>±</code> beside each. A geometric mean has a band in place
-				of a spread, printed under it, from the mean of its rows' least readings to the mean of
-				their most, and two means whose bands overlap are level. Each table says how its own figures
-				are compared. A cell with no number says why it has none, and a number marked <code>†</code>
-				is not ranked, nor is its row until a library is hovered or tapped. Bytes are in decimal
-				units throughout: <code>1 kB</code> is 1,000 bytes.
+				instead, and click or tap it to keep that.
 			</p>
+			<ul>
+				<li>
+					<code>≈</code> marks a ratio inside what the two numbers range over, and <code>~</code>
+					one with a time at the call floor. Neither is a difference, and each is colored as level
+					whatever it reads. The row's least is marked <code>≈</code> too where another number is
+					level with it: the readings don't tell the two apart.
+				</li>
+				<li>
+					<code>±</code> beside a number is its spread, and two numbers of a row range over their
+					two spreads together. A geometric mean has a band under it in place of a spread, from the
+					mean of its rows' least readings to the mean of their most, and two means whose bands
+					overlap are level. Each table says how its own figures are compared.
+				</li>
+				<li>
+					A cell with no number says why it has none. A number that can't be ranked, as a zero
+					can't, or a time too small to tell from none, leaves its row with no ratios and no tint
+					until a library is hovered or tapped.
+				</li>
+				<li>Bytes are in decimal units throughout: <code>1 kB</code> is 1,000 bytes.</li>
+			</ul>
 			<BenchmarksLegend />
 		</section>
 
 		<TomeSection>
 			<TomeSectionHeader text={TITLES.size} />
+			{@render section_charts('size')}
 			<p>
 				What each library adds to a page that validates one thing: an entry that imports one
 				scenario's schema and calls it, bundled and
@@ -262,6 +304,7 @@
 
 		<TomeSection>
 			<TomeSectionHeader text={TITLES.time} />
+			{@render section_charts('time')}
 			<p>
 				A warm parse of each scenario: on its valid input, on its invalid input, and as a guard,
 				which only answers whether the valid input matches.
@@ -318,6 +361,7 @@
 
 		<TomeSection>
 			<TomeSectionHeader text={TITLES.coldstart} />
+			{@render section_charts('coldstart')}
 			<p>
 				What a fresh Node process pays before it has validated anything: one process a sample, in
 				stages that each include the ones before, timed inside the process from its module's first
@@ -345,9 +389,16 @@
 					label="Time to build a schema by scenario and library"
 					about={['creation']}
 				>
-					Building a scenario's schema again and again in a warm process, one timing in one process
-					a library. One timing has no measure of what it ranges over, so the figures are shown and
-					not compared.
+					Building a scenario's schema again and again in a warm process, timed once in each of the
+					allocation benchmark's processes.
+					{#if allocations && allocations.processes > 1}
+						A time is the median of {allocations.processes} processes a library, and the
+						<code>±</code> beside it is half of what they range over: two times are compared by
+						their spreads, as times of passes are.
+					{:else}
+						One timing has no measure of what it ranges over, so the figures are shown and not
+						compared.
+					{/if}
 				</BenchmarksTable>
 			{/if}
 			<aside>
@@ -367,11 +418,14 @@
 						without comparing them.
 					</li>
 					<li>
-						Creation builds one definition again and again, in a process without the engine's
-						compilation cache, so a library that makes code pays each compile, as an app's distinct
-						schemas do. A figure marked <code>†</code> is of a library that keeps the schema of a
-						definition and hands it back. It is not what an app's distinct schemas cost that
-						library.
+						Creation builds the scenario's schema with one more optional key each time, named for
+						the build, so no two builds are of one definition, as no two schemas of an app are. A
+						library that keeps the schema of a definition builds each, and so does one that makes
+						code. The definitions differ by that key alone, so what a library or the engine shares
+						between schemas that are nearly alike is still shared, and an app's schemas differ by
+						more. <code>string</code> and <code>union</code> have no object to add a key to, and are
+						one definition built again and again. A library built ahead of time builds no schema as
+						the program runs, so it has no figure: its cold start pays for what its module makes.
 					</li>
 				</ul>
 			</aside>
@@ -379,12 +433,15 @@
 
 		<TomeSection>
 			<TomeSectionHeader text={TITLES.memory} />
+			{@render section_charts('memory')}
 			<p>
 				What a parse allocates, and what a library still holds once its schemas are built.
 				Allocation is the growth of V8's heap across a sample of calls, with no collection forced.
 				It is exact for the code the engine runs when it is sampled, which each process settles, not
-				always the same way: a row repeats within about a percent, or settles at one of a few
-				figures, tens of bytes to a couple of kilobytes apart.
+				always the same way: a row can settle at one of a few figures, tens of bytes to a couple of
+				kilobytes apart, each process at one of them. So each library is measured in fresh
+				processes{#if allocations}, {allocations.processes} of them{/if}, and a figure is their
+				median.
 			</p>
 			<BenchmarksTable
 				columns={parse_columns}
@@ -393,9 +450,10 @@
 				label="Heap bytes allocated by scenario and library"
 				about={['allocation', 'creation']}
 			>
-				Heap bytes per call, one figure a process. Two figures are compared with
-				{format_percent(ALLOCATION_TOLERANCE)} either side of each, what a row repeats within: two
-				closer than that are level.
+				Heap bytes per call. Two figures are compared by what their processes ranged over, and at
+				least {format_percent(ALLOCATION_TOLERANCE)} either side of each, as processes that agree
+				can all have settled at one level: two whose ranges overlap are level. Hover a figure for
+				its processes' range.
 			</BenchmarksTable>
 			<p>
 				Retained heap is read in a fresh process that builds a scenario's schema, parses once, and
@@ -424,11 +482,18 @@
 					</li>
 					<li>Where a library returns a copy of its input, the copy is in its bytes.</li>
 					<li>
-						Every further schema is built from the scenario's one definition, in processes without
-						the engine's compilation cache, so a library that makes code holds a compile for each. A
-						figure marked <code>†</code> is of a library that hands back the schema it built before
-						for the same definition, so it reads far lower than an app's distinct schemas would, and
-						is not ranked.
+						Every further schema is the scenario's with one more optional key, named for its place,
+						so each is a definition of its own, as an app's schemas are, and a library that keeps
+						the schema of a definition holds every one. They differ by that key alone: what a
+						library or the engine shares between schemas that are nearly alike is still shared,
+						where an app's schemas differ by more. The key, and the shapes the engine holds for an
+						object that shares no key's place with another, are about a kilobyte of every figure,
+						the same for every library, so the ratios are narrower than of the schemas alone. A
+						figure has the schema's bytecode and machine code in it, which the group under it shows
+						alone: next to nothing for a library that interprets, and much of what a further schema
+						costs one that compiles it or ships its code. Each schema has parsed once, so code the
+						engine makes for one parsed many times is not in it. A library built ahead of time has
+						each definition written out, in a bundle built for the count.
 					</li>
 				</ul>
 			</aside>
@@ -570,9 +635,9 @@
 				<li>
 					<strong>Bundle bytes and instantiations are exact:</strong> the same sources and tools
 					give the same figures on any machine. Allocation is exact for the code the engine is
-					running, which a process settles and not always the same way, so a row repeats within
-					about a percent, and a retained total to about a kilobyte: the tables compare each with
-					that much either side.
+					running, which a process settles and not always the same way, so a figure of it is the
+					median of several processes, compared by what they ranged over. A retained total repeats
+					to about a kilobyte, and the tables compare it with that much either side.
 				</li>
 				<li>
 					<strong>Times are one machine's.</strong> They come from the machine named above, on one

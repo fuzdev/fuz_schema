@@ -20,6 +20,7 @@
 		title,
 		note = null,
 		about = [],
+		notes = true,
 		href = null
 	}: {
 		/**
@@ -39,6 +40,11 @@
 		 * figure of any of them is printed under the bars.
 		 */
 		about?: ReadonlyArray<string>;
+		/**
+		 * Whether the roster's notes about `about` are printed under the bars: not where a
+		 * table under the chart prints the same, so a note is said once.
+		 */
+		notes?: boolean;
 		/** Where every row behind the figure is, which the heading then links to. */
 		href?: string | null;
 	} = $props();
@@ -164,7 +170,9 @@
 			{/if}
 		</small>
 	</p>
-	<BenchmarksNotes {columns} {about} />
+	{#if notes}
+		<BenchmarksNotes {columns} {about} />
+	{/if}
 </figure>
 
 <style>

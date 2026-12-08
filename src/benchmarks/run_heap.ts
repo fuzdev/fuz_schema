@@ -17,13 +17,13 @@ import {
 	s,
 	write_benchmark_data
 } from './args.ts';
-import { build_libs, to_lib_module_url } from './built_libs.ts';
+import { build_libs } from './built_libs.ts';
+import { DISTINCT_UNVARIED } from './distinct.ts';
 import { HEAP_COUNTS, measure_retained_heap, type RetainedHeap } from './heap.ts';
-import { INTERNED_MARK, INTERNING_LIBS, LIB_NAMES, format_interned_figure } from './lib_names.ts';
+import { LIB_NAMES } from './lib_names.ts';
 import { COMPARED_LIB_PACKAGES, format_benchmark_header } from './machine.ts';
 import { NO_COMPILATION_CACHE_FLAG, format_table } from './measure.ts';
-import { SCENARIOS, type ScenarioName } from './scenarios.ts';
-import { is_scenario_schema_kept, type ScenarioSchemaModule } from './scenario_schemas.ts';
+import type { ScenarioName } from './scenarios.ts';
 
 const Args = s.object({
 	_: s.with_default_fn(s.array(s.string), () => []),
@@ -45,19 +45,20 @@ console.log(format_benchmark_header([...COMPARED_LIB_PACKAGES, 'rolldown']));
 const to_kb = (bytes: number): string => (bytes / 1024).toFixed(1);
 
 const rows: Array<Array<string>> = [
-	['scenario', 'lib', 'heap KB', 'code KB', 'external KB', 'total KB', 'B per further schema']
+	[
+		'scenario',
+		'lib',
+		'heap KB',
+		'code KB',
+		'external KB',
+		'total KB',
+		'B per further schema',
+		'its code B'
+	]
 ];
 
-// The libraries that may keep a definition's schema, each asked here, in a
-// process that measures nothing, whether it hands back the one built before.
-const kept: Set<string> = new Set();
+// a built library's modules, before the processes that import them
 await build_libs();
-for (const lib of args.lib.filter((name) => INTERNING_LIBS.includes(name))) {
-	const schemas: ScenarioSchemaModule = await import(to_lib_module_url(lib, 'schemas'));
-	for (const scenario of SCENARIOS.filter((s) => args.scenario.includes(s.name))) {
-		if (is_scenario_schema_kept(schemas, scenario)) kept.add(`${lib} ${scenario.name}`);
-	}
-}
 
 // every reading, by scenario then library, for `--data`
 const measured: Record<string, Record<string, RetainedHeap>> = {};
@@ -74,7 +75,8 @@ for (const scenario of args.scenario) {
 			to_kb(heap.code_bytes),
 			to_kb(heap.external_bytes),
 			to_kb(heap.total_bytes),
-			format_interned_figure(lib, String(heap.further_schema_bytes), kept.has(`${lib} ${scenario}`))
+			String(heap.further_schema_bytes),
+			String(heap.further_schema_code_bytes)
 		]);
 	}
 }
@@ -83,17 +85,15 @@ console.log(
 	'\nretained heap after building one schema and parsing once, over a bare process;\n' +
 		'the last column is what each further schema adds, read between processes holding ' +
 		`${HEAP_COUNTS.few} and ${HEAP_COUNTS.many}, past the engine's tier-up,\n` +
-		'machine code and the trusted spaces beside it (bytecode, deoptimization data) left out\n'
+		'machine code and the trusted spaces beside it (bytecode, deoptimization data) left out,\n' +
+		'which the column after it is: what a library that makes or ships code per schema holds for each\n'
 );
 console.log(format_table(rows, 2));
 console.log(
-	"\nEvery further schema is built from the scenario's one definition again, in processes under\n" +
-		`${NO_COMPILATION_CACHE_FLAG}, so a library that makes code holds a compile for each, as an app's\n` +
-		'distinct schemas do. A library that keeps the schema of a definition and hands it back for the\n' +
-		'same one reads far lower in the last column than for distinct ones' +
-		(kept.size
-			? `, and its figures\nthere are marked ${INTERNED_MARK}, where ${INTERNING_LIBS.join(', ')} hands back the schema it built before.`
-			: '.')
+	"\nEvery further schema is the scenario's with one more optional key, named for its index, so each\n" +
+		`is a definition of its own, as an app's schemas are, in processes under ${NO_COMPILATION_CACHE_FLAG}.\n` +
+		`A scenario with no object (${DISTINCT_UNVARIED.join(', ')}) has no key to add, and is one definition built again.\n` +
+		'A library built ahead of time holds each definition written out, in a bundle built for the count.'
 );
 
 if (args.data !== undefined) {
@@ -102,12 +102,7 @@ if (args.data !== undefined) {
 		counts: HEAP_COUNTS,
 		rows: args.scenario.map((scenario) => ({
 			scenario,
-			libs: Object.fromEntries(
-				args.lib.map((lib) => [
-					lib,
-					{ ...measured[scenario]![lib]!, interned: kept.has(`${lib} ${scenario}`) }
-				])
-			)
+			libs: Object.fromEntries(args.lib.map((lib) => [lib, measured[scenario]![lib]!]))
 		}))
 	});
 }

@@ -74,25 +74,6 @@ export const to_scenario_issues = (
 };
 
 /**
- * Whether building a scenario's schema again hands back the one built before,
- * every one of a scenario of many schemas: what a library that keeps the
- * schema of a definition does, see `INTERNING_LIBS`.
- */
-export const is_scenario_schema_kept = (
-	schemas: ScenarioSchemaModule,
-	scenario: Scenario
-): boolean => {
-	const build = schemas[`schema_${scenario.name}`];
-	const first = build();
-	const again = build();
-	if (!scenario.many_schemas) return first === again;
-	const of_again = again as Record<string, unknown>;
-	return Object.entries(first as Record<string, unknown>).every(
-		([key, schema]) => schema === of_again[key]
-	);
-};
-
-/**
  * A scenario's parse in one library, for a test to read its output, or
  * `undefined` for a library that returns none. For a scenario of many schemas
  * the output is an object of each one's on its own key.

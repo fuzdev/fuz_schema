@@ -10,6 +10,7 @@ import {
 import {
 	BENCHMARK_SECTION_TITLES,
 	HEAP_TOTAL_TOLERANCE_BYTES,
+	to_further_schema_total,
 	to_run_call_floor
 } from '#routes/docs/benchmarks/benchmark_sections.ts';
 import { to_geomean } from '#routes/docs/benchmarks/benchmark_ratio.ts';
@@ -192,6 +193,19 @@ describe('to_headline_charts', () => {
 		});
 	});
 
+	test('the landing page draws every chart but the memory per further schema', () => {
+		const charts = to_headline_charts(load_fixture());
+		assert.deepStrictEqual(
+			charts.filter((chart) => !chart.landing).map((chart) => [chart.title, chart.section]),
+			[['Memory per further schema', 'memory']]
+		);
+		// which the benchmarks page still opens its memory section with, after the total
+		assert.deepStrictEqual(to_titles(charts.filter((chart) => chart.section === 'memory')), [
+			'Memory held',
+			'Memory per further schema'
+		]);
+	});
+
 	test('memory is two figures: what one schema leaves held, and what each further one adds', () => {
 		const results = load_fixture();
 		const charts = to_headline_charts(results);
@@ -199,7 +213,7 @@ describe('to_headline_charts', () => {
 		const further = charts.find((chart) => chart.title === 'Memory per further schema')!;
 		assert.approximately(
 			matrix_row_value(further.row, 'valibot')!,
-			to_geomean(rows.map((row) => row.libs.valibot!.further_schema_bytes))!,
+			to_geomean(rows.map((row) => to_further_schema_total(row.libs.valibot!)))!,
 			1e-6
 		);
 		assert.include(further.note, 'read between processes holding');
@@ -209,20 +223,6 @@ describe('to_headline_charts', () => {
 			matrix_row_value(further.row, 'valibot'),
 			matrix_row_value(held.row, 'valibot')
 		);
-		// a library whose figure of a row is of one schema kept is not in the mean, and the
-		// rest keep their chart
-		const interned = load_fixture();
-		to_measured(interned, 'heap').rows[0]!.libs.arktype!.interned = true;
-		const of_interned = to_headline_charts(interned).find(
-			(chart) => chart.title === 'Memory per further schema'
-		)!;
-		assert.strictEqual(
-			matrix_row_value(of_interned.row, 'valibot'),
-			matrix_row_value(further.row, 'valibot')
-		);
-		const set_aside = matrix_row_entry(of_interned.row, 'arktype');
-		assert.ok(set_aside.kind === 'none' && set_aside.text === 'not ranked');
-		assert.include(set_aside.why, 'one schema kept');
 		// a file with no retained heap has neither
 		const without = load_fixture();
 		without.heap = { status: 'skipped', reason: 'left out' };

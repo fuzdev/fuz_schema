@@ -34,3 +34,25 @@
 .benchmarks-anchor {
 	box-shadow: inset var(--border_width_3) 0 0 var(--ink_50);
 }
+
+/* two charts side by side where they fit, one per line where they don't: a column is
+   at least as wide as a chart reads at, and at least half the line, so a wide page
+   holds two and not more, and a section of one chart leaves the other half empty
+   rather than stretch its bars across the page */
+.benchmarks-charts {
+	display: grid;
+	grid-template-columns: repeat(
+		auto-fill,
+		minmax(max(min(100%, 36rem), calc((100% - var(--space_xl5)) / 2)), 1fr)
+	);
+	column-gap: var(--space_xl5);
+}
+
+/* the benchmarks page's tables take the width the docs layout gives a page */
+.tome-content.benchmarks-wide {
+	max-width: none;
+}
+/* and its prose keeps the measure a docs page has */
+.benchmarks-wide :is(p, li, aside) {
+	max-width: var(--distance_md);
+}

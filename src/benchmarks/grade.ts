@@ -721,10 +721,17 @@ const measure_grade = async (): Promise<{
 
 		const heap_scenarios: GradeHeapMeasures['scenarios'] = [];
 		for (const scenario of SCENARIOS) {
-			const current = await measure_retained_heap('fuz_schema', scenario.name, new_variant);
+			// both versions' further schemas are of the scenario's one definition
+			const current = await measure_retained_heap('fuz_schema', scenario.name, {
+				variant: new_variant,
+				one_definition: true
+			});
 			// a scenario the baseline's module lacks is compared on nothing
 			const base = shared_scenarios.includes(scenario.name)
-				? await measure_retained_heap('fuz_schema', scenario.name, variant)
+				? await measure_retained_heap('fuz_schema', scenario.name, {
+						variant,
+						one_definition: true
+					})
 				: { total_bytes: NaN, further_schema_bytes: NaN };
 			heap_scenarios.push({
 				name: scenario.name,

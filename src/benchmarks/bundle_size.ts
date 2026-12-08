@@ -9,7 +9,13 @@ import { brotliCompressSync, constants as zlib_constants, gzipSync } from 'node:
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { rolldown } from 'rolldown';
 
-import { load_build_plugins, to_lib_source_path, to_source_lib } from './built_libs.ts';
+import {
+	load_build_plugins,
+	load_distinct_plugins,
+	to_distinct_source_path,
+	to_lib_source_path,
+	to_source_lib
+} from './built_libs.ts';
 import type { Scenario } from './scenarios.ts';
 
 const ENTRY_ID = 'virtual:entry';
@@ -161,6 +167,30 @@ export const runners = [${names.map((n) => `${n}()`).join(', ')}];`
 		: `export {${names.join(', ')}} from ${JSON.stringify(lib_path)};`;
 	return build_bundle(entry, schema_path, lib, {}, await load_build_plugins(lib));
 };
+
+/**
+ * Bundles and minifies an entry that exports one scenario's factory by index,
+ * from the library's module of `libs/distinct/`: what a process that holds
+ * distinct definitions imports, see `distinct.ts`. A built library's is its
+ * source library's through `load_distinct_plugins`, of `count` definitions
+ * written out.
+ *
+ * @param lib - basename of a module in `libs/`
+ * @param count - how many definitions a built library's bundle holds, which a written library's does not depend on
+ * @returns the code of the one chunk
+ */
+export const build_distinct_bundle = async (
+	lib: string,
+	scenario: Pick<Scenario, 'name' | 'many_schemas'>,
+	count: number
+): Promise<string> =>
+	build_bundle(
+		`export {distinct_${scenario.name}} from ${JSON.stringify(to_distinct_source_path(to_source_lib(lib)))};`,
+		SCHEMA_PATH,
+		`${lib}'s distinct ${scenario.name}`,
+		{},
+		await load_distinct_plugins(lib, scenario, count)
+	);
 
 /**
  * Measures the bundle `build_scenario_bundle` builds with the factories called.

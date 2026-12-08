@@ -10,8 +10,7 @@
  * none. Inside a section, a cell that is not a number is an entry that says
  * why, a `BenchmarkMissing`, and never a `null` or a zero: a library that
  * can't express a shape, or `zod_compiled` where `z.compile` hands a root back
- * uncompiled. A figure that measures one kept definition repeated is a number
- * with its `interned` flag set.
+ * uncompiled.
  *
  * The file describes itself: `meta.libs` is the roster, and every per-library
  * record of a section is checked against it. The names of scenarios, survey
@@ -130,7 +129,8 @@ export const BENCHMARK_MISSING_REASONS = ['uncompiled', 'no_equivalent', 'differ
  *   survey shape it can't express or whose call it has no form of, as this
  *   library compiled has none of a parse that throws, a parse of a library
  *   with a guard and no parse, a guard bundle of one whose guard is its parse,
- *   or an unbundled entry of a built library
+ *   an unbundled entry of a built library, or building a schema as the
+ *   program runs, for a library built ahead of time
  * - `differs` - the library gives the other verdict on the input, so the row
  *   would compare different work
  */
@@ -313,27 +313,77 @@ export const HarvestData = s.object({
 });
 export type HarvestData = s.Infer<typeof HarvestData>;
 
+/**
+ * Heap bytes a call allocates, read once in each of the processes: the median
+ * and what they range over, as a timing carries its passes. No spread is
+ * kept, as a share of a median of zero is none.
+ */
+const allocated_bytes_shape = {
+	/** The median of the processes' readings. */
+	bytes: NonnegativeNumber,
+	/** The least a process read. */
+	min_bytes: NonnegativeNumber,
+	/** The most a process read. */
+	max_bytes: NonnegativeNumber
+};
+
+const check_allocated_bytes = (
+	figures: { bytes: number; min_bytes: number; max_bytes: number },
+	issue: ResultsIssueReporter
+): void => {
+	if (!(figures.min_bytes <= figures.bytes && figures.bytes <= figures.max_bytes)) {
+		issue(['bytes'], 'the median is between the least and the most');
+	}
+};
+
+/** Heap bytes a parse allocates, of each process. */
+export const AllocatedBytes = refined(s.object(allocated_bytes_shape), check_allocated_bytes);
+export type AllocatedBytes = s.Infer<typeof AllocatedBytes>;
+
+/**
+ * What building one schema costs a library on one scenario, each build of a
+ * definition of its own: heap bytes as a parse's are, and the time, warm, as
+ * a timing's passes are, a process each.
+ */
+export const CreationFigures = refined(
+	s.object({
+		...allocated_bytes_shape,
+		/** The median of the processes' nanoseconds to build one. */
+		ns: PositiveNumber,
+		/** The fastest process. */
+		min_ns: PositiveNumber,
+		/** The slowest process. */
+		max_ns: PositiveNumber,
+		/** Half of what the processes' times range over, as a share of `ns`, and `null` of one process. */
+		spread: s.nullable(NonnegativeNumber)
+	}),
+	(figures, issue) => {
+		check_allocated_bytes(figures, issue);
+		if (!(figures.min_ns <= figures.ns && figures.ns <= figures.max_ns)) {
+			issue(['ns'], 'the median is between the fastest and the slowest process');
+		}
+	}
+);
+export type CreationFigures = s.Infer<typeof CreationFigures>;
+
 /** One library's allocation on one scenario. */
 export const AllocationFigures = s.object({
 	/** Heap bytes a parse of the valid input allocates. */
-	valid_bytes: NonnegativeNumber,
+	valid: AllocatedBytes,
 	/** Heap bytes a parse of the invalid input allocates. */
-	invalid_bytes: NonnegativeNumber,
-	/** Heap bytes building the scenario's schema allocates. */
-	create_bytes: NonnegativeNumber,
-	/** Nanoseconds building the schema takes, warm. */
-	create_ns: PositiveNumber,
+	invalid: AllocatedBytes,
 	/**
-	 * Whether the library hands back the schema it built before for the same
-	 * definition, so the creation figures are of one schema kept and not of the
-	 * distinct schemas an app defines.
+	 * Building a schema, or why there is no figure: a library built ahead of
+	 * time builds none as the program runs.
 	 */
-	interned: s.boolean
+	create: to_cell(CreationFigures)
 });
 export type AllocationFigures = s.Infer<typeof AllocationFigures>;
 
 /** `npm run benchmark:allocations`: heap bytes per parse and per schema built. */
 export const AllocationsData = s.object({
+	/** How many fresh processes each library's figures were read in, for each part. */
+	processes: PositiveInt,
 	rows: s.array(s.object({ scenario: NonEmptyString, libs: s.record(to_cell(AllocationFigures)) }))
 });
 export type AllocationsData = s.Infer<typeof AllocationsData>;
@@ -525,10 +575,14 @@ export const HeapFigures = s.object({
 	external_bytes: NonnegativeInt,
 	/** The three summed. */
 	total_bytes: NonnegativeInt,
-	/** What each further schema holds, read between the two of `counts`. */
+	/** What each further schema holds, each a definition of its own, read between the two of `counts`. */
 	further_schema_bytes: NonnegativeInt,
-	/** As `AllocationFigures.interned`: `further_schema_bytes` is then of one schema kept. */
-	interned: s.boolean
+	/**
+	 * The machine code, and the bytecode and data V8 keeps beside it, of each
+	 * further schema, between the same two processes: what
+	 * `further_schema_bytes` leaves out.
+	 */
+	further_schema_code_bytes: NonnegativeInt
 });
 export type HeapFigures = s.Infer<typeof HeapFigures>;
 
@@ -855,8 +909,9 @@ type BenchmarkResultsShape = s.Infer<typeof results_shape>;
  * unique, every per-library record of a scenario table names exactly the
  * libraries of the roster, the survey's libraries and each harvested set's
  * sides are the ones it lists, no table has a row twice, a spread is `null`
- * exactly where there was one pass, and a section the run was narrowed away
- * from holds no data.
+ * exactly where there was one pass or one process, a figure of one process
+ * ranges over nothing, and a section the run was narrowed away from holds no
+ * data.
  */
 export const BenchmarkResults = refined(results_shape, (results, issue) => {
 	const { meta } = results;
@@ -884,7 +939,7 @@ export const BenchmarkResults = refined(results_shape, (results, issue) => {
 		path: Array<string | number>
 	): void => {
 		if ((spread === null) !== (passes === 1)) {
-			issue(path, 'a spread is null exactly where there was one pass');
+			issue(path, 'a spread is null exactly where there was one pass or process');
 		}
 	};
 	const { run, survey, harvest, bundle, allocations, heap, coldstart } = results;
@@ -919,6 +974,25 @@ export const BenchmarkResults = refined(results_shape, (results, issue) => {
 			for (const [id, cell] of Object.entries(row.libs)) {
 				if (is_benchmark_missing(cell)) continue;
 				check_spread(cell.spread, passes, ['run', 'data', 'rows', i, 'libs', id, 'spread']);
+			}
+		}
+	}
+	if (allocations.status === 'measured') {
+		const { rows, processes } = allocations.data;
+		// one process reads one figure, which ranges over nothing
+		const check_range = (min: number, max: number, path: Array<string | number>): void => {
+			if (processes === 1 && min !== max) issue(path, 'one process reads no range');
+		};
+		for (const [i, row] of rows.entries()) {
+			for (const [id, cell] of Object.entries(row.libs)) {
+				if (is_benchmark_missing(cell)) continue;
+				const path = ['allocations', 'data', 'rows', i, 'libs', id];
+				check_range(cell.valid.min_bytes, cell.valid.max_bytes, [...path, 'valid']);
+				check_range(cell.invalid.min_bytes, cell.invalid.max_bytes, [...path, 'invalid']);
+				if (is_benchmark_missing(cell.create)) continue;
+				check_range(cell.create.min_bytes, cell.create.max_bytes, [...path, 'create']);
+				check_range(cell.create.min_ns, cell.create.max_ns, [...path, 'create']);
+				check_spread(cell.create.spread, processes, [...path, 'create', 'spread']);
 			}
 		}
 	}

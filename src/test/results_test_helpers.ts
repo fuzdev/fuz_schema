@@ -7,7 +7,8 @@ import {
 	is_benchmark_missing,
 	type AllocationFigures,
 	type BenchmarkMissing,
-	type ColdstartFigures
+	type ColdstartFigures,
+	type CreationFigures
 } from '../benchmarks/results_schema.ts';
 import { create_fixture_results } from './fixtures/results/fixture_results.ts';
 
@@ -126,6 +127,18 @@ export const to_allocation_figures = (
 		throw new Error(`an allocation cell with no figures: ${JSON.stringify(cell)}`);
 	}
 	return cell;
+};
+
+/**
+ * What building a schema costs, of a cell of allocation that holds figures.
+ *
+ * @throws Error for a library with no figure of it, as one built ahead of time
+ */
+export const to_creation_figures = (figures: AllocationFigures): CreationFigures => {
+	if (is_benchmark_missing(figures.create)) {
+		throw new Error(`no figure of building a schema: ${JSON.stringify(figures.create)}`);
+	}
+	return figures.create;
 };
 
 /** The cells of a cold start row that hold figures: every library's but one with no entry of its form. */

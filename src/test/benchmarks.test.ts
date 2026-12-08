@@ -6,14 +6,19 @@ import * as s from '#lib/schema.ts';
 
 import { APP_KEYS, SCENARIOS, to_app_payload, type Scenario } from '../benchmarks/scenarios.ts';
 import {
-	is_scenario_schema_kept,
 	to_scenario_guard,
 	to_scenario_issues,
 	to_scenario_output
 } from '../benchmarks/scenario_schemas.ts';
-import { is_built_lib } from '../benchmarks/built_libs.ts';
+import {
+	is_built_lib,
+	to_arktype_distinct_source,
+	to_distinct_source_url
+} from '../benchmarks/built_libs.ts';
+import { build_distinct_bundle } from '../benchmarks/bundle_size.ts';
+import { DISTINCT_UNVARIED, type DistinctModule } from '../benchmarks/distinct.ts';
 import { LIBS } from '../benchmarks/libs.ts';
-import { GUARD_ONLY_LIBS, INTERNING_LIBS, LIB_NAMES, has_parse } from '../benchmarks/lib_names.ts';
+import { GUARD_ONLY_LIBS, LIB_NAMES, has_parse } from '../benchmarks/lib_names.ts';
 import * as fuz_schema_schemas from '../benchmarks/libs/schemas/fuz_schema.ts';
 import { find_uncompiled_scenarios } from '../benchmarks/libs/schemas/zod_compiled.ts';
 
@@ -691,32 +696,159 @@ describe('every builder is its factory', () => {
 	});
 });
 
-// The cells a library's keeping of a definition's schema flatters are marked
-// by `INTERNING_LIBS` and this, so the list names every library that keeps one.
-// This library's `string` is a constant, which an app reuses too.
-test('which scenarios a library hands back the schema of, built again', () => {
-	const kept = LIBS.flatMap((lib) =>
-		SCENARIOS.filter((scenario) => is_scenario_schema_kept(lib.schemas, scenario)).map(
-			(scenario) => `${lib.name} ${scenario.name}`
-		)
-	);
-	assert.deepEqual(kept, [
-		'fuz_schema string',
-		// the same constant, which a compile reads: its guard and parse are made anew
-		'fuz_schema_compiled string',
-		// its guards are made once, as their module loads
-		...SCENARIOS.map((scenario) => `fuz_schema_aot ${scenario.name}`),
-		// each library's `string` is one schema too
-		'valita string',
-		'sury string',
-		// a `type` of one definition is one schema, and a `scope` built again is another
-		...['string', 'object_flat', 'object_copy', 'strict_nested', 'pipe', 'union', 'list'].map(
-			(name) => `arktype ${name}`
-		),
-		// its validators are made once, as their module loads
-		...SCENARIOS.map((scenario) => `arktype_aot ${scenario.name}`)
-	]);
-	assert.deepEqual(INTERNING_LIBS, ['arktype', 'arktype_aot', 'fuz_schema_aot']);
+// The key a factory of `libs/distinct/` adds, with the comma and space after it, in
+// each library's text: a computed key named for the index, of an optional string.
+const DISTINCT_KEY =
+	/\[`v\$\{i\}\??`(?: as 'v\?')?\]: (?:'string'|[\w.]+\((?:[\w.]+(?:\(\))?)?\)(?:\.optional\(\))?),\s*/g;
+
+// a module of `libs/distinct/` as the factories it is written from: each factory
+// under its scenario's name with no index, and no key added
+const to_undistinct_source = (source: string): string =>
+	source
+		.replace(DISTINCT_KEY, '')
+		.replace(
+			/^export const distinct_(\w+) = \((?:i: number)?\): ScenarioRunner =>/gm,
+			"export const scenario_$1: ScenarioModule['scenario_$1'] = () =>"
+		);
+
+// Creation and retained heap per further schema are read from the factories of
+// `libs/distinct/`, so each is held to the scenario it is of: the same verdicts,
+// whatever the index, and the text of its library's factory but for the key.
+describe('every factory by index is its scenario with one more key', () => {
+	const written = LIB_NAMES.filter((lib) => !is_built_lib(lib));
+
+	for (const lib of written) {
+		test(`${lib}: the verdicts of its scenarios, at any index`, async () => {
+			const distinct: DistinctModule = await import(to_distinct_source_url(lib));
+			for (const scenario of SCENARIOS) {
+				for (const i of [0, 7, 249]) {
+					const run = distinct[`distinct_${scenario.name}`](i);
+					assert.strictEqual(run(scenario.valid), true, `${scenario.name} ${i} valid`);
+					assert.strictEqual(run(scenario.invalid), false, `${scenario.name} ${i} invalid`);
+				}
+			}
+		});
+
+		// this library's are builders with a runner over each, held to its builders below
+		if (lib === 'fuz_schema') continue;
+		test(`${lib}: the text of its factories, but for the key`, () => {
+			const source = read_benchmark_source(`libs/distinct/${lib}.ts`);
+			assert.deepEqual(
+				find_definition_differences(
+					{ path: `libs/${lib}.ts`, prefix: 'scenario' },
+					{
+						path: `libs/distinct/${lib}.ts`,
+						prefix: 'scenario',
+						source: to_undistinct_source(source)
+					}
+				),
+				[]
+			);
+		});
+	}
+
+	test('fuz_schema: the text of its builders, but for the key', () => {
+		const source = read_benchmark_source('libs/distinct/fuz_schema.ts');
+		// the runners over the builders are after them, and are no definition
+		const builders = source.slice(0, source.indexOf('export const distinct_string ='));
+		assert.notStrictEqual(builders, '');
+		assert.deepEqual(
+			find_definition_differences(
+				{ path: 'libs/schemas/fuz_schema.ts', prefix: 'schema' },
+				{
+					path: 'libs/distinct/fuz_schema.ts',
+					prefix: 'schema',
+					source: builders
+						.replace(DISTINCT_KEY, '')
+						.replace(
+							/^export const distinct_schema_(\w+) = \((?:i: number)?\): [^=]+ =>/gm,
+							'export const schema_$1 = () =>'
+						)
+				}
+			),
+			[]
+		);
+	});
+
+	test('a scenario takes an index where it has an object to add the key to, and has the key there', () => {
+		for (const lib of written) {
+			const source = read_benchmark_source(`libs/distinct/${lib}.ts`);
+			for (const scenario of SCENARIOS) {
+				const varied = !DISTINCT_UNVARIED.includes(scenario.name);
+				const start = source.indexOf(
+					`export const distinct_${lib === 'fuz_schema' ? 'schema_' : ''}${scenario.name} = `
+				);
+				assert.isAtLeast(start, 0, `${lib} ${scenario.name}`);
+				const next = source.indexOf('\nexport const ', start + 1);
+				const text = source.slice(start, next < 0 ? undefined : next);
+				assert.strictEqual(text.includes('(i: number)'), varied, `${lib} ${scenario.name}`);
+				// one on its one schema, and one on each schema of a scenario of many
+				assert.lengthOf(
+					text.match(DISTINCT_KEY) ?? [],
+					varied ? (scenario.many_schemas ? APP_KEYS.length : 1) : 0,
+					`${lib} ${scenario.name}`
+				);
+			}
+		}
+	});
+
+	test('finds a factory by index that is not its scenario', () => {
+		const source = read_benchmark_source('libs/distinct/valibot.ts');
+		const from = 'v.maxLength(50)';
+		assert.include(source, from);
+		assert.lengthOf(
+			find_definition_differences(
+				{ path: 'libs/valibot.ts', prefix: 'scenario' },
+				{
+					path: 'libs/distinct/valibot.ts',
+					prefix: 'scenario',
+					source: to_undistinct_source(source.replace(from, 'v.maxLength(51)'))
+				}
+			),
+			1
+		);
+	});
+
+	// `@ark/aot` reads a definition from the text, so each index's is written out
+	test("ArkType's are written out for its build ahead of time, a definition an index", () => {
+		const source = read_benchmark_source('libs/distinct/arktype.ts');
+		for (const scenario of SCENARIOS) {
+			const text = to_arktype_distinct_source(source, scenario.name, 3);
+			assert.notInclude(text, '${i}', scenario.name);
+			// no other scenario's factory is in it
+			assert.lengthOf(text.match(/^export const distinct_/gm)!, 1, scenario.name);
+			const varied = !DISTINCT_UNVARIED.includes(scenario.name);
+			for (const i of [0, 1, 2]) {
+				assert.strictEqual(text.includes(`'v${i}?': 'string'`), varied, `${scenario.name} ${i}`);
+			}
+			assert.notInclude(text, "'v3?'", scenario.name);
+		}
+		assert.throws(() => to_arktype_distinct_source(source, 'nope', 3), /no distinct_nope/);
+	});
+
+	// a built library's are a bundle of as many definitions as it is built for
+	for (const lib of LIB_NAMES.filter((name) => is_built_lib(name))) {
+		test(`${lib}: a bundle of a count of them, with the verdicts of its scenarios`, async () => {
+			for (const scenario of SCENARIOS.filter((s) => ['object_flat', 'app'].includes(s.name))) {
+				const code = await build_distinct_bundle(lib, scenario, 3);
+				const module: DistinctModule = await import(
+					`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`
+				);
+				const runs = [0, 1, 2].map((i) => module[`distinct_${scenario.name}`](i));
+				for (const [i, run] of runs.entries()) {
+					assert.strictEqual(run(scenario.valid), true, `${scenario.name} ${i} valid`);
+					assert.strictEqual(run(scenario.invalid), false, `${scenario.name} ${i} invalid`);
+				}
+				// each index's definition takes its own key, and no other's
+				if (scenario.name === 'object_flat' && lib === 'fuz_schema_aot') {
+					const with_key = (key: string): unknown => ({ ...(scenario.valid as object), [key]: 1 });
+					assert.strictEqual(runs[0]!(with_key('v0')), false);
+					assert.strictEqual(runs[0]!(with_key('v1')), true);
+					assert.strictEqual(runs[1]!(with_key('v1')), false);
+				}
+			}
+		});
+	}
 });
 
 describe('benchmark scenario inputs', () => {

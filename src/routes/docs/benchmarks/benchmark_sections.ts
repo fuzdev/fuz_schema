@@ -29,8 +29,7 @@ import {
 	type MatrixColumn,
 	type MatrixEntry,
 	type MatrixGroup,
-	type MatrixRow,
-	type MatrixValue
+	type MatrixRow
 } from './benchmark_matrix.ts';
 import { to_geomean, to_spread_band, type ValueBand } from './benchmark_ratio.ts';
 
@@ -113,15 +112,15 @@ const to_missing_entry = (cell: BenchmarkMissing): MatrixEntry => ({
 	why: cell.why
 });
 
-/** What marks a figure of one kept definition repeated, and what the mark says. */
-export const INTERNED_MARK = {
-	text: '†',
-	title:
-		'the library hands back the schema it built before for the same definition, so this is of one schema kept and not of the distinct schemas an app defines'
-};
+/** All a further schema holds: its heap and external memory, and its bytecode and machine code. */
+export const to_further_schema_total = (figures: {
+	further_schema_bytes: number;
+	further_schema_code_bytes: number;
+}): number => figures.further_schema_bytes + figures.further_schema_code_bytes;
 
-const to_interned_options = (interned: boolean): Partial<MatrixValue> =>
-	interned ? { mark: INTERNED_MARK, unranked: INTERNED_MARK.title } : {};
+/** What a group of figures read from distinct definitions says of them, see `src/benchmarks/distinct.ts`. */
+export const DISTINCT_NOTE =
+	"each schema the scenario's with one more optional key, so no two are the same definition";
 
 const to_entries = <T>(
 	libs: Readonly<Record<string, T>>,
@@ -130,14 +129,31 @@ const to_entries = <T>(
 	Object.fromEntries(Object.entries(libs).map(([lib, cell]) => [lib, to_entry(cell, lib)]));
 
 /**
- * What a figure of heap bytes a parse allocates, or building a schema does,
- * repeats within, as a share of it: a row of `benchmark:allocations` repeats
- * within about a percent from process to process, which the benchmarks'
- * documentation says under "Reading the numbers". The script takes one figure
- * a process and has no spread of its own, so this stands in for one: two such
- * figures whose one-percent bands overlap are level.
+ * What heap bytes a parse allocates are read with at the least, as a share of
+ * the figure either side. `benchmark:allocations` reads a figure in several
+ * fresh processes, and its band is what they ranged over, widened to this
+ * where it is narrower: processes that agree can still all have settled at
+ * one of the few levels a row reads at, see the benchmarks' documentation
+ * under "Reading the numbers". `benchmark:harvest` reads its bytes in one
+ * process, and has this alone.
  */
 export const ALLOCATION_TOLERANCE = 0.01;
+
+/**
+ * The band of heap bytes read in several processes: the least to the most of
+ * them, and at least `ALLOCATION_TOLERANCE` either side of the median.
+ */
+export const to_allocation_band = (figures: {
+	bytes: number;
+	min_bytes: number;
+	max_bytes: number;
+}): ValueBand => {
+	const floor = to_spread_band(figures.bytes, ALLOCATION_TOLERANCE);
+	return {
+		low: Math.min(figures.min_bytes, floor.low),
+		high: Math.max(figures.max_bytes, floor.high)
+	};
+};
 
 /**
  * What a retained-heap total repeats to, in bytes either side of it: about a
@@ -533,50 +549,68 @@ export const to_coldstart_groups = (results: BenchmarkResults): Array<MatrixGrou
  * Allocation: heap bytes a parse of valid input allocates, then one of
  * invalid input, then building a schema, a row a scenario. A figure is exact
  * for the code the engine is running, which is settled per process and not
- * always the same way, so each is read with `ALLOCATION_TOLERANCE` either side
- * of it. A figure of building one kept definition again is marked and not
- * ranked.
+ * always the same way, so each is the median of several processes and is
+ * read with what they ranged over, by `to_allocation_band`. Building a
+ * schema is of a definition of its own each build, and a library built ahead
+ * of time has no figure of it.
  *
  * @returns the groups, none when the file measured no allocation
  */
 export const to_allocation_groups = (results: BenchmarkResults): Array<MatrixGroup> => {
 	const data = to_section_data(results, 'allocations');
 	if (!data) return [];
+	const to_entry = (figures: {
+		bytes: number;
+		min_bytes: number;
+		max_bytes: number;
+	}): MatrixEntry =>
+		to_value_entry(figures.bytes, {
+			band: to_allocation_band(figures),
+			details:
+				data.processes > 1
+					? [
+							`processes from ${format_bytes(figures.min_bytes)} to ${format_bytes(figures.max_bytes)}`
+						]
+					: []
+		});
 	const to_group = (
 		id: 'valid_bytes' | 'invalid_bytes' | 'create_bytes',
-		label: string
+		label: string,
+		note: string | null = null
 	): MatrixGroup => ({
 		key: `allocation:${id}`,
 		label,
-		note: null,
+		note,
 		rows: data.rows.map((row) =>
 			to_matrix_row({
 				key: `allocation:${id}:${row.scenario}`,
 				label: row.scenario,
 				unit: 'bytes',
 				direction: 'lower',
-				entries: to_entries(row.libs, (figures) =>
-					is_missing(figures)
-						? to_missing_entry(figures)
-						: to_value_entry(figures[id], {
-								band: to_spread_band(figures[id], ALLOCATION_TOLERANCE),
-								...(id === 'create_bytes' ? to_interned_options(figures.interned) : {})
-							})
-				)
+				entries: to_entries(row.libs, (figures) => {
+					if (is_missing(figures)) return to_missing_entry(figures);
+					if (id === 'valid_bytes') return to_entry(figures.valid);
+					if (id === 'invalid_bytes') return to_entry(figures.invalid);
+					return is_missing(figures.create)
+						? to_missing_entry(figures.create)
+						: to_entry(figures.create);
+				})
 			})
 		)
 	});
 	return [
 		to_group('valid_bytes', 'A parse of valid input'),
 		to_group('invalid_bytes', 'A parse of invalid input'),
-		to_group('create_bytes', 'Building a schema')
+		to_group('create_bytes', 'Building a schema', DISTINCT_NOTE)
 	];
 };
 
 /**
  * The time to build a scenario's schema, warm, from the allocation
- * benchmark's processes, a row a scenario. It is timed once in one process a
- * library, so it has no measure of what it ranges over, and is shown and not
+ * benchmark's processes, a row a scenario. It is timed once in each process,
+ * so it is the median of the processes and is compared as a time of passes
+ * is, by the spreads, half of what each ranged over. A file of one process
+ * has no measure of what a time ranges over, and its times are shown and not
  * compared.
  *
  * @returns the group, or null when the file measured no allocation
@@ -584,21 +618,34 @@ export const to_allocation_groups = (results: BenchmarkResults): Array<MatrixGro
 export const to_creation_group = (results: BenchmarkResults): MatrixGroup | null => {
 	const data = to_section_data(results, 'allocations');
 	if (!data) return null;
+	const compared = data.processes > 1;
 	return {
 		key: 'creation',
 		label: 'Building a schema, warm',
-		note: 'one timing in one process a library: shown, not compared',
+		note: compared
+			? `the median of ${data.processes} processes; ${DISTINCT_NOTE}`
+			: `one timing in one process a library: shown, not compared; ${DISTINCT_NOTE}`,
 		rows: data.rows.map((row) =>
 			to_matrix_row({
 				key: `creation:${row.scenario}`,
 				label: row.scenario,
 				unit: 'ns',
 				direction: 'lower',
-				compared: false,
+				compared,
 				entries: to_entries(row.libs, (figures) =>
 					is_missing(figures)
 						? to_missing_entry(figures)
-						: to_value_entry(figures.create_ns, to_interned_options(figures.interned))
+						: is_missing(figures.create)
+							? to_missing_entry(figures.create)
+							: to_value_entry(figures.create.ns, {
+									spread: figures.create.spread,
+									band: { low: figures.create.min_ns, high: figures.create.max_ns },
+									details: compared
+										? [
+												`processes from ${format_ns(figures.create.min_ns)} to ${format_ns(figures.create.max_ns)}`
+											]
+										: []
+								})
 				)
 			})
 		)
@@ -610,8 +657,10 @@ export const to_creation_group = (results: BenchmarkResults): MatrixGroup | null
  * parsed once, over a bare process, then what each further schema adds, a row
  * a scenario. A total is read with `HEAP_TOTAL_TOLERANCE_BYTES` either side
  * of it and a figure per further schema with `HEAP_FURTHER_TOLERANCE_BYTES`,
- * what each repeats to. A figure per further schema of one kept definition
- * repeated is marked and not ranked.
+ * what each repeats to. A further schema is a definition of its own, and its
+ * figure is all it holds: the heap and external memory, and the bytecode and
+ * machine code of it, which a library that compiles a schema holds for each.
+ * That part is a third group too, shown and not compared.
  *
  * @returns the groups, none when the file measured no retained heap
  */
@@ -652,14 +701,34 @@ export const to_heap_groups = (results: BenchmarkResults): Array<MatrixGroup> =>
 		{
 			key: 'heap:further',
 			label: 'Each further schema',
-			note: `read between processes holding ${data.counts.few} schemas and ${data.counts.many}`,
+			note: `its code among it, read between processes holding ${data.counts.few} schemas and ${data.counts.many}, ${DISTINCT_NOTE}`,
 			rows: data.rows.map((row) =>
 				to_row('further', row.scenario, row.libs, (figures) =>
-					to_value_entry(figures.further_schema_bytes, {
-						band: to_tolerance_band(figures.further_schema_bytes, HEAP_FURTHER_TOLERANCE_BYTES),
-						...to_interned_options(figures.interned)
+					to_value_entry(to_further_schema_total(figures), {
+						band: to_tolerance_band(to_further_schema_total(figures), HEAP_FURTHER_TOLERANCE_BYTES),
+						details: [
+							`heap and external ${format_bytes(figures.further_schema_bytes)}`,
+							`bytecode and machine code ${format_bytes(figures.further_schema_code_bytes)}`
+						]
 					})
 				)
+			)
+		},
+		{
+			key: 'heap:further_code',
+			label: 'Of which, bytecode and machine code',
+			note: 'a part of the figures above, which a library that makes or ships code per schema holds for each: shown, not compared',
+			rows: data.rows.map((row) =>
+				to_matrix_row({
+					key: `heap:further_code:${row.scenario}`,
+					label: row.scenario,
+					unit: 'bytes',
+					direction: 'lower',
+					compared: false,
+					entries: to_entries(row.libs, (figures) =>
+						to_value_entry(figures.further_schema_code_bytes)
+					)
+				})
 			)
 		}
 	];

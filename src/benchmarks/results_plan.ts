@@ -81,9 +81,9 @@ export const RESULTS_STEPS: ReadonlyArray<ResultsStep> = [
 	{
 		id: 'allocations',
 		script: 'benchmark:allocations',
-		smoke_args: [],
+		smoke_args: ['--processes', '1'],
 		needs: null,
-		estimate_s: { full: 280, smoke: 280 }
+		estimate_s: { full: 850, smoke: 285 }
 	},
 	{
 		id: 'heap',
@@ -395,7 +395,7 @@ export const RESULTS_LIB_INFO: Readonly<
 			},
 			{
 				about: ['creation', 'heap'],
-				text: 'It keeps one schema of a definition and hands it back when the same definition is built again, which a figure marked `†` is of.'
+				text: 'It keeps the schema of each definition it builds, so a figure of distinct definitions holds every one.'
 			}
 		]
 	},
@@ -427,8 +427,12 @@ export const RESULTS_LIB_INFO: Readonly<
 				text: 'It has no entry that imports its package, as its build step inlines it: it is measured bundled alone.'
 			},
 			{
-				about: ['creation', 'heap'],
-				text: 'Its validators are made once as their module loads, and building a schema again hands the one made back, which a figure marked `†` is of.'
+				about: ['creation'],
+				text: 'Its validators are made as its module loads, so it builds no schema as the program runs, and has no figure of building one.'
+			},
+			{
+				about: ['heap'],
+				text: 'Each further schema is a definition its build step wrote out, in a bundle built for the count of them.'
 			},
 			{
 				about: ['types'],

@@ -18,9 +18,6 @@
 
 	const { data }: PageProps = $props();
 
-	// what the table calls each kind of library, as the list above the charts does
-	const TIER_NAMES = { interpreted: 'interpreted', compiled: 'compiled', aot: 'AOT' } as const;
-
 	const benchmarks = $derived(data.benchmarks);
 	// the columns that are this library in another mode, which a file may have none of
 	const modes = $derived(benchmarks ? to_maintained_columns(benchmarks.columns).modes : []);
@@ -92,14 +89,11 @@
 				{#if tiered}
 					The charts stripe the row of a compiled library, AOT or not.
 				{/if}
-				The <a href="https://github.com/fuzdev/fuz_schema#fuz_schema">README's claims</a> compare
-				like with like: fuz_schema as it is imported against the interpreted libraries, compiled
-				against the compiled and AOT ones, and its AOT guards against every library's guard. Each
-				chart's footer says what qualifies that chart alone, and
+				Each chart's footer says what qualifies that chart alone, and
 				<a href="#the-libraries">the table under the charts</a> says what qualifies a library's
 				figures in more than one.
 			</p>
-			<div class="charts">
+			<div class="benchmarks-charts">
 				{#each benchmarks.charts as chart (chart.row.key)}
 					<BenchmarksChart
 						columns={chart_columns.filter((column) => chart.columns.includes(column.id))}
@@ -118,7 +112,6 @@
 				<thead>
 					<tr>
 						<th scope="col">library</th>
-						{#if tiered}<th scope="col">kind</th>{/if}
 						<th scope="col">what was measured, and what qualifies it in more than one chart</th>
 					</tr>
 				</thead>
@@ -126,7 +119,6 @@
 					{#each benchmarks.columns as column (column.id)}
 						<tr>
 							<th scope="row">{column.label}</th>
-							{#if tiered}<td>{column.tier ? TIER_NAMES[column.tier] : ''}</td>{/if}
 							<td>
 								<small>
 									{#each [
@@ -156,11 +148,5 @@
 	th[scope='row'] {
 		text-align: left;
 		white-space: nowrap;
-	}
-	/* two charts side by side where they fit, one per line where they don't */
-	.charts {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 36rem), 1fr));
-		column-gap: var(--space_xl5);
 	}
 </style>

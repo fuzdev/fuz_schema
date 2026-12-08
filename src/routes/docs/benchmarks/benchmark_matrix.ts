@@ -6,7 +6,7 @@
  *
  * An entry is a number or the reason there is none, and only a number ever
  * enters a ratio or a geometric mean. A number that can't be ranked, like a
- * figure of one kept definition repeated, has no ratio and never hands "best"
+ * time inside what a bare process ranges over, has no ratio and never hands "best"
  * to the runner-up: its row has no baseline until a reader picks one.
  *
  * A difference is read against what the numbers' readings range over. Two
@@ -199,8 +199,6 @@ export interface MatrixValue {
 	 * that of their most. Two means whose bands overlap are not a difference.
 	 */
 	band: ValueBand | null;
-	/** A mark printed after the number, like `†`, with what it says, or null. */
-	mark: { text: string; title: string } | null;
 	details: Array<string>;
 	/**
 	 * Why the number can't be compared with another, or null when it can. Such a
@@ -252,7 +250,6 @@ export const to_value_entry = (
 	text: null,
 	spread: null,
 	band: null,
-	mark: null,
 	details: [],
 	unranked: null,
 	...options
@@ -596,11 +593,9 @@ export const format_matrix_value = (value: number, unit: MatrixUnit): string => 
 	}
 };
 
-/** An entry as text: its number in the row's unit with its mark, or what it says in place of one. */
+/** An entry as text: its number in the row's unit, or what it says in place of one. */
 export const format_matrix_entry = (entry: MatrixEntry, unit: MatrixUnit): string =>
-	entry.kind === 'value'
-		? (entry.text ?? format_matrix_value(entry.value, unit)) + (entry.mark?.text ?? '')
-		: entry.text;
+	entry.kind === 'value' ? (entry.text ?? format_matrix_value(entry.value, unit)) : entry.text;
 
 /**
  * The columns ordered best first by their number in the row, by its direction,
@@ -668,7 +663,7 @@ export const to_matrix_bars = (
 		return {
 			column,
 			text: format_matrix_entry(entry, row.unit),
-			why: entry.kind === 'value' ? (entry.mark?.title ?? entry.unranked) : entry.why,
+			why: entry.kind === 'value' ? entry.unranked : entry.why,
 			has_value: entry.kind === 'value',
 			fraction: Math.min(fraction, 1),
 			cut: fraction > 1,

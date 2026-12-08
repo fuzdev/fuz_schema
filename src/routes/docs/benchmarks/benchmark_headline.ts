@@ -1,7 +1,9 @@
 /**
- * The headline figures of the landing page, each one row drawn as bars, read
- * from a results file by the functions the benchmarks page builds its tables
- * with, so a chart never shows a number the page doesn't.
+ * The headline figures, each one row drawn as bars, read from a results file
+ * by the functions the benchmarks page builds its tables with, so a chart
+ * never shows a number the page doesn't. Each opens the section of the
+ * benchmarks page it summarizes, and the landing page draws the ones marked
+ * `landing`.
  *
  * They are chosen by rule and not by outcome: the whole of each section's
  * comparison, as a geometric mean over every row all the libraries have a
@@ -18,12 +20,7 @@
  */
 
 import type { BenchmarkFigureKind, BenchmarkResults } from '../../../benchmarks/results_schema.ts';
-import {
-	matrix_row_entry,
-	to_geomean_row,
-	type MatrixColumn,
-	type MatrixRow
-} from './benchmark_matrix.ts';
+import { to_geomean_row, type MatrixColumn, type MatrixRow } from './benchmark_matrix.ts';
 import {
 	COLDSTART_SUMMARY_STAGE,
 	TIME_INPUTS,
@@ -47,6 +44,11 @@ export interface HeadlineChart {
 	section: BenchmarkSectionId;
 	/** The ids of the libraries it draws, in the roster's order: every one, or every one with a parse. */
 	columns: Array<string>;
+	/**
+	 * Whether the landing page draws it. Every chart opens its section of the
+	 * benchmarks page.
+	 */
+	landing: boolean;
 }
 
 /** The form of entry the cold-start headline reads: the chunk a bundler makes. */
@@ -60,11 +62,14 @@ const HEADLINE_COLDSTART_FORM = 'bundled';
  * library's own code, paid once, and the second is what an app of many
  * schemas pays for each. Each timed one is a geometric mean over the rows
  * every library has a figure of, and its note says how many of how many. A
- * figure the file holds no number for is left out. What each further schema
- * adds is a mean of the libraries whose figure can be ranked on every row: one
- * marked as not comparable on some row, as a library that hands back the schema
- * it built before is, is drawn with that reason in place of a bar, so the rest
- * keep their chart.
+ * figure the file holds no number for is left out.
+ *
+ * The landing page draws every one but the memory per further schema. About
+ * a kilobyte of each of its figures is the method's, the same for every
+ * library, its rows are two scenarios', and each schema in it has parsed
+ * once, so it reads as an order of magnitude and not a headline: the
+ * benchmarks page draws it at the top of its memory section, beside the rows
+ * it is of.
  */
 export const to_headline_charts = (results: BenchmarkResults): Array<HeadlineChart> => {
 	const all = results.meta.libs.map((lib) => lib.id);
@@ -83,7 +88,8 @@ export const to_headline_charts = (results: BenchmarkResults): Array<HeadlineCha
 			note: 'bytes of every scenario in one bundle, minified and gzipped',
 			about: ['bundle'],
 			section: 'size',
-			columns
+			columns,
+			landing: true
 		});
 	}
 
@@ -99,7 +105,8 @@ export const to_headline_charts = (results: BenchmarkResults): Array<HeadlineCha
 				note: to_note('time per call', row),
 				about: [id],
 				section: 'time',
-				columns: id === 'guard' ? all : columns
+				columns: id === 'guard' ? all : columns,
+				landing: true
 			});
 		}
 	}
@@ -120,7 +127,8 @@ export const to_headline_charts = (results: BenchmarkResults): Array<HeadlineCha
 			),
 			about: ['coldstart'],
 			section: 'coldstart',
-			columns
+			columns,
+			landing: true
 		});
 	}
 
@@ -136,31 +144,16 @@ export const to_headline_charts = (results: BenchmarkResults): Array<HeadlineCha
 			),
 			about: ['heap'],
 			section: 'memory',
-			columns
+			columns,
+			landing: true
 		});
 	}
 
 	const further_group = to_heap_groups(results).find((group) => group.key === 'heap:further');
-	// the reason a library's figure is not ranked on some row, by library
-	const unranked = new Map<string, string>();
-	for (const row of further_group?.rows ?? []) {
-		for (const column of columns) {
-			const entry = matrix_row_entry(row, column);
-			if (entry.kind === 'value' && entry.unranked !== null) unranked.set(column, entry.unranked);
-		}
-	}
 	const further =
 		further_group &&
-		to_geomean_row(
-			further_group.rows,
-			columns.filter((column) => !unranked.has(column)),
-			'headline:memory_further',
-			'every scenario'
-		);
+		to_geomean_row(further_group.rows, columns, 'headline:memory_further', 'every scenario');
 	if (further_group && further) {
-		for (const [column, why] of unranked) {
-			further.entries[column] = { kind: 'none', text: 'not ranked', why };
-		}
 		charts.push({
 			row: further,
 			title: 'Memory per further schema',
@@ -170,7 +163,8 @@ export const to_headline_charts = (results: BenchmarkResults): Array<HeadlineCha
 			),
 			about: ['heap'],
 			section: 'memory',
-			columns
+			columns,
+			landing: false
 		});
 	}
 
@@ -178,6 +172,10 @@ export const to_headline_charts = (results: BenchmarkResults): Array<HeadlineCha
 		(chart) => chart.row.empty === null && Object.keys(chart.row.entries).length > 0
 	);
 };
+
+/** The headline figures the landing page draws: those marked `landing`, see `to_headline_charts`. */
+export const to_landing_charts = (results: BenchmarkResults): Array<HeadlineChart> =>
+	to_headline_charts(results).filter((chart) => chart.landing);
 
 /**
  * The notes of each library that qualify more than one of the charts, by the

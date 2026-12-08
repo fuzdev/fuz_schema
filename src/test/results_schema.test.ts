@@ -26,6 +26,7 @@ import {
 	load_fixture,
 	load_full_run,
 	to_allocation_figures,
+	to_creation_figures,
 	to_measured
 } from './results_test_helpers.ts';
 
@@ -113,9 +114,14 @@ describe('the fixture run', () => {
 		const allocations = to_measured(results, 'allocations').rows
 			.flatMap((row) => Object.values(row.libs).filter((cell) => !is_benchmark_missing(cell)))
 			.map(to_allocation_figures);
-		// no library of the fixture keeps a definition's schema
-		assert.ok(allocations.every((figures) => !figures.interned));
-		assert.ok(allocations.some((figures) => figures.valid_bytes === 0));
+		// a library built ahead of time has no figure of building a schema, and says why
+		assert.ok(allocations.some((figures) => is_benchmark_missing(figures.create)));
+		assert.ok(allocations.some((figures) => figures.valid.bytes === 0));
+		// heap bytes every process read alike, and heap bytes that range
+		assert.ok(
+			allocations.some((figures) => figures.invalid.min_bytes === figures.invalid.max_bytes)
+		);
+		assert.ok(allocations.some((figures) => figures.invalid.min_bytes < figures.invalid.max_bytes));
 	});
 });
 
@@ -229,6 +235,40 @@ describe('the sections agree with the roster and with themselves', () => {
 		const results2 = load_fixture();
 		to_measured(results2, 'survey').passes = 1;
 		assert_rejects(results2, 'a spread is null exactly where there was one pass');
+	});
+
+	test('heap bytes are a median between the least and the most, and one process reads no range', () => {
+		const to_zod = (of: ReturnType<typeof load_fixture>) =>
+			to_allocation_figures(to_measured(of, 'allocations').rows[0]!.libs.zod);
+		const results = load_fixture();
+		const zod = to_zod(results);
+		zod.valid.bytes = zod.valid.max_bytes + 1;
+		assert_rejects(results, 'the median is between the least and the most');
+		const results2 = load_fixture();
+		to_creation_figures(to_zod(results2)).min_ns = to_creation_figures(to_zod(results2)).ns + 1;
+		assert_rejects(results2, 'the median is between the fastest and the slowest process');
+		// a file of one process reads no range, and no spread of creation time
+		const results3 = load_fixture();
+		to_measured(results3, 'allocations').processes = 1;
+		assert_rejects(results3, 'one process reads no range');
+		assert_rejects(results3, 'a spread is null exactly where there was one pass or process');
+		const results4 = load_fixture();
+		const one = to_measured(results4, 'allocations');
+		one.processes = 1;
+		for (const row of one.rows) {
+			for (const cell of Object.values(row.libs)) {
+				if (is_benchmark_missing(cell)) continue;
+				for (const figures of [cell.valid, cell.invalid]) {
+					figures.min_bytes = figures.max_bytes = figures.bytes;
+				}
+				if (is_benchmark_missing(cell.create)) continue;
+				cell.create.min_bytes = cell.create.max_bytes = cell.create.bytes;
+				cell.create.min_ns = cell.create.max_ns = cell.create.ns;
+				cell.create.spread = null;
+			}
+		}
+		// and parses
+		parse_benchmark_results(results4);
 	});
 
 	test('the survey names its libraries, and every row is of its subject', () => {

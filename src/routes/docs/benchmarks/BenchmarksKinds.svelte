@@ -28,7 +28,7 @@
 			{
 				name: 'AOT',
 				labels: to_labels('aot'),
-				text: "These compile the schema ahead of time, as the program is built, so nothing compiles as it runs, and each schema's code ships in the bundle, which grows by more with each schema than the other kinds' do."
+				text: "These compile the schema ahead of time, as the program is built, so nothing compiles as it runs. Each schema's code ships in the bundle, so an AOT bundle grows by more with each schema than the other kinds' do: the scenarios here are few and small, which favors it."
 			}
 		].filter((kind) => kind.labels.length)
 	);

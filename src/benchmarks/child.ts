@@ -28,7 +28,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { is_built_lib, to_lib_module_path } from './built_libs.ts';
-import { build_scenario_bundle } from './bundle_size.ts';
+import type { Scenario } from './scenarios.ts';
+import { build_distinct_bundle, build_scenario_bundle } from './bundle_size.ts';
 
 /**
  * Where generated modules are written: under `node_modules`, so an unbundled
@@ -200,6 +201,31 @@ export const prepare_entry = async (
 		source = source.replaceAll(specifier, built_specifier);
 	}
 	write_if_changed(path, source);
+	return path;
+};
+
+/**
+ * Writes the entry module a process that holds distinct definitions imports,
+ * a bundle, and returns its path. The entry exports the scenario's
+ * `distinct_<name>` factory, which takes an index, see `distinct.ts`. A built
+ * library's entry holds `count` definitions written out, so it has one for
+ * each count.
+ *
+ * @param lib - basename of a module in `libs/`
+ * @param count - how many definitions the process builds
+ */
+export const prepare_distinct_entry = async (
+	lib: string,
+	scenario: Pick<Scenario, 'name' | 'many_schemas'>,
+	count: number
+): Promise<string> => {
+	const path = join(
+		CHILD_DIR,
+		'bundled',
+		lib,
+		is_built_lib(lib) ? `${scenario.name}.distinct.${count}.mjs` : `${scenario.name}.distinct.mjs`
+	);
+	write_if_changed(path, await build_distinct_bundle(lib, scenario, count));
 	return path;
 };
 
