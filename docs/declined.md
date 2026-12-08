@@ -2,7 +2,7 @@
 
 Trades that were built, measured, and not taken. Each is here so it isn't
 built again without a new reason, and so the reason can be checked when one
-turns up. What was taken instead is in [design.md](design.md).
+turns up. [design.md](design.md) has what was taken instead.
 
 An entry is one trade: what it was, what it **gave**, what it **cost**, **why**
 it was declined, what **reopens** it, and the release it was **measured**
@@ -170,7 +170,7 @@ first time it is read, then lets go of the schema and the input.
   the walk still runs on to the hundredth failure, so it saves less than
   the probe.
 - **Measured**: before v0.7.2, on Node 26.13: bytes and the test suite. Not
-  timed, as the behavior decided it.
+  timed, since the behavior decided it.
 
 ## Object loops
 
@@ -256,10 +256,10 @@ the entries present, in place of asking `Object.hasOwn` of the keys.
 - **Reopens**: nothing known.
 - **Measured**: before v0.2.0.
 
-Counting only the entries present, as the entries loop reads each value
-anyway, and skipping the check when the counts agree, has the same hole and
-one more, and was refused on soundness before v0.5.7, unbuilt, as it would buy
-little: the input's keys still have to be enumerated to be counted, most of
+Counting only the entries present, in the entries loop, which reads each
+value anyway, and skipping the check when the counts agree, has the same hole and
+one more, and was refused on soundness before v0.5.7, unbuilt, since it would
+buy little: the input's keys still have to be enumerated to be counted, most of
 what the check costs. And a value read
 through the prototype counts, so `object({constructor: optional(unknown)})`
 given the JSON `{"z": 1}` reads `Object` at `constructor`, counts one entry
@@ -325,7 +325,7 @@ The same search, only for a key out of order that follows one in place, and
   first key of 21 0.21x and a rotated 7 0.70x.
 - **Cost**: +25 gzip on the core, and still slower out of order there: 6 keys
   reversed 1.34x, one swapped pair 1.52x, and 100 keys in an order that puts
-  a key out of place after each in place 2.81x, as the search still grows
+  a key out of place after each in place 2.81x, since the search still grows
   with the width.
 - **Why**: more core bytes than the plain search, and the same cost the
   input can choose.
@@ -507,7 +507,7 @@ after them.
 - **Cost**: the enumeration runs ahead of an entry that fails. Through `is`,
   which returned at that entry, 1.74x with no key to drop and 1.49x with one,
   and a failure through `parse` 1.80x with a key to drop and 1.22x without.
-  A `union` of three whose last option matches 1.19x, as each option that
+  A `union` of three whose last option matches 1.19x, since each option that
   misses enumerates first. An entry that changes with no key to drop 1.12x,
   and an env file with transforms and keys to drop 1.21x alone, past its A/A.
 - **Why**: valid input slower, and probes and failures much slower, for
@@ -610,7 +610,7 @@ What was taken: a copy is made after the entries have run, and reads the
 keys it keeps a second time, see [design.md](design.md#copy-on-write-output).
 A getter or a `Proxy` that gives another value then puts one in the output
 that no schema was given. Parsed JSON can't, and the library never writes to
-its input. A caller that needs a snapshot makes one,
+its input. For a snapshot, parse a clone,
 `s.parse(schema, structuredClone(input))`, see the README.
 
 ### The entries run again when a copy starts
@@ -639,7 +639,7 @@ the entries ran on and reads the input no second time.
 - **Gave**: a copy holds only values a schema was given.
 - **Cost**: +11 gzip on the core, and the path that returns the input as it
   came allocates: the realistic cases that come back as they came, together,
-  went from 27,833 to 857,475 bytes a parse, a figure of the run that built
+  went from 27,833 to 857,475 bytes a parse, a figure from the run that built
   it, not measured again.
 - **Why**: it puts a cost on every input that comes back, the path
   copy-on-write is for, and is not a snapshot.
@@ -786,7 +786,7 @@ it.
 
 - **Gave**: arrays of a lazy 0.65x, and a real manifest schema 0.91x.
 - **Cost**: one write to a schema's `run` makes that field mutable for every
-  schema, as they share a hidden class. A root array of strings went from
+  schema, since they share a hidden class. A root array of strings went from
   6.28 ns to 9.46 ns once any lazy had been used. A grade sees it only
   apart: in `matrix` and `alone` its two versions share a process, so both
   pay.
@@ -795,7 +795,7 @@ it.
 - **Measured**: before v0.2.0.
 
 The same written on an object with no prototype keeps the shared field
-constant, as the write is to another hidden class. But that is a second
+constant, since the write is to another hidden class. But that is a second
 hidden class at every `schema.run` load: the realistic valid path 15% slower
 in the matrix, before v0.2.0.
 
@@ -907,7 +907,7 @@ the object and the key on, in place of two closures chosen when the schema is
 made.
 
 - **Gave**: fewer bytes, 42 gzip on `union`, and 30 on the `pipe` scenario.
-- **Cost**: slower on valid input, as it hands two arguments to a `run` that
+- **Cost**: slower on valid input, since it hands two arguments to a `run` that
   doesn't take them. For `pipe`, a hundred numbers each through three
   actions 1.11x in the matrix, and each through a `check` 1.15x. For
   `nullable`, `each/nullable_null/valid` 1.52x in the matrix.
@@ -1055,9 +1055,9 @@ One function asked by `union`, `pipe`, `nullable`, and `message` whether
 what they hold takes the object and the key, in place of the test written out
 at each.
 
-- **Gave**: smaller where the four are together: `last in` 9 gzip on `union`
+- **Gave**: smaller when the four are together: `last in` 9 gzip on `union`
   and 8 on `pipe`, and 4 on all the scenarios together.
-- **Cost**: larger where one is alone: `alone` +14 gzip on `union`, +7 on
+- **Cost**: larger when one is alone: `alone` +14 gzip on `union`, +7 on
   `pipe`, +6 on `message` and on `nullable`, and the `union` and `pipe`
   scenarios +10 and +7. Core and time the same.
 - **Why**: `alone` is what a consumer of the kind ships, see
@@ -1284,7 +1284,7 @@ within the bounds after it.
   what a parameter's document is read for. The bytes are opt-in, of a module
   only a consumer that writes JSON Schema bundles.
 - **Reopens**: a consumer whose validator or documents can't take a long
-  pattern, as the one of every safe integer, about 535 characters signed.
+  pattern, like the one of every safe integer, about 535 characters signed.
 - **Measured**: before v0.6.0, on Node 26.13.
 
 ## The parse context
@@ -1297,7 +1297,7 @@ A module-level context reset by each parse, in place of a new object.
 - **Cost**: a parse the engine had inlined whole got up to 2x slower. A new
   context never leaves the parse, so the engine removes it. A kept one
   escapes.
-- **Why**: the valid path got slower, where a program has one schema.
+- **Why**: the valid path got slower when a program has one schema.
 - **Reopens**: nothing known.
 - **Measured**: before v0.2.0.
 
@@ -1366,7 +1366,7 @@ no index signature.
   generic helpers over the library, which then don't compile where they are
   read, and takes `object([string])`, an array of schemas. With a guard
   against an array and a constraint of `variant`'s options in kind the tests
-  pass, at about 0.4% more type instantiations, a figure of the run that
+  pass, at about 0.4% more type instantiations, a figure from the run that
   built it, not measured again, and the restriction still
   holds at `SchemaNode` and at every consumer helper constrained by
   `SchemaEntries`.
@@ -1383,7 +1383,7 @@ no index signature.
 registry, in place of reading the registry by its key in `schema.ts`.
 
 - **Gave**: the registry's key written once, and 12 gzip off `message` last in.
-- **Cost**: 28 gzip on `message` alone, as the registry is then made in
+- **Cost**: 28 gzip on `message` alone, since the registry is then made in
   every bundle that uses `message`, and an export that is no API.
 - **Why**: larger where `message` is used without `meta`, and the key is a
   contract between versions already, which a test holds `schema.ts` to.
@@ -1406,9 +1406,9 @@ Every schema a Standard Schema natively, in place of the
 
 ## The compiler
 
-What was taken is in [design.md](design.md#compiling). An entry rests on what is
+[design.md](design.md#compiling) has what was taken. An entry rests on what is
 exact where it can, counted runs, heap bytes a call, and gzip, and gives a
-time only where the trade is about time. A time was read a contender to a
+time only when the trade is about time. A time was read a contender to a
 process, passes interleaved, as
 [the timing across libraries](benchmarks.md#timing-across-libraries) is, on
 a machine that was not quiet: it is exploratory, and its entry says the
@@ -1427,7 +1427,7 @@ present, in place of comparing each key with the entries' names.
   recursive schema of small strict objects 1.09x, 352 ns against 322. By
   `Object.keys(value).length` it was slower on all three: 1439 ns, 26.2
   against 21.7, and 366.
-- **Why**: a hole in strictness, for a gain on one shape. The times are of
+- **Why**: a hole in strictness, for a gain on one shape. The times come from
   one run with no A/A in it: the passes of the two forms don't overlap on the
   hundred objects.
 - **Reopens**: nothing known. Enumerating is the cost: with no check at all
@@ -1519,10 +1519,10 @@ output.
   comes back as itself in 1094 ns against 1423.
 - **Cost**: the harvested documents it answers without the interpreter: none
   of the docinfo set's modules, each with a default filled in below the root,
-  and one of the package manifests, as it can't say a `transform` gave its
+  and one of the package manifests, since it can't say a `transform` gave its
   input back, where the form taken answers all of both.
   And a `check` runs twice on every input whose output is a copy. In time, a
-  document with defaults filled in 6921 ns against 2339. Both times are of
+  document with defaults filled in 6921 ns against 2339. Both times come from
   one run, whose A/As were within 3%.
 - **Why**: real schemas fill defaults in and drop keys, below the root.
   Building the copy at the root alone answered no more of those documents.
@@ -1600,7 +1600,7 @@ refused.
   over the library +38. `compile_guard` and `compile_parse` +0.
 - **Why**: a schema whose author put a lying `Proxy` in it is malformed, and
   no bytes are spent guarding one. No input reaches it, and the text stays a
-  pattern either way, as its `source` goes through the rule a key does. It
+  pattern either way, since its `source` goes through the rule a key does. It
   is declared in [design.md](design.md#a-guard-written-as-a-module).
 - **Reopens**: nothing known.
 - **Measured**: before v0.6.1, on Node 26.13.
@@ -1615,8 +1615,8 @@ it when `Array.isArray` throws, so a primitive's `parse` returns its issue.
 
 - **Gave**: `parse` returns issues for a revoked `Proxy` on the primitives,
   and on the object schemas for a revoked function. `is` already gives
-  `false` on the primitives, and only a schema that takes anything, as
-  `unknown` does, accepts one.
+  `false` on the primitives, and only a schema that takes anything, like
+  `unknown`, accepts one.
 - **Cost**: core +14 gzip, the library +25, and `fail` alone +12. The `union`
   scenario went from 940 to 955, past its backstop of 952. Guarding the
   containers too, whose own `Array.isArray` throws in `is` and in `parse`,

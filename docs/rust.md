@@ -1,7 +1,7 @@
 # The Rust side
 
 `crates/fuz_schema` holds the library's schema model in Rust and answers two
-questions of it: does this JSON text match, and if not, what are its issues?
+questions about it: does this JSON text match, and if not, what are its issues?
 The TypeScript library is the reference for both answers. It validates what
 `JSON.parse` returns, so the semantics are JavaScript's.
 
@@ -34,17 +34,17 @@ once it has failed, which takes no part in whether two schemas are equal.
   with a schema that fixes the type, which refuses `undefined` itself.
 - **Numbers are `f64`**, lengths and bounds included. A `number` is a finite
   one, as in the library, and no text hands an evaluator another: JSON has
-  no `NaN`, and a number past a double is an error of the parser,
+  no `NaN`, and a number past a double is an error from the parser,
   [below](#declared-divergences).
 - **`bigint` is a kind** that no JSON value matches.
 
-A schema is made with `SchemaBuilder`, which adds a node per call and checks
-nothing until `build`, or loaded from the interchange form.
+Make a schema with `SchemaBuilder`, which adds a node per call and checks
+nothing until `build`, or load one from the interchange form.
 
 ## The interchange form
 
 A node is `{"kind": …, "def": …}` with `def` as `SchemaDefs` has it, and left
-out where that is `undefined`:
+out when that is `undefined`:
 
 ```json
 {"kind":"string"}  {"kind":"number"}  {"kind":"boolean"}  {"kind":"bigint"}  {"kind":"unknown"}
@@ -105,7 +105,7 @@ A document is the developer's, written by `to_schema_json` from a schema of
 theirs, and not a remote party's: the loader is strict and refuses what it
 can't carry, and it is not hardened as a reader of hostile documents, whose
 size and count of nodes nothing bounds. What a remote party writes is the
-JSON text a schema is asked of, which is guarded.
+JSON text a schema is asked about, which is guarded.
 
 ## Two evaluators
 
@@ -130,10 +130,10 @@ JSON text a schema is asked of, which is guarded.
 - **Two shapes are read into a tree first** and walked: an array or object
   that more than one option of a `union` could match, and a `variant` whose
   discriminator is not the first key.
-- **A value the schema accepts whatever it is, is skipped**: one at a node
-  that accepts every value that is present, which is an `unknown`, a
-  wrapper or a `lazy` around such a node, and a `union` with such an option,
-  and one at a key a `loose_object` or `strip_object` has no entry for.
+- **A value the schema accepts whatever it is, is skipped**:
+  - one at a node that accepts every value that is present: an `unknown`, a
+    wrapper or a `lazy` around such a node, and a `union` with such an option
+  - one at a key a `loose_object` or `strip_object` has no entry for
 - **`js.rs` holds the JavaScript semantics** both share: a string's length in
   UTF-16 code units, its lowercase, the integer tests on the value and not
   the token, `===` on doubles, and key order.
@@ -147,14 +147,14 @@ JSON text a schema is asked of, which is guarded.
   entry that reaches a cycle: then at most one gets past it. This is settled
   when the schema is built. The walker keeps a verdict on each array or object
   of the tree, by address, for as long as it walks that tree, and reads it
-  back when the union is asked of the value again. `matches_json` gets it
+  back when the union is asked about the value again. `matches_json` gets it
   through the walks of what it reads into a tree, each with a memo of its own,
-  as a tree is dropped after its walk and the next can have its addresses. A
+  since a tree is dropped after its walk and the next can have its addresses. A
   verdict is a function of the node and the value alone, so keeping it changes
   no verdict and no issue: a union never reports what its options found. A
   test, `memo_check.rs`, holds each fixture's verdicts and issues with every
   union's memo off to those with it on, and prints the texts it skips as too
-  slow without. The `union_memo` group asks two such unions of one value that
+  slow without. The `union_memo` group asks two such unions about one value that
   one takes and the other refuses, so a verdict read back for the wrong union
   fails it.
   A `memo_union` is written by `to_schema_json` as the `union` it is, and
@@ -172,7 +172,7 @@ that reach a cycle tries each at every level, which takes time exponential
 in the depth of the input, as it does in the TypeScript library under a
 `union` and not a `memo_union`, see [design.md](design.md#unions-and-recursion). The
 depth is from an option that reads into another cycle, which walks what is
-below the value again wherever the union is asked of it, as in
+below the value again wherever the union is asked about it, like
 `L = lazy(() => union([object({x: array(L), t: literal('a')}), M]))` with
 `M` another recursive schema. The factor of the schema grows with the
 unions that reach no cycle and whose options read the same value: those
@@ -186,7 +186,7 @@ when it matches. They parse the whole text and walk the tree, as
 `matches_json_exact` does, with the same errors, and the issues are empty
 exactly when it is `true`.
 
-The issues are the ones `parse` reports of `JSON.parse` of the same text, in
+The issues are the ones `parse` reports for `JSON.parse` of the same text, in
 the same order. A `SchemaIssue` owns what it holds:
 
 | | |
@@ -203,19 +203,22 @@ the same order. A `SchemaIssue` owns what it holds:
 - **The order is the library's**: an object's entries in its order, then for
   an `object` its unknown keys in the input's, and each container's issues
   before what follows it. A `pipe` stops at its first failed step.
-- **A missing key is one issue**, at the key, having received `undefined`:
-  the `MissingKey` of an `unknown` the entry reaches, expecting
-  `a required key`, the issue of a `union` none of whose options takes it,
-  and otherwise the issue of the entry's schema. It is at the entry's place
-  in the order.
+- **A missing key is one issue**, at the key, having received `undefined`,
+  at the entry's place in the order:
+  - the `MissingKey` of an `unknown` the entry reaches, expecting
+    `a required key`
+  - the issue of a `union` none of whose options takes it
+  - otherwise, the issue of the entry's schema
 - **A failed `union` is one issue**, at the union's value, naming its options
   as the library does, in a text written at the union's first failure and
-  kept with the schema, each part once by its text: a `union` among them by
-  its own options, at any depth, a `pipe` by its first schema, a `nullable`
-  by its schema's and then `null`, an `optional` or a `with_default` by its
-  schema's, a `literal` or a `one_of` by its values, an object schema, a
-  `record`, or a `variant` as `object`, and any other schema by its kind, a
-  `lazy` as `lazy`.
+  kept with the schema, each part once, by its text:
+  - a `union` among them by its own options, at any depth
+  - a `pipe` by its first schema
+  - a `nullable` by its schema's and then `null`
+  - an `optional` or a `with_default` by its schema's
+  - a `literal` or a `one_of` by its values
+  - an object schema, a `record`, or a `variant` as `object`
+  - any other schema by its kind, a `lazy` as `lazy`
 - **A `variant` reports at its discriminator** when no option has the value
   there, expecting the options' values, and otherwise leaves the report to
   the option selected.
@@ -231,8 +234,8 @@ the same order. A `SchemaIssue` owns what it holds:
   so nothing is skipped, and the walk goes on past it, which costs time
   linear in the input.
 - `unknown`, the wrappers, `lazy`, `pipe`, and `to_lower_case` have no
-  `SchemaIssueKind` of their name: `unknown` fails only a missing key, as a
-  `MissingKey`, and the rest never fail of themselves.
+  `SchemaIssueKind` named for them: `unknown` fails only a missing key, as a
+  `MissingKey`, and the rest never fail on their own.
 
 ## Declared divergences
 
@@ -251,16 +254,16 @@ fixture case declares, and the Rust tests assert the declared behavior.
 The three errors have their own `JsonErrorKind`. They come from serde_json,
 which the crate parses with, and so does the depth: nesting is read to
 `MAX_DEPTH`, one level short of serde_json's recursion limit. A `JsonError`
-is of the first problem the parser meets and says nothing of what follows, so
-`1e400x` is a `NumberOutOfRange` though `JSON.parse` throws on it.
+is about the first problem the parser meets and says nothing about what
+follows, so `1e400x` is a `NumberOutOfRange` though `JSON.parse` throws on it.
 
 A number past a double matches no `number` on either side: the library reads
 an infinity and refuses it, and the crate answers with the error. The library
-takes one where the schema takes any value, as under `unknown`, which is where
+takes one when the schema takes any value, like under `unknown`, which is where
 the streaming evaluator skips it unread.
 
 The crate reads numbers as serde_json hands them over by default. Its
-`arbitrary_precision` feature, which any crate of a build turns on for all of
+`arbitrary_precision` feature, which any crate in a build turns on for all of
 them, hands them over as maps, so `SchemaBuilder::build` checks the parser
 once and makes no schema under it.
 
@@ -302,8 +305,8 @@ regular expression. For a UUID or a date and time in UTC, write `uuid` or
 carries that changes the value: the evaluators give the actions after it the
 string lowercase, by `str::to_lowercase`, whose mappings are those of
 JavaScript's `toLowerCase`
-where the two read one version of Unicode's tables, as the pinned toolchain
-and Node do: `contract.json` holds Node's, and a test fails where
+when the two read one version of Unicode's tables, as the pinned toolchain
+and Node do: `contract.json` holds Node's, and a test fails if
 `char::UNICODE_VERSION` is another. It never fails, and has no issue kind.
 
 `to_integer` is not carried yet; its grammar is Rust's own
@@ -319,7 +322,7 @@ and Node do: `contract.json` holds Node's, and a test fails where
 - `gro task src/test/fixtures/json/update.task.ts` generates each group's `expected.json`:
   the schema in the interchange form, and for each text whether `JSON.parse`
   reads it, whether `is` accepts it, the issues `parse` reports with the
-  text `format_issue` writes of each, and any declared divergence. It
+  text `format_issue` writes for each, and any declared divergence. It
   asserts `is` and `parse` agree, and that a case declares an overflow, a
   lone surrogate, or the depth limit exactly when the value read has one.
   The file is never edited by hand.
@@ -330,8 +333,8 @@ and Node do: `contract.json` holds Node's, and a test fails where
   the document a writer without that refusal would write, and the
   `SchemaBuildErrorKind` the crate refuses it with. The task fails when
   `to_schema_json` writes one of those schemas, or refuses it with a message
-  that lacks the part its row names, and the Rust tests when the crate loads
-  a document or refuses it as another kind, or when no row is of a kind they
+  that lacks the part its row names. The Rust tests fail when the crate loads
+  a document or refuses it as another kind, or when no row has a kind they
   list as a refusal of both sides.
 - And `union_bounds.json`, from the shapes of `union_bounds.ts`: recursive
   unions of two options, and unions written out whole, of three options
@@ -346,21 +349,23 @@ and Node do: `contract.json` holds Node's, and a test fails where
 - `src/test/json.fixtures.test.ts` fails when a generated file is stale.
 - `crates/fuz_schema/tests/fixtures.rs` loads every group and asserts both
   evaluators against the oracle or the declared divergence, and the issues
-  of `validate_json` against the oracle's, each with its `Display`, wherever
-  the tree evaluator gives the oracle's verdict. It also fails on an unknown
-  flag, a flag no case declares, a kind no fixture schema has, a kind of
-  issue or received type no case reports, an issue at the root, and one whose
-  path has a key, an index, or a key its `Display` quotes, that no case
-  reports, too few groups or
-  cases, a constant that differs from `contract.json`, and a field of a
-  group or a case that it doesn't read. It reads the
-  generated files with serde_json's tree and not the crate's.
+  of `validate_json` against the oracle's, each with its `Display`, whenever
+  the tree evaluator gives the oracle's verdict. It reads the generated files
+  with serde_json's tree and not the crate's. It also fails on:
+  - an unknown flag, and a flag no case declares
+  - a kind no fixture schema has
+  - a kind of issue or received type no case reports
+  - an issue at the root, and one whose path has a key, an index, or a key
+    its `Display` quotes, that no case reports
+  - too few groups or cases
+  - a constant that differs from `contract.json`
+  - a field of a group or a case that it doesn't read
 - The `generated_*` groups are written by `json_generate.ts` from fixed
   seeds: each a random schema the crate carries, drawn from every kind
   `to_schema_json` writes, and texts aimed at it, near and wrong, with edge
   numbers, escaped Unicode, missing, extra, and repeated keys, deep nesting,
   and texts cut short or with something after them. A text is kept only
-  where what the crate does is known from the library's answer: one deeper
+  when what the crate does is known from the library's answer: one deeper
   than the parser reads is dropped, and so is one that matches with a key
   written twice to a different value first. A text cut short is one that
   matches, cut after a `[`, `{`, `,`, or `:`. One with something after a
@@ -369,7 +374,7 @@ and Node do: `contract.json` holds Node's, and a test fails where
   parser, so of the flags only `malformed_tail` is declared. A union has
   the recursion in one option at most: two that reach the same `lazy` make
   the library's time exponential in a text's depth. The format tests are
-  in the pool, and few seeds draw them, so two committed groups are of seeds
+  in the pool, and few seeds draw them, so two committed groups come from seeds
   that draw and reach them, named for their index, and the `format_*` groups
   hold their edges.
 - `npm run fixtures:deep` runs more of them, outside `gro check` and the repo:
@@ -379,8 +384,8 @@ and Node do: `contract.json` holds Node's, and a test fails where
   beside the committed ones when it is set. It marks the directory with a
   `.fuz_schema_fixtures_deep` file, refuses one that is not empty without
   it, and clears only the groups of an earlier run. It takes `--seed`
-  (repeatable, random when left out), `--count` groups a seed, and `--cases`
-  a group. It prints each seed before its groups, and a group slow to
+  (repeatable, random when left out), `--count` groups per seed, and `--cases`
+  per group. It prints each seed before its groups, and a group slow to
   generate. A failure names the group and the case, and the group's
   `expected.json` holds the schema and the text.
 - An issue's path is written as the library has it: a key as a string and an
@@ -429,7 +434,7 @@ along: CI fails a release build over the ceiling in
   can accept what the library rejects. This is the one place a verdict of the
   wasm build is looser than the library. `new CompiledSchema` reads a
   schema text with a raw lone surrogate the same way, and `to_schema_json`
-  never writes such a text. It is of a raw surrogate, not a `\u` escape
+  never writes such a text. This is about a raw surrogate, not a `\u` escape
   of one, which is `lone_surrogate` above.
 - **`wasm-bindgen` is pinned to an exact version**, because the CLI that
   wasm-pack runs must be the version in `Cargo.lock`.
@@ -440,13 +445,13 @@ along: CI fails a release build over the ceiling in
   `npm run benchmark:wasm`: every fixture through every entry point against
   the streaming column of the table above, the lone surrogate, and an
   `input_ptr` the memory can't hold. The crate has no Rust tests.
-- The output is under `target/`, so it is git-ignored and nothing of
+- The output is under `target/`, so it is git-ignored and nothing in
   `gro check` reads it.
 
 ### What it buys
 
 Figures are the wasm's time over the fastest JS of the same holding, under 1
-being faster, for an array of the `strict_nested` item. They are of
+being faster, for an array of the `strict_nested` item. They come from
 [`results/2026-11-12_laptop1.json`](../results/2026-11-12_laptop1.json), the
 medians of 15 rounds of `npm run benchmark:wasm` with its defaults, which has
 every row, the machine and Node it ran on, and the size of the `.wasm`; they
@@ -462,7 +467,7 @@ move with the build and the machine. A run measures the wasm only with
 | 4 MB held as a string, `matches_json(text)`, valid or bad last element | 0.89-0.98x ASCII, 0.66-0.80x mostly not ASCII |
 | 4 MB held as a string, `encodeInto`, then `matches_json_input`, valid or bad last element | 0.58-0.67x ASCII, 0.79-0.93x mostly not ASCII |
 
-It buys a verdict on bytes, most where it can stop early. The byte entry
+It buys a verdict on bytes, most when it can stop early. The byte entry
 points validate the whole text as UTF-8 first, so on mostly non-ASCII text
 they stop at 0.17-0.18x where `matches_json(text)`, which doesn't validate,
 stops at 0.08x. For a string, `matches_json(text)` is no win to count on over

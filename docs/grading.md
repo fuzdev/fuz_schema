@@ -10,35 +10,42 @@ npm run grade -- --alone object/                # which cases also run alone
 npm run grade -- --apart each/                  # which cases also run a version to a process
 npm run grade -- --slice 2                      # longer timing slices
 npm run grade -- --no-process                   # skip retained heap and cold start
-npm run grade -- --class correctness            # price the bytes as a fix of correctness
-npm run grade -- --class security               # price the bytes as a fix of security
+npm run grade -- --class correctness            # price the bytes as a fix for correctness
+npm run grade -- --class security               # price the bytes as a fix for security
 npm run grade -- --class feature                # price the bytes as a new export
 npm run grade -- --replay .gro/grade/<start>    # read a finished grade again, measuring nothing
 ```
 
 `grade` compares a version of `schema.ts`, the working tree's unless
-`--new-file` names one, with a baseline, from git or from a file. It prints
-what it expects to take before it starts, with the machine's state: Node's
-version, the load average, each CPU's clock where `/proc/cpuinfo` gives it,
-and the first CPU's frequency governor, scaling driver, and
-energy-performance preference, and whether the CPUs may boost, where `/sys`
-gives them. A timing taken under load reads a wider A/A. When it is done it
-prints the verdict first, the rule lines and the lists of cases slower,
-faster, and marked, with the machine's state at the end, and the tables
-after, and writes the whole report, every case's readings with it, to
+`--new-file` names one, with a baseline, from git or from a file. Before it
+starts, it prints what it expects to take, with the machine's state:
+
+- Node's version and the load average
+- each CPU's clock, if `/proc/cpuinfo` gives it
+- the first CPU's frequency governor, scaling driver, and
+  energy-performance preference, and whether the CPUs may boost, if `/sys`
+  gives them
+
+A timing taken under load reads a wider A/A. When it is done it prints the
+verdict first: the rule lines and the lists of cases slower, faster, and
+marked, with the machine's state at the end. The tables come after, and it
+writes the whole report, every case's readings with it, to
 `.gro/grade/report.json`.
 
 Each grade has a directory of its own, `.gro/grade/<start>/`, named for the
-time it started, which the next grade leaves: a copy of its report, its
-record, which `--replay` reads, [below](#replay), and in `jobs/` every job a
-process was given and what that process printed, every round of every
-instance, numbered from 0 in the order they started. The report says what
-the grade ran on and with: the host, the CPU's model, Node's and V8's
-versions, the comparison libraries' and the bundler's, the commit of the
-working tree and whether it had changes, the commit `--against` resolved to,
-a hash of each version's `schema.ts` as it was loaded, the args, the grade's
-directory, and when it started and ended. Per
-[case](benchmarks.md#scenarios-and-cases) the tables report:
+time it started, which the next grade leaves. It holds:
+
+- a copy of its report
+- its record, which `--replay` reads, [below](#replay)
+- in `jobs/`, every job a process was given and what that process printed,
+  every round of every instance, numbered from 0 in the order they started
+
+The report says what the grade ran on and with: the host, the CPU's model,
+Node's and V8's versions, the comparison libraries' and the bundler's, the
+commit of the working tree and whether it had changes, the commit
+`--against` resolved to, a hash of each version's `schema.ts` as it was
+loaded, the args, the grade's directory, and when it started and ended. The
+tables report, per [case](benchmarks.md#scenarios-and-cases):
 
 - time per parse, the graded version over the baseline, beside its floor
 - heap bytes allocated per parse
@@ -48,25 +55,29 @@ each summarized by group and by path (what the parse does: return the input,
 return a copy, build issues, or probe), then bundle size, retained heap per
 scenario and per export, and cold start.
 
-A case the baseline lacks, as one of a new export, or gives another verdict
+A case the baseline lacks, like one for a new export, or gives another verdict
 on is measured for the graded version alone and reported in a table of its
 own, `cases not compared`. No summary, A/A, rule, or list reads it, and the
 matrix measures it after every case both versions have:
 [benchmarks.md](benchmarks.md#extending) says how to add one.
 
-Bytes are the figures of [`sizes.json`](benchmarks.md#the-whole-library), of
-both versions: a table of the scenarios, each beside Valibot's bundle of the
-same scenario and `all` for the scenarios together, and a table of the
-exports, `parse` alone and each other export's `last in` and `alone`, with
-`library`, every runtime export in one bundle. Each figure is core or opt-in,
-[below](#bytes). The export table lists `parse` and each figure of an export
-that moved past the jitter, or that one version lacks, and counts the exports
-it leaves out. `all` and `library` are reported only: no rule reads them, and
-the opt-in verdict prints `library`'s delta beside it. A scenario the
-baseline's scenario module has no factory for, as one added since, is measured
-for the graded version alone, in the bundle table and in retained heap, and
-compared on nothing: `all` is then of the scenarios both have, so its delta is
-the change's, and the backstop is still read on every scenario of one schema.
+Bytes are the figures in [`sizes.json`](benchmarks.md#the-whole-library), for
+both versions:
+
+- a table of the scenarios, each beside Valibot's bundle of the same
+  scenario, and `all` for the scenarios together
+- a table of the exports: `parse` alone, each other export's `last in` and
+  `alone`, and `library`, every runtime export in one bundle
+
+Each figure is core or opt-in, [below](#bytes). The export table lists
+`parse` and each figure of an export that moved past the jitter, or that one
+version lacks, and counts the exports it leaves out. `all` and `library` are
+reported only: no rule reads them, and the opt-in verdict prints `library`'s
+delta beside it. A scenario the baseline's scenario module has no factory
+for, like one added since, is measured for the graded version alone, in the
+bundle table and in retained heap, and compared on nothing: `all` then covers
+the scenarios both have, so its delta is the change's, and the backstop is
+still read on every scenario of one schema.
 
 When a change targets a path no case isolates, add the case first.
 
@@ -94,15 +105,18 @@ When a change targets a path no case isolates, add the case first.
 | `--replay <dir>`             | none                           | measure nothing: read the grade whose record and jobs are in this directory again, [below](#replay)                            |
 
 The exit code is 0 whatever the verdicts, and nonzero only when the grade
-could not run: a positional arg, which it refuses, naming `--filter`,
-another grade measuring in the same checkout, a process that failed, the
-file the bundles and the retained heap are built from changed, or a
-`--replay` of a directory it can't read.
+could not run:
+
+- a positional arg, which it refuses, naming `--filter`
+- another grade measuring in the same checkout
+- a process that failed
+- the file the bundles and the retained heap are built from changed
+- a `--replay` of a directory it can't read
 
 The bundles and the retained heap are built from the working tree's
-`schema.ts` where no `--new-file` is given, read as it is then and not from
+`schema.ts` when no `--new-file` is given, read as it is then and not from
 the copy timed. So a grade compares the file's hash with the one taken at
-the start, before each of the two and after it, and stops where they differ,
+the start, before each of the two and after it, and stops if they differ,
 rather than give the bytes or the heap of another file than the timing. With
 `--new-file` the file is the grader's own copy under `.gro/grade/`, which
 changes only if something else writes there.
@@ -111,14 +125,14 @@ Two grades at once in one checkout would write the same copies of the two
 versions under `.gro/grade/`, which each other's processes load. So a grade
 holds `.gro/grade/lock`, the pid of its process, from before it writes the
 copies to its end, and one started while another holds it is refused. A
-lock whose process is not running, as a grade that was killed leaves, is
-taken over with a note, and one whose pid another process has since taken
-is removed by hand, as the refusal says. `--replay` measures nothing and
-takes no lock.
+lock whose process is not running, like one a killed grade leaves, is taken
+over with a note. If another process has since taken its pid, remove the
+lock by hand, as the refusal says. `--replay` measures nothing and takes no
+lock.
 
 ### Replay
 
-A grade writes what it is and what it measured but its jobs to
+A grade writes what it is and what it measured, except its jobs, to
 `record.json` in its directory: its args and setup, the cases and which of
 them ran alone and apart, the bundles, the retained heap, cold start, and the
 number of each job's files in `jobs/`, by what the job was. `--replay <dir>`
@@ -126,7 +140,7 @@ reads a grade's directory, or any that holds a `record.json` and a `jobs/`
 beside it, prints the verdict and the tables, and writes the report to
 `report_replay.json` there, starting no process. It reads by the rules as
 they are in the working tree, so a grade can be read again after a rule
-changes, and its report is the grade's own where the rules are the same. A
+changes, and its report is the grade's own when the rules are the same. A
 directory that is not there, has no `record.json`, or lacks a job the record
 names is refused with what is missing, as is a record without a field the
 reading needs, by its name. A record from before the count of the realistic
@@ -149,7 +163,8 @@ and stays there for the life of the process, and the next process draws again.
 So one instance of each version is one draw of each, and their difference can
 be all draw. What the instances of one version differ by is the noise, measured
 in the same process at the same moment as the difference between the versions.
-A case's time is beside a floor read from it, and a summary's beside an A/A.
+Each case's time is printed beside a floor read from it, and each summary's
+beside an A/A.
 
 **Regimes.** A case is timed in up to three programs, and all are real:
 
@@ -191,7 +206,7 @@ each first equally often. Nothing is concluded from one run.
 own flags, a consumer's, and `grade` refuses to start under any
 `NODE_OPTIONS`, which every process would inherit. Bytes need a young
 generation sized by flag, which moves what a parse takes. A bytes process
-holds two instances of each version: where the two of one version differ by
+holds two instances of each version: when the two of one version differ by
 what a case is listed for, the case is marked `~` and left out of the lists,
 and a case is listed as allocating more only when both instances of the
 graded version read past both of the baseline's.
@@ -209,10 +224,13 @@ first, its primers, so that it inlines no case into its loops.
 throws fails the grade, by name, as does a case it builds on its own. A
 baseline with an older API is compared on the groups and cases it can build.
 
-**Every process checks its job** before it loads an instance, and fails
-otherwise: every instance loads from one directory, a timing runs under no
-flags of its own and no `NODE_OPTIONS`, a bytes process holds two instances
-of each version or more, and a process apart holds one version.
+**Every process checks its job** before it loads an instance, and fails if
+any of these doesn't hold:
+
+- every instance loads from one directory
+- a timing runs under no flags of its own and no `NODE_OPTIONS`
+- a bytes process holds two instances of each version or more
+- a process apart holds one version
 
 **Within a process** the instances of a case are warmed in turns, for a set
 time and a floor of calls, then timed a round at a time, every instance once a
@@ -242,7 +260,7 @@ its own `run` on first use does this.
 any other.
 
 - **A process holds one version**, and each version has `APART_PROCESSES`
-  processes a run for each case, as many as it has instances elsewhere, started
+  processes per run for each case, as many as it has instances elsewhere, started
   in turns. A process is a draw, as an instance is, so the processes of one
   version are read as the instances are elsewhere:
   [below](#how-a-difference-is-decided).
@@ -262,7 +280,7 @@ any other.
   functions having run one case.
 - **The default cases**, `APART_CASES` in `src/benchmarks/grade_plan.ts`, are
   mostly ones the engine folds whole, each of another construction. A folded
-  case is where shared state shows, as little else is left of the parse: the
+  case is where shared state shows, since little else is left of the parse: the
   `lazy` above nearly doubled an array of strings and left a flat object
   where it was. One copies, a flat object whose last entry is filled in, so a
   change to the copy is read apart too. One is a recursive schema, which is
@@ -298,8 +316,8 @@ and an instance that settled apart from the others of its version barely moves
 it. So a case reading outside its floor is not by itself a finding. The mark
 is.
 
-A case timed apart is read the same way, with a process where an instance
-is: slower in a run when every process of the graded version took longer than
+A case timed apart is read the same way, with a process in place of an
+instance: slower in a run when every process of the graded version took longer than
 every process of the baseline, by more than a floor read from how far the
 processes of one version sit from their own median.
 
@@ -322,13 +340,13 @@ found by any number of runs worth waiting for.
 
 **A summary line**, a mean over cases, is where a small change shows. Its figure
 is the geometric mean of the cases' ratios, taken a run at a time and then at
-the median of the runs. Its A/A is from the same cases in the same runs:
+the median of the runs. Its A/A comes from the same cases in the same runs:
 each instance's mean over them, the standard deviation of those among the
 instances of one version, pooled over the versions and the runs, times 3.3 over
 the root of the runs. In `matrix` the instances are those of one process. In
 `alone` each case has processes of its own, and an instance is the one at
-the same place in each case's process. Apart it is of the processes of one
-version in the same runs. A figure inside its A/A is not a difference, and a
+the same place in each case's process. Apart, it comes from the processes of
+one version in the same runs. A figure inside its A/A is not a difference, and a
 shift inside it cannot be told from none. The grade prints the A/A it
 measured beside every figure, with the count of cases the figure rests on.
 It prints the A/A on the figure's own side, what the figure is compared
@@ -336,14 +354,18 @@ with: a slowdown is past it beyond `exp(band) - 1`, and a speedup beyond
 `1 - exp(-band)`, the narrower. Both are printed to one digit, or to as many
 more as they take to print apart, so a figure past its A/A never prints as
 its equal, nor one inside it as past it. More runs narrow the A/A, and so do
-more cases: much of what an instance reads apart is of the case, and a mean
-over more cases averages it out.
+more cases: much of what an instance reads apart comes from the case, and a
+mean over more cases averages it out.
 
 A path's line rests on the realistic cases that take the path. Those that
-copy fill defaults in, as a config does and as svelte-docinfo's modules do,
-of a component, a class, functions, and types, and as fuz_app's list
-request with no params does, or drop keys, as a form posted with fields of
-its own and a process's environment do. The one through `is` is the check of a JSON-RPC frame every fuz_app server
+copy either:
+
+- fill defaults in, like a config, svelte-docinfo's modules of a component,
+  a class, functions, and types, and fuz_app's list request with no params
+- or drop keys, like a form posted with fields of its own and a process's
+  environment
+
+The one through `is` is the check of a JSON-RPC frame every fuz_app server
 makes, too few for the warning to read its line, which it prints,
 [below](#rules). A guard that fails inside a list is among the realistic
 invalid cases.
@@ -355,36 +377,40 @@ the same data, so what one grade differs from another by is counted short:
 runs of one grade agree with each other more than grades do. In those draws
 the figure's standard deviation on the lines rule 6 fails on was 0.4 to 0.8 of
 the deviation the A/A is built from, over the root of the runs, so the A/A is
-four or more of them, and on a path of a few cases, as the realistic copy
+four or more of them, and on a path of a few cases, like the realistic copy
 path, about three, which is why a path only warns. A realistic slowdown spread
 over the realistic cases was found by four runs about one time in five at 1%,
 three in four at 1.5%, and nearly always from 2%; by six, one in three at 1%
-and nearly always from 1.5%. Those chances are of that one desktop machine:
-a noisier one reads a wider A/A, and finds less. A series of small accepted
-changes should now and then be graded against an older ref
-(`--against <ref>`), with more runs.
+and nearly always from 1.5%. Those chances are for that one desktop machine:
+a noisier one reads a wider A/A, and finds less. Now and then, grade a
+series of small accepted changes against an older ref (`--against <ref>`),
+with more runs.
 
 How often two copies of one file warn is derived from that, and not
 measured. A line at three of its deviations reads slower past its A/A by
 noise about once in 741, the one-sided tail of a normal draw past three. The
-warning reads a line only where it rests on four cases or more, which with
+warning reads a line only when it rests on four cases or more, which with
 the realistic cases as they are leaves eight, four in each of `matrix` and
 `alone`: the realistic valid identity and copy paths, the realistic invalid
 cases, and their issues. The count follows the cases: `grade_aa.ts`, below,
-marks the lines it finds unread. So a grade of an identical tree warns about once in
-ninety-three where every line's A/A is three of its deviations, at most, as
-the lines overlap in their cases, and more often where one's A/A is under
-three: at two and a half, a line is past it about once in 161, and eight
+marks the lines it finds unread. So a grade of an identical tree warns about
+once in ninety-three when every line's A/A is three of its deviations, at
+most, since the lines overlap in their cases, and more often when one's A/A
+is under three: at two and a half, a line is past it about once in 161, and eight
 such lines warn about once in twenty. A line of fewer cases has an A/A read
 from so little that how often it is past by noise is not known, which is why
 the warning doesn't read it. A `WARN` on an identical tree is that, and is
 read with the lists.
 
-`npm run grade:aa -- <dir>...` reads grades of two copies of one
-file, each the directory of a grade or one that holds them, as
-`.gro/grade/`, and prints for each summary line rule 6 fails on and the
-warning reads how often its figure was slower past its A/A, its mean over the A/A,
-and the most. It measures nothing, reads each grade by the rules as they are
+`npm run grade:aa -- <dir>...` reads grades of two copies of one file, each
+the directory of a grade or one that holds them, like `.gro/grade/`. For each
+summary line rule 6 fails on and the warning reads, it prints:
+
+- how often its figure was slower past its A/A
+- its mean over the A/A
+- the most
+
+It measures nothing, reads each grade by the rules as they are
 in the working tree, as `--replay` does, and puts together only grades of
 the same runs, instances, and cases. It is the evidence for the 3.3 and for
 the rate above: grade a working tree whose `schema.ts` is its baseline's now
@@ -404,14 +430,14 @@ and then, and read the grades together.
 4. **Bytes every user pays need a return**: roughly a 10% speedup on the
    realistic cases per 50 gzipped bytes of core. Under 5% for any bytes is a no.
    The return is on the valid path, or on the invalid one when the valid path
-   is not slower. A fix of correctness or conformance may add up to 4 bytes
+   is not slower. A fix for correctness or conformance may add up to 4 bytes
    of core with no return, and past that the user rules.
-5. **Bytes have a price per class.** Core is rule 4's. A fix of correctness
+5. **Bytes have a price per class.** Core is rule 4's. A fix for correctness
    or conformance may add up to about 50 gzipped bytes to any one opt-in
    figure, and past that the user rules. A change for speed pays for opt-in
    bytes by rule 3. Whatever the change, every scenario of one schema stays at or under 0.75
    of Valibot's gzipped size for the same scenario, or at the size it is
-   pinned at by a ruling: the backstop. A fix of security past it goes to the
+   pinned at by a ruling: the backstop. A fix for security past it goes to the
    user, [below](#bytes).
 6. **The valid path is never slowed to speed up the invalid one.**
 7. **Allocation breaks ties** when time is within noise.
@@ -433,16 +459,19 @@ more in total, or starts slower. The rest is judgment.
 - **Rules 4 and 5**, for correctness, security, and feature, read the bytes
   alone, [below](#bytes). A figure over its price reads `ASK`: the user rules
   on it, and it is not a failure. Core that grows under `feature` reads `FAIL`.
-- **Rule 6** reads parses, and no case of the `create` path. It fails when
-  the valid path of the realistic cases reads slower past its A/A in `matrix`
-  or `alone`, when every valid case together does in `matrix`, or when a
-  valid case, realistic or not, is confirmed slower in any regime, `apart`
-  among them. Each line a rule fails on is one more chance for two copies of
-  one file to fail it, so the family is kept to these. A realistic valid
-  path, as identity, copy, or probe, and the realistic invalid cases and
-  their issues, read slower past their A/A, in `matrix` or `alone`, `WARN`:
-  a path of a few cases reads past its A/A by noise far more often than the
-  whole, and a warning is read with the lists. A line of fewer than four
+- **Rule 6** reads parses, and no case of the `create` path. It fails when:
+  - the valid path of the realistic cases reads slower past its A/A in
+    `matrix` or `alone`
+  - every valid case together does in `matrix`
+  - a valid case, realistic or not, is confirmed slower in any regime,
+    `apart` among them
+
+  Each line a rule fails on is one more chance for two copies of one file to
+  fail it, so the family is kept to these. A realistic valid path, like
+  identity, copy, or probe, and the realistic invalid cases and their
+  issues, `WARN` when they read slower past their A/A in `matrix` or
+  `alone`: a path of a few cases reads past its A/A by noise far more often
+  than the whole, and a warning is read with the lists. A line of fewer than four
   cases, `WARN_LEAST_CASES` in `src/benchmarks/grade_read.ts`, is printed
   with its count and not read. The summary of the cases timed apart is
   printed and no rule reads it: they are a few chosen cases, read one at a
@@ -451,7 +480,8 @@ more in total, or starts slower. The rest is judgment.
   any class, and one over the allowance reads `ASK`.
 - **Below three runs** rule 6, and rule 4 for speed when bytes were added,
   are not judged: their lines say so in place of a pass or a fail, and the figures
-  are still printed. What is of bytes or retained heap alone is judged at any run count.
+  are still printed. What rests on bytes or retained heap alone is judged at
+  any run count.
 - A case is listed as allocating more when it does by eight bytes or more to
   the nearest byte, a word, and by at least a fifth of a percent, which is
   what two readings of one parse can differ by on a large case: a smaller rise
@@ -461,13 +491,18 @@ A pass doesn't mean nothing regressed. Read the lists.
 
 ### Bytes
 
-A change is of one class, given with `--class`: `speed`, the default,
-`correctness`, a fix of correctness or conformance and not of speed,
-`security`, or `feature`, a new export. The class sets only what its bytes
-cost: a `FAIL` of any other rule stays a failure under any, and a
-correctness change or a feature is not failed for bringing no speed.
+A change has one class, given with `--class`:
 
-`security` is the class of a fix of correctness that is sensitive to
+- `speed`, the default
+- `correctness`, a fix for correctness or conformance and not for speed
+- `security`, a fix for security, below
+- `feature`, a new export
+
+The class sets only what its bytes cost: a `FAIL` of any other rule stays a
+failure under any, and a correctness change or a feature is not failed for
+bringing no speed.
+
+`security` is the class for a fix of correctness that is sensitive to
 security:
 
 - **over-acceptance**, an input that should fail and doesn't
@@ -479,7 +514,7 @@ security:
 Such a fix goes ahead of other work. Its bytes are priced as correctness,
 and the backstop reads `ASK` for it in place of `FAIL`: the user rules.
 
-`feature` is the class of a new export. A new export's figures are all
+`feature` is the class for a new export. A new export's figures are all
 growth, a return it can't give under `speed` and past the price under
 `correctness`, so they are reported and not priced: its `last in` and
 `alone` in the export table, and the bundle of a scenario it adds, which
@@ -488,12 +523,12 @@ bundles of the same scenario. What the export costs against other
 libraries is read there. Core may not grow by a byte, and every figure the
 baseline has is priced as correctness.
 
-Each figure is of one class too:
+Each figure has one class too:
 
 - **Core** is what every consumer pays: the `strict_nested` scenario's
   bundle, the one built from `object`, the default object schema, and `parse`
-  alone. Under `speed` rule 4 reads the more grown of the two, as each holds
-  the other's growth where they share code, and a change that shrinks one and
+  alone. Under `speed` rule 4 reads the more grown of the two, since each
+  holds the other's growth where they share code, and a change that shrinks one and
   grows the other still pays for the growth. Under the other classes both are
   priced.
 - **Opt-in** is what a consumer pays who uses it: every other scenario's
@@ -510,10 +545,10 @@ is where that shows. Growth split across many exports, none past the jitter,
 shows in neither and only in `library`, which the opt-in verdict prints and
 no price reads.
 
-Where an export's two figures move in opposite directions, `alone` wins: it is
+When an export's two figures move in opposite directions, `alone` wins: it is
 what a consumer of that one kind ships, where `last in` prices adding the
 export to a bundle that has every other. The grader prices each figure on its
-own; where they disagree, this is how its verdict is read.
+own; when they disagree, read its verdict this way.
 
 | change        | core                                   | opt-in                                                       |
 | ------------- | -------------------------------------- | ------------------------------------------------------------ |
@@ -523,8 +558,8 @@ own; where they disagree, this is how its verdict is read.
 | `feature`     | +0, past it `FAIL`                     | as `correctness` on what the baseline has, the rest reported |
 
 Core is read exactly, to the byte. An opt-in figure moves by a byte or a few
-with no change to what it measures, as a byte changed elsewhere in a bundle
-moves how the rest compresses, so a rise of 3 or less is not read as growth,
+with no change to what it measures, since a byte changed elsewhere in a
+bundle moves how the rest compresses, so a rise of 3 or less is not read as growth,
 and the price is read 3 past its figure. An export one version lacks is read as
 0 there.
 
@@ -583,7 +618,7 @@ a closure's context, and not for an object or a closure of a schema's own.
 Speed is not a class that buys memory: a change for speed that holds more
 per schema says so, and the user rules. A figure repeats to within a byte, so
 a rise of 2 or less is not read as growth, and the allowance is read 2 past
-its figure. A figure one version lacks, as a scenario the baseline's module
+its figure. A figure one version lacks, like a scenario the baseline's module
 has no factory for, or an export the baseline can't build its entry with, is
 compared on nothing. An export whose process threw in either version, as
 one the version lacks does, is printed under the export table with what it

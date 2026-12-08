@@ -7,8 +7,8 @@ const Id = s.pipe(s.string, s.uuid);
 const CreatedAt = s.pipe(s.string, s.iso_datetime);
 ```
 
-Each fails with an issue of its own kind, `expected` the kind's name. The
-output is the string given, never normalized. Alone, outside a `pipe`, each
+Each fails with an issue of its own kind, whose `expected` is the kind's name.
+The output is the string given, never normalized. Alone, outside a `pipe`, each
 refuses any value that isn't a string, and `to_schema_json` refuses it there,
 as the crate does.
 
@@ -70,37 +70,41 @@ zeros taken, and must spell a safe integer, from `-(2 ** 53 - 1)` to
 The grammar is Rust's: `str::parse::<i64>`, and with `unsigned`
 `str::parse::<u64>`, and `trim` drops what `str::trim` drops before either,
 held to the safe integers. Zod and Valibot agree here, on `Number`'s
-grammar, and this library departs from both: what decides it is parity with
-the Rust side, so that a value read here and by a Rust twin, as a query
-parameter or an environment variable, reads as the same integer or fails in
-both. So it
-refuses `''`, which `Number` reads as `0`, an exponent, hex, binary, octal,
-and a fraction, each of which `Number` reads, and takes U+0085 with `trim`
-and refuses U+FEFF, where `Number` does the reverse. As `Number` does, it
-refuses `_` and digits of other scripts.
+grammar, and this library departs from both for parity with the Rust side: a
+value read here and by a Rust twin, like a query parameter or an environment
+variable, reads as the same integer or fails in both. So, unlike `Number`:
 
-Its issue is of kind `to_integer`, whether the grammar or the range failed,
-`expected` `a safe integer in decimal digits` or, with `unsigned`, `an
+- it refuses `''`, which `Number` reads as `0`
+- it refuses an exponent, hex, binary, octal, and a fraction, each of which
+  `Number` reads
+- with `trim`, it takes U+0085 and refuses U+FEFF, where `Number` does the
+  reverse
+
+As `Number` does, it refuses `_` and digits of other scripts.
+
+Its issue has kind `to_integer`, whether the grammar or the range failed, and
+its `expected` is `a safe integer in decimal digits` or, with `unsigned`, `an
 unsigned safe integer in decimal digits`.
 
 ## Not formats
 
 There is no `email` or `url`. An email address has no one grammar, and zod's
-`z.email()` is one of several, so a `regex` of your own says which you mean.
-Zod's `z.url()` trims the text, parses it by WHATWG, and returns it trimmed
-with tabs and newlines removed, or `url.href` with `normalize`. A byte scan
-can't parse by WHATWG, and a format test returns the string given.
-fuz_util's `Url` is a `check` of `URL.canParse`.
+`z.email()` is one of several, so write a `regex` of your own that says which
+you mean. Zod's `z.url()` trims the text, parses it by WHATWG, and returns it
+trimmed with tabs and newlines removed, or `url.href` with `normalize`. A byte
+scan can't parse by WHATWG, and a format test returns the string given. For a
+URL, fuz_util's `Url` is a `check` of `URL.canParse`.
 
 ## Choosing a grammar
 
-Where zod and valibot disagree, a grammar is chosen by these, in order:
+When zod and valibot disagree, these choose a grammar, in order:
 
 1. **Consumer safety.** Never accept what JS `Date`, Temporal, Postgres, or
    the Rust date crates (`time`, chrono, jiff) misread, or refuse by their
    grammar. `Date` reads `2024-02-30` as March 1, so an impossible date is
-   refused. Precision a consumer drops, as `Date` keeps milliseconds, is not
-   a misreading, and a store's range is not a grammar, below.
+   refused. Precision a consumer drops, like the digits past milliseconds
+   that `Date` drops, is not a misreading, and a store's range is not a
+   grammar, see below.
 2. **The standard** as the outer bound: RFC 9562 for a UUID, RFC 3339 for a
    date and time. Nothing outside it is accepted.
 3. **Parity** with the twins that validate the same values, the Rust crate
@@ -112,25 +116,25 @@ the finest any of them hold, and Postgres rounds to microseconds and refuses
 129 digits or more.
 
 Year `0000` is accepted though Postgres refuses it, having no year zero. That
-refusal is of a store's range, loud and not a misreading, as a column's own
-bounds are. RFC 3339 has the year, `Date` and Temporal read it, and zod and
+refusal comes from a store's range, loud and not a misreading, as a column's
+own bounds are. RFC 3339 has the year, `Date` and Temporal read it, and zod and
 valibot both accept it.
 
 ## How a grammar is held
 
 - **`uuid` reads char codes**, which takes less time than a `RegExp` of its
-  grammar, see [declined.md](declined.md#the-format-tests), and
-  `src/test/schema.formats.test.ts` holds it to the grammar
-  above with every char at every position of a set of UUIDs, every version
-  and variant, and every length around 36. `to_json_schema` writes the grammar as its
+  grammar, see [declined.md](declined.md#the-format-tests).
+  `src/test/schema.formats.test.ts` holds it to the grammar above with every
+  char at every position of a set of UUIDs, every version and variant, and
+  every length around 36. `to_json_schema` writes the grammar as its
   `pattern`.
 - **The conformance matrix**, `src/test/conformance_cases.ts`, runs each edge
-  through zod and valibot. Where they disagree, a `SIDES` row of
+  through zod and valibot. When they disagree, a `SIDES` row of
   `src/test/conformance_tables.ts` says which this library goes with, and
   [design.md](design.md#behavior-that-differs-from-valibot-and-zod) says why.
-  Where they agree, this library does the same.
+  When they agree, this library does the same.
 - **The differential**, `npm run differential`, draws strings and near
-  misses of them, and holds each disagreement of zod and valibot to the
+  misses of them, and holds each disagreement between zod and valibot to the
   `SIDES` rows that recognize it, see
   [testing.md](testing.md#the-differential).
 - **The JSON fixtures**, `src/test/fixtures/json/format_*`, hold the edges as

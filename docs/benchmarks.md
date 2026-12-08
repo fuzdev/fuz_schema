@@ -13,7 +13,7 @@ and [this library ahead of time](#this-library-ahead-of-time).
 
 | Command | Measures |
 |---|---|
-| `npm run benchmark` | parse time per scenario, valid and invalid, each library's guard, and its parse of the invalid input with the issues read, a library to a process |
+| `npm run benchmark` | parse time per scenario, valid and invalid, each library's guard, and its parse of the invalid input with the issues read, a process per library |
 | `npm run benchmark:bundle` | bundle size per scenario, minified and gzipped, then each library's guard alone, then how a bundle of each grows a scenario at a time, then this library's export by export |
 | `npm run benchmark:allocations` | heap bytes per parse and per schema built, and the time to build one, two processes for each library with a parse in each of three passes |
 | `npm run benchmark:coldstart` | a fresh process: import, build, first parse, peak memory |
@@ -29,7 +29,7 @@ and [this library ahead of time](#this-library-ahead-of-time).
 `npm run differential` and `npm run mutate` are tests and not measurements, see
 [testing.md](testing.md).
 
-Every script prints first what its figures are of: Node's and V8's versions,
+Every script first prints what its figures were taken on: Node's and V8's versions,
 the CPU, the installed version of each library and tool it measures or
 measures with, and the machine's load, governor, frequency driver,
 energy-performance preference, and boost, as `grade` does at its start and its
@@ -40,39 +40,47 @@ end (`machine.ts`), so a saved output can be read on its own.
 - **Scenarios** (`scenarios.ts`, `libs/`) are written for every library: a
   schema, a valid input, an invalid input. `type_json` is a real recursive
   schema from [svelte-docinfo](https://github.com/fuzdev/svelte-docinfo); the
-  rest are synthetic. `list` is a hundred strict records, and its invalid
-  input has several of them wrong, each at another field, so its issues have
-  an index in their path and some a level below that. The first of them is
-  halfway down, where the one failure of a document is as likely to come
-  before as after, so a library that stops at its first failure walks half of
-  the list. `object_copy` is the one scenario of a schema whose valid parse
-  returns another object than it was given: keys its schema doesn't name are
-  dropped, a default is filled in, and a string is lowercased. On every
-  other, a library that returns its input where nothing changed returns it,
-  as this library and Valita do. `app` is the distinct schemas an app defines, a user,
-  a post, a page envelope, an error envelope, settings, an order, an event
-  variant among them, each parsing its own key of one payload: every other
-  scenario is one schema, and in this one the schemas' definitions, not the
-  library's code, are most of the bytes. The grader's backstop leaves
-  it out, see [grading.md](grading.md#bytes). A test holds every library to
-  the same answer on each, and on `app` to refusing a payload broken under
-  any one of its keys.
+  rest are synthetic.
+  - `list` is a hundred strict records, and its invalid input has several of
+    them wrong, each at another field, so its issues have an index in their
+    path and some a level below that. The first of them is halfway down,
+    where the one failure of a document is as likely to come before as
+    after, so a library that stops at its first failure walks half of the
+    list.
+  - `object_copy` is the one scenario of a schema whose valid parse returns
+    another object than it was given: keys its schema doesn't name are
+    dropped, a default is filled in, and a string is lowercased. On every
+    other, a library that returns its input when nothing changed returns it,
+    like this library and Valita.
+  - `app` is the distinct schemas an app defines, a user, a post, a page
+    envelope, an error envelope, settings, an order, an event variant among
+    them, each parsing its own key of one payload: every other scenario is
+    one schema, and in this one the schemas' definitions, not the library's
+    code, are most of the bytes. The grader's backstop leaves it out, see
+    [grading.md](grading.md#bytes).
+
+  A test holds every library to the same answer on each, and on `app` to
+  refusing a payload broken under any one of its keys.
 - **Schemas modules** (`libs/schemas/`, `scenario_schemas.ts`) hold each
   library's scenarios again, as builders that return the schema, beside the
-  library's guard and its parse where it returns an output. The factories
+  library's guard and its parse if it returns an output. The factories
   keep their own text, so a scenario's bundle is its schema and its one
   runner, as a consumer's module would be.
   A factory that called its builder would bundle the same code arranged
   another way: the bundler inlines the builder as a function called once, and
   the runner as an arrow applied to its result. That moves a scenario's
   gzipped figure by a few bytes at most, and on most scenarios by none. The
-  guard and issues rows of `npm run benchmark`, the guard bundles, the type
-  benchmark's reads use the builders, and `src/test/benchmarks.test.ts` holds each builder to its factory's text, less
-  comments, whitespace outside its string and regex literals, and the runner,
-  and each constant the two modules' definitions share to the other's,
-  `zod_compiled`'s factories to Zod's and `fuz_schema_compiled`'s to this
-  library's, each library's guard to its factory's verdicts, and the outputs
-  of every library that returns one to this library's, deeply and strictly.
+  guard and issues rows of `npm run benchmark`, the guard bundles, and the
+  type benchmark's reads use the builders. `src/test/benchmarks.test.ts`
+  holds:
+  - each builder to its factory's text, less comments, whitespace outside its
+    string and regex literals, and the runner
+  - each constant the two modules' definitions share to the other's
+  - `zod_compiled`'s factories to Zod's, and `fuz_schema_compiled`'s to this
+    library's
+  - each library's guard to its factory's verdicts
+  - the outputs of every library that returns one to this library's, deeply
+    and strictly
 - **Cases** (`cases.ts`) are for this library only: schema-and-input pairs
   named `group/shape/outcome`, which `grade` runs. They come in tiers:
   - `real` is what a consumer has. Some are written for the purpose: an
@@ -86,9 +94,8 @@ end (`machine.ts`), so a saved output can be read on its own.
   - `scale` repeats a shape at the sizes where a different cost takes over.
   - `create` builds schemas and parses nothing: one of each container and
     wrapper the matrix leans on, `keyed_record` and `to_integer` among them,
-    and fuz_app's wire schemas. An
-    app pays it once a schema as
-    its modules load, and a change that moves work from the parse to the
+    and fuz_app's wire schemas. An app pays it once per schema as its modules
+    load, and a change that moves work from the parse to the
     factory shows here and in no parse.
 
   Every case names its path: `identity` returns the input itself, `copy`
@@ -101,10 +108,10 @@ end (`machine.ts`), so a saved output can be read on its own.
   case of `fuz_app` is.
 
 Every timed function, a case, a scenario's row, a harvested set's, or a
-survey's, cycles through copies of its input (`inputs.ts`), a copy a call: 16,
+survey's, cycles through copies of its input (`inputs.ts`), a copy per call: 16,
 or fewer for a large input so that its copies hold about 64 KiB of JSON text
 together, never under 2, each made from the input's JSON text, or by
-`structuredClone` where `JSON.parse` would not give the value back. A function
+`structuredClone` when `JSON.parse` would not give the value back. A function
 given one object for the whole of its timing reads a cache keyed by it, or a
 fast path for the last input seen, as a win. Cycling defeats a cache of fewer
 entries than the copies and no other, so
@@ -129,7 +136,7 @@ snapshot is not kept in step with it.
 
 `src/test/docinfo.test.ts` and `src/test/harvest.test.ts` hold each pair to the
 same verdict and output on the data, and on that data changed in one place at
-a time. Where a rewrite had to stand something in for what the consumer's
+a time. When a rewrite had to stand something in for what the consumer's
 library has built in, the header of the rewritten file says what.
 
 `fuz_app` is written in this library already, so it has one side: its module
@@ -184,16 +191,16 @@ defaults to 1000.
   each, under the flags bytes need. They are not timed, so they run several
   at once, after every set has been timed, and the tables are printed when
   they are done. The same parse in two rows reads within about a percent. A
-  figure is of the code the engine has made for a set's rows together: a
+  figure measures the code the engine has made for a set's rows together: a
   document parsed alone in a process can allocate less.
 - **Zod is three columns.** It compiles a parser for each object schema with
-  `new Function` on that schema's first parse, where the environment lets it,
+  `new Function` on that schema's first parse, if the environment lets it,
   and otherwise interprets: under `z.config({jitless: true})`, or a content
   security policy that refuses eval. `zod jitless` is the interpreter, asked
   for a parse at a time on the same schemas. `zod compiled` is each row's
   root through `z.compile`, its compiled mode, as the process makes its
   rows: a root it can't compile it hands back unchanged, and
-  `zod compiled` has no figure of a row of one, which is `-` in its column
+  `zod compiled` has no figure for a row of one, which is `-` in its column
   and timed in no process: a set none of whose roots it compiles has no
   `zod compiled` process. The three are processes of their
   own, so none runs in code another shaped, and each checks itself: that the
@@ -223,7 +230,7 @@ It isn't like-for-like, in ways that differ by set and are printed under each:
 - `package_json` is partly the consumer's own code. Nearly every manifest of
   this ecosystem has a `glyph`, checked with a new `Intl.Segmenter` in both
   schema modules, and a row has one such manifest with its `glyph` taken out,
-  to show what the check is of a parse. The rows named `published` have no
+  to show how much of a parse the check is. The rows named `published` have no
   `glyph` and compare the libraries more nearly. A URL is Zod's `z.url()` on one side and
   the rewrite's own code around `URL.canParse` on the other, which is timed
   alone under the tables.
@@ -241,25 +248,24 @@ primitive, a wrapper, an object returned as it came or copied, a union, a
 variant, a pipe, a recursive schema, and issues by how many there are and how
 deep their paths go. The scenarios give a library one figure for a match and
 one for a miss, on a few schemas, and a library that is ahead on one kind of
-work can hide in them. It is a benchmark and no gate: no rule of the grader and no claim of the
-README reads it, and the benchmarks page renders it.
+work can hide in them. It is a benchmark and no gate: no rule of the grader
+and no claim in the README reads it, and the benchmarks page renders it.
 
 - **A shape is written three times**, taking its library as a parameter, so a
   process that times one library loads no other. Zod is as its scenario
-  module has it, compiling where the environment lets it. `zod_compiled` runs
+  module has it, compiling if the environment lets it. `zod_compiled` runs
   Zod's builder with its root through `z.compile`, so it leaves out and
   differs where Zod does, and a shape whose root `z.compile` hands back uncompiled is `-` in
   its columns, see [comparing like with like](#comparing-like-with-like): the
-  run names the shapes. A
-  shape one library has no equivalent of leaves it out and says why. Zod's
-  guard is `z.validate`.
+  run names the shapes. A shape one library has no equivalent for leaves it
+  out and says why. Zod's guard is `z.validate`.
 - **`fuz_schema_compiled` runs this library's builder** with the shape's
-  schema through `compile_parse`, and through `compile_guard` where the shape
+  schema through `compile_parse`, and through `compile_guard` when the shape
   is a guard, in a process that loads this library and its `compile.ts`. It
   gives this library's verdicts and outputs, which the same check holds. Every
   shape compiles, so it has no row left out for a schema the compiler
-  refuses. It has no equivalent of a shape that calls what has no compiled
-  form, which is the one of `parse_or_throw`: the shape says so, and its row
+  refuses. It has no equivalent for a shape that calls what has no compiled
+  form, which is the one for `parse_or_throw`: the shape says so, and its row
   is `-`.
 - **Objects are matched by what they do with a key the schema doesn't name**:
   this library's `object` with `strictObject` and `z.strictObject`, its
@@ -276,25 +282,25 @@ README reads it, and the benchmarks page renders it.
   picks the rows timed, `--lib` the libraries compared with, and `--passes`
   and `--duration` are as there, with smaller defaults: the rows are many.
 - **A row's ratio is this library's time over the other's.** A row is marked
-  `<` where the other library is faster by more than the two spreads
+  `<` when the other library is faster by more than the two spreads
   together, this library's and its own, and neither time is at the call
   floor. One pass has no spread, so it marks nothing. The summary is by what
   a row does: the geometric mean of the ratios, without the rows at the call
   floor, and how many rows the other library is ahead on of those it is
-  compared on, which are fewer than this library's where it leaves a shape
+  compared on, which are fewer than this library's when it leaves a shape
   out.
 - **A call is in every row.** A primitive's row is a few times the call
   through the timing loop, which is in every library's row alike, so the
   ratios of the smallest rows are narrower than those of the parses alone.
   The run prints what that call takes. A row where either library takes twice
-  that or less is at the call floor: it is marked `~` and never `<`, as a
+  that or less is at the call floor: it is marked `~` and never `<`, since a
   ratio of two such rows says little, and alone the engine can remove what is
   left of the parse.
 - **Outputs are held as well as verdicts.** On an input that matches, the
   libraries that match it must return what this one does, so a shape that
   drops a key in one library and keeps it in another fails. A guard returns a
   verdict and no output, and its shape says so. The order of a union's
-  options is not held where every order gives one output: that changes the
+  options is not held when every order gives one output: that changes the
   work and no answer.
 
 ### This library compiled
@@ -317,14 +323,14 @@ and so has the survey.
   interpreter's builders, which a compile reads and leaves as they are, with
   `compile_guard` for the guard and `compile_parse` for the output.
 - **Every scenario and every survey shape it runs compiles**, the recursive
-  `type_json` too, so it has a figure of every scenario's row, and of every
+  `type_json` too, so it has a figure for every scenario's row, and for every
   survey row but those of the shape that calls `parse_or_throw`, and no cell
   that says `uncompiled`. `src/test/benchmarks.test.ts` holds each factory,
   guard, and output to making one function from text a schema, and a call to
   making none, so a compile that fell back to the interpreter fails a test.
 - **A compile is in the factory and in no timed call.** A parse row of valid
   input is the compiled code, which builds what `parse` returns: the input
-  itself where nothing changed, and a copy where the library makes one. A
+  itself when nothing changed, and a copy when the library makes one. A
   guard row is the function `compile_guard` made, called as it is returned.
 - **A row of invalid input is the interpreter's parse.** Compiled code builds
   no issue: an input that fails is handed to `parse`, once the compiled code
@@ -333,23 +339,23 @@ and so has the survey.
   second measure of compiled code, and is read beside `fuz_schema`'s row as
   the same parse with that run before it.
 - **A bundle** is a scenario with `compile.ts`: the compiler, and `parse`,
-  which a compiled parse calls for an input that fails and where
+  which a compiled parse calls for an input that fails and when
   `new Function` is refused.
 - **Creation holds the compile.** The creation figures of
   `benchmark:allocations`, the `create` stage of a cold start and every stage
-  after it, are of a schema built and compiled, the compiler's work among them,
+  after it, are for a schema built and compiled, the compiler's work among them,
   and the retained heap's totals hold the compiler's module and the function it
-  makes, with what the engine keeps for one. The figure per further schema is of
+  makes, with what the engine keeps for one. The figure per further schema is for
   a schema compiled again each time, each compile its own, as the creation
   figures' are, see [Comparing like with like](#comparing-like-with-like), and
   leaves out machine code and the trusted spaces, as it does for every library.
 - **Its unbundled cold start and its types are read from the build**, as
   `fuz_schema`'s are: `dist/compile.js` beside `dist/schema.js`, and their
   declarations. The type benchmark's module calls `compile_parse` on each
-  schema, and its reads are of what the function `compile_parse` returns gives
+  schema, and its reads cover what the function `compile_parse` returns gives
   for a match, so its figures are the interpreter's types and what the
   compile's add.
-- **No process refuses `new Function`.** Where an environment does, as under a
+- **No process refuses `new Function`.** When an environment does, like under a
   content security policy without `unsafe-eval`, the functions a compile
   returns run the interpreter, and its figures there would be `fuz_schema`'s
   with the compiler's bytes.
@@ -366,10 +372,10 @@ maintainer's, and lists it in `GUARD_ONLY_LIBS` (`lib_names.ts`). It is a
 [built library](#a-built-library), of `fuz_schema`'s two modules.
 
 - **Its figures are a guard's.** It has the guard rows of
-  `npm run benchmark`, a bundle, a cold start, and memory held, each of a
-  scenario's guard where another library's are of its parse, and its cells of
-  a parse's time, of its issues, and of `benchmark:allocations` say it has no
-  equivalent. A mean of a parse leaves it out, see
+  `npm run benchmark`, a bundle, a cold start, and memory held, each for a
+  scenario's guard where another library's are for its parse, and its cells
+  for a parse's time, its issues, and `benchmark:allocations` say it has no
+  equivalent. A mean over parses leaves it out, see
   [one results file](#one-results-file). The benchmarks page shows it in the
   tables of time and of a guard's bundle, and leaves it out of those of a
   parse's bundle, cold start, and memory, as the headline charts draw it in
@@ -384,7 +390,7 @@ maintainer's, and lists it in `GUARD_ONLY_LIBS` (`lib_names.ts`). It is a
   table beside every library's, and the growth of a bundle of guards beside
   every library's guards.
 - **Its guards are made as their module loads**, so it builds no schema as
-  the program runs. Its figure per further schema is of guards its build
+  the program runs. Its figure per further schema is for guards its build
   wrote for distinct definitions, a bundle for each count, as ArkType AOT's
   is, see [distinct definitions](#distinct-definitions).
 - **Its types are this library's.** An app writes its schemas with the
@@ -412,7 +418,7 @@ maintainer's, and lists it in `GUARD_ONLY_LIBS` (`lib_names.ts`). It is a
   follows: an entry that imports a scenario's schemas from the library's
   builders module, `libs/schemas/`, and makes each one's guard, `to_guard`,
   what its guard rows time. A library with no guard of its own, Valita's
-  being its parse (`NO_GUARD_LIBS`), has no cell of it. Most libraries'
+  being its parse (`NO_GUARD_LIBS`), has no cell in it. Most libraries'
   guards reach about the code their parse does; this library's `is` reaches
   less than `parse`, and ArkType AOT's `allows` more of its runtime
   than a call of the type.
@@ -427,7 +433,7 @@ maintainer's, and lists it in `GUARD_ONLY_LIBS` (`lib_names.ts`). It is a
   starts smallest, and on the last step, `app`, it and ArkType AOT,
   which write each schema's code out, add the most.
 - **Allocation**: growth of V8's used heap across a sample of calls, per
-  call, with no collection forced, a library to two processes. See
+  call, with no collection forced, two processes per library. See
   [below](#allocation).
 - **Cold start**: one fresh Node process per sample, in stages that build on
   each other, against a bare process: the import, the schema built, the first
@@ -497,13 +503,18 @@ doesn't carry: under a tenth of the library, and the same in both sides of a
 diff.
 
 `src/benchmarks/sizes.json` is a committed snapshot of the gzipped figures:
-each scenario's bundle and all of them together, the latter beside Valibot's,
-each scenario's ratio to Valibot's bundle of it, which the backstop of
-[rule 5](grading.md#bytes) prices and `src/test/grade_bytes.test.ts` holds
-each pin to, `parse` alone, the library, each export's
-`last in` and `alone` side by side, and what each module beside `schema.ts`
-adds. `grade` measures the same figures of both versions, except the modules,
-and prices them by class.
+
+- each scenario's bundle, and all of them together, the latter beside
+  Valibot's
+- each scenario's ratio to Valibot's bundle of it, which the backstop of
+  [rule 5](grading.md#bytes) prices and `src/test/grade_bytes.test.ts` holds
+  each pin to
+- `parse` alone, and the library
+- each export's `last in` and `alone`, side by side
+- what each module beside `schema.ts` adds
+
+`grade` measures the same figures for both versions, except the modules, and
+prices them by class.
 `gro task src/benchmarks/update_sizes.task.ts` regenerates it and `src/test/sizes.test.ts`
 fails when it is stale, so the diff of a change shows its bytes wherever they
 fell. An upgrade of Rolldown, of Valibot, or of Node's zlib can make it stale
@@ -515,8 +526,8 @@ Growth of V8's used heap across a sample of calls, per call,
 with no collection forced. A forced collection makes the engine throw away
 optimized code, and the calls sampled after it allocate more than the code
 a consumer runs. A sample is a small share of a large young generation, or
-one call where a call is more than that, so a collection falls in few and
-the median is of the rest. A young generation that is full is not collected
+one call when a call is more than that, so a collection falls in few and
+the median is taken over the rest. A young generation that is full is not collected
 at once while the engine compiles on another thread, and until it is, the
 used heap moves up and down from one sample to the next whatever the calls
 allocate, so a median starts with twice what its samples aim to allocate
@@ -562,14 +573,14 @@ of them, as a timing is of its passes. Which code the engine runs is settled
 per process, so a row reads at one of a few figures, each process at one, and
 the processes of a pass start every library once, so a library's are spread
 through the run. Five passes of every library on Node 26.13 tell what three
-leave out: of the 288 figures of bytes, 138 read alike in all five. Taking
+leave out: of the 288 figures for bytes, 138 read alike in all five. Taking
 any three of the five, another process landed outside what the three ranged
 over 18% of the time, mostly by under a hundredth of a percent, and 3% of the
 time once a percent either side of the median is allowed too: those are the
-level a row settles at that the three missed, as Zod's invalid `object_copy`
-read 1385 bytes in two processes and 1657 in three. Where three agreed to
+level a row settles at that the three missed, like Zod's invalid `object_copy`,
+which read 1385 bytes in two processes and 1657 in three. When three agreed to
 the byte, another fell outside that percent 0.2% of the time. So the page
-reads a figure by its range, and by a percent either side where the range is
+reads a figure by its range, and by a percent either side when the range is
 narrower. Building a schema is timed once in each process too, and its time
 is a median of the processes with their spread. Each process of ArkType's
 creation peaked at 1.7 GB, which a pass holds once, as the processes run one
@@ -714,7 +725,7 @@ and `survey_rows.ts` are what a process loads its rows through.
   builds and runs only that. The engine specializes the library to the one
   schema, and to the row's one input: the smallest rows then read as the call
   itself, with nothing left of the parse to compare. On the rest a library
-  reads faster than shared, and by the most where it compiles a validator. It
+  reads faster than shared, and by the most if it compiles a validator. It
   is what a program with one schema pays at best, and takes a process for
   every row of every library in every pass.
 
@@ -745,13 +756,14 @@ published run.
   of [results/README.md](../results/README.md) and not `grade`, and writes
   what it measured there as JSON, beside the text it prints, which is the same
   with the arg and without: the figures themselves, each in its unit, with its
-  spread or band where it has one, and never text formatted for a table. A
-  cell that is not a number is an entry that says why: `uncompiled` where
-  `z.compile` hands a root back, `no_equivalent` where a library has no form
-  of what the cell measures (a survey shape it can't express, a parse of
-  `fuz_schema_aot`, a guard bundle of Valita's, an unbundled entry of a built
-  library, building a schema as the program runs for a library built ahead of
-  time), and `differs` for an input it answers otherwise.
+  spread or band if it has one, and never text formatted for a table. A cell
+  that is not a number is an entry that says why:
+  - `uncompiled` when `z.compile` hands a root back
+  - `no_equivalent` when a library has no form of what the cell measures (a
+    survey shape it can't express, a parse of `fuz_schema_aot`, a guard
+    bundle of Valita's, an unbundled entry of a built library, building a
+    schema as the program runs for a library built ahead of time)
+  - `differs` for an input it answers otherwise
 - **`npm run results`** (`results_run.ts`, planned in `results_plan.ts`)
   starts each script through its npm script, one at a time, and composes
   their `--data` into one file. It measures nothing itself.
@@ -762,16 +774,16 @@ published run.
   run before it writes, the publish step, and the site's build. Beyond each
   section's shape it holds the sections to the roster the file carries.
 - **A file's libraries are the ones its roster names**, and every table and
-  chart is of those. A run records the roster it measured, `LIB_NAMES` at its
-  commit, so a file from a run without a library has no column of it, and
+  chart covers those. A run records the roster it measured, `LIB_NAMES` at its
+  commit, so a file from a run without a library has no column for it, and
   parses and renders as it is: `src/test/results_roster.test.ts` holds a file
   with this library's compiled and AOT modes and one with neither to parsing,
   rendering, and bearing the README's claims. A file must say how each library
   runs a schema, and have the guard and growth tables and the cold-start
   bands: an older run's file doesn't parse. A library in another mode is an entry of the
   roster like any other, labeled with its library's label first. The page
-  says of one the maintainer also maintains that it is that library and not
-  another, and compares this library with the rest.
+  says about one the maintainer also maintains that it is that library and
+  not another, and compares this library with the rest.
 - **The site reads the file at build time**, in server loads, and fails the
   build on a published file that doesn't parse or isn't publishable, whatever
   the build was asked to render. With no published run it shows no measured
@@ -779,41 +791,46 @@ published run.
   `BENCH_RESULTS_FILE=<path>` build over another file, each with a banner on
   every page, see
   [results/README.md](../results/README.md#rendering-another-file).
-- **The page reads a difference against what the numbers range over.** Two
-  numbers of a row are level when the gap is inside their two spreads
-  together, as the survey marks a row. A geometric mean is no more exact than
-  its rows: it carries a band, from the mean of its rows' fastest passes to
-  the mean of their slowest, and two means whose bands overlap are level. A
-  time at or under twice what an empty call took is at the call floor, which
-  is the survey's rule applied to the scenarios too, and its row is in no
-  mean. A library with no equivalent of any row of a mean, as
-  `fuz_schema_aot` has none of a parse, sits the mean out, and leaves the
-  others their rows. Any other gap keeps its row out of the mean. A number level with its row's least is marked and not ranked, in a
-  table and in a chart, and so is the least of a row where another is level
-  with it. Each is colored as level, whatever its ratio reads. A mark is of the least alone, so under a chart's bars are the
-  pairs level with each other and not with it. Heap bytes a parse allocates,
-  or building a schema does, are the median of several processes, and the
-  page reads one by what they ranged over, and at least by a percent either
-  side of it, `ALLOCATION_TOLERANCE`, as processes that agree can all have
-  settled at one level: two whose bands overlap are level, see
-  [Allocation](#allocation) for what that floor was measured to catch. The
-  time to build a schema is the median of the same processes, and is read by
-  its spread as a time of passes is. Where a script takes one figure a
-  process, the page compares with what this document says such a figure
-  repeats within, [below](#reading-the-numbers): a percent either side of the
-  heap bytes a harvested set's parse allocates, a kilobyte either side of a
-  retained total, and two bytes either side of a figure per further schema,
-  its code among it, each a named constant of `benchmark_sections.ts`. The
-  parses after a cold start's first, and its peak memory, carry the p10 to
-  p90 band of their own samples. A figure with no measure of what it ranges
-  over, as a time of building a schema in a file of one process is, is shown
-  and not compared.
+- **The page reads a difference against what the numbers range over.**
+  - Two numbers of a row are level when the gap is inside their two spreads
+    together, as the survey marks a row.
+  - A geometric mean is no more exact than its rows: it carries a band, from
+    the mean of its rows' fastest passes to the mean of their slowest, and
+    two means whose bands overlap are level.
+  - A time at or under twice what an empty call took is at the call floor,
+    which is the survey's rule applied to the scenarios too, and its row is
+    in no mean. A library with no equivalent of any row of a mean, like
+    `fuz_schema_aot`, which has none of a parse, sits the mean out, and
+    leaves the others their rows. Any other gap keeps its row out of the
+    mean.
+  - A number level with its row's least is marked and not ranked, in a table
+    and in a chart, and so is the least of a row when another is level with
+    it. Each is colored as level, whatever its ratio reads. A mark is about
+    the least alone, so the pairs level with each other and not with it are
+    listed under a chart's bars.
+  - Heap bytes a parse allocates, or building a schema does, are the median
+    of several processes, and the page reads one by what they ranged over,
+    and at least by a percent either side of it, `ALLOCATION_TOLERANCE`,
+    since processes that agree can all have settled at one level: two whose
+    bands overlap are level, see [Allocation](#allocation) for what that
+    floor was measured to catch. The time to build a schema is the median of
+    the same processes, and is read by its spread as a time of passes is.
+  - When a script takes one figure per process, the page compares with what
+    this document says such a figure repeats within,
+    [below](#reading-the-numbers): a percent either side of the heap bytes a
+    harvested set's parse allocates, a kilobyte either side of a retained
+    total, and two bytes either side of a figure per further schema, its
+    code among it, each a named constant of `benchmark_sections.ts`.
+  - The parses after a cold start's first, and its peak memory, carry the
+    p10 to p90 band of their own samples.
+  - A figure with no measure of what it ranges over, like a time of building
+    a schema in a file of one process, is shown and not compared.
 - **What sets a library's figure apart is said under it.** The roster a file
   carries has notes for each library, each with the kinds of figure it
   qualifies, from `RESULTS_LIB_INFO` in `results_plan.ts`, and a chart or
-  table prints the ones about what it measures: that this library returns its
-  input on a valid parse where Valibot and Zod return a copy is under a valid
-  parse, and not under the bytes of a bundle.
+  table prints the ones about what it measures: the note that this library
+  returns its input on a valid parse, where Valibot and Zod return a copy, is
+  under a valid parse, and not under the bytes of a bundle.
 - **The README's claims are held to the file**: each comparative sentence of
   its opening is a row of `README_CLAIMS`
   (`src/test/readme_claims.ts`), with a predicate over a results file that
@@ -822,13 +839,13 @@ published run.
   interpret a schema, its compiled mode against those that compile one,
   its AOT guards against every library's guard, and
   then where any is behind. A library added to the roster is placed in one
-  of the two tiers, or the test fails. A claim of bundle size, cold start, or
-  memory held holds on every scenario, and a claim of speed is of a geometric
-  mean of two libraries over the scenarios both have a figure of:
+  of the two tiers, or the test fails. A claim about bundle size, cold start,
+  or memory held holds on every scenario, and a claim about speed compares
+  two libraries by a geometric mean over the scenarios both have a figure for:
   `z.compile` hands the recursive scenario, `type_json`, back uncompiled, so
-  compiled Zod has no figure of it. A scenario where either library's time
+  compiled Zod has no figure for it. A scenario where either library's time
   is mostly the cost of the call is left out of the mean. The page's means
-  are of every library it shows, over the scenarios all of them have, and
+  cover every library it shows, over the scenarios all of them have, and
   count `type_json` for compiled Zod at Zod's time, which is what runs there,
   so a mean on the page can differ from the one a claim reads. A close call
   is given no direction: two libraries whose geometric means are within a
@@ -839,7 +856,7 @@ published run.
 `to_headline_charts` in `benchmark_headline.ts` gives a section its summary,
 chosen by rule and not by outcome: the bundle of every scenario, gzipped, and
 otherwise a geometric mean over the rows of a comparison that every library
-has a figure of. Those are parse time on each input, a bundled entry's cold
+has a figure for. Those are parse time on each input, a bundled entry's cold
 start to its first parse, the memory held after one schema, and the memory
 each further schema adds. Each section of the benchmarks page opens with its
 own charts, before its tables. The landing page draws each chart whose
@@ -851,7 +868,7 @@ The memory per further schema is no headline: about a kilobyte of each of its
 figures is the method's and the same for every library, see
 [distinct definitions](#distinct-definitions), its rows are two scenarios,
 and each schema in it has parsed once. It reads as an order of magnitude,
-beside the rows it is of.
+beside the rows it is a mean of.
 
 A table prints the roster's notes about what it measures, so a chart on the
 benchmarks page prints none: the table under it has the same. The landing
@@ -860,7 +877,7 @@ page has no table of the rows, and says a note as
 
 ### A chart scaled without a library
 
-A library whose figure of some kind is far past every other's flattens a bar
+A library whose figure for some kind is far past every other's flattens a bar
 chart drawn to its scale. `off_scale` in a library's entry of
 `RESULTS_LIB_INFO` names the kinds of figure a chart is scaled without it
 for. Its bar is then drawn cut short, beside its number and its ratio, which
@@ -885,9 +902,9 @@ A chart then stripes the row of each compiled library, AOT or not, and each
 page lists the libraries of each kind above its charts. A file must name a
 tier for every library. The tiers are the ones the
 README's claims pair like with like by, which `src/test/results_roster.test.ts`
-holds them to: Zod as it is imported is with the interpreted, as it is what an
-import of it gives, though it compiles a parser for an object schema where it
-may.
+holds them to: Zod as it is imported is with the interpreted, since that is
+what an import of it gives, though it compiles a parser for an object schema
+when it may.
 
 The landing page says a library's note once. A note that qualifies more than
 one of its charts is in the table under them, with what of each library was
@@ -900,26 +917,23 @@ measured, and a chart's footer has what qualifies that chart alone.
   when it is sampled: two readings of one parse in a process agree to the byte
   on a small case and within a few bytes on most large ones, and the largest
   copy has read over a tenth of a percent apart. Which code the engine runs is
-  settled per process, and not always the same way. `grade` holds two
-  instances of each version in a bytes process and marks a case the two of
-  either version differ on. A row of
-  `benchmark:allocations` repeats within about a percent, with one kind of
-  exception: a row can settle at one of a few figures, tens of bytes apart, a
-  few hundred, or a couple of kilobytes, each process at one of them and
-  every reading in it the same. That is over a tenth of the smallest such row,
-  so a figure is the median of several processes beside what they ranged
-  over, see [Allocation](#allocation), and three can all miss a level the row
-  reads at. A retained-heap total
-  repeats to about a kilobyte, and a figure per further schema to within a
-  byte.
+  settled per process, so a row of `benchmark:allocations` repeats within
+  about a percent but can settle at one of a few levels, tens of bytes apart, a few hundred, or a couple of
+  kilobytes, over a tenth of the smallest such row:
+  [Allocation](#allocation) has how a figure is read from several processes,
+  and [grading.md](grading.md#how-it-measures) how `grade` marks a case its
+  instances differ on. A retained-heap total repeats to about a kilobyte, and
+  a figure per further schema to within a byte.
 - A valid parse that returns its input allocates the same few bytes for a
-  list of records as for one record. It allocates more only where something
-  makes a new value: a copy, where an entry changed or a key is dropped; the
-  string `to_lower_case` returns, whatever its case; the number `to_integer`
-  gives where the engine boxes one, as past `2 ** 31 - 1` either way, the
-  `-0` it reads before giving `0`, and under `to_integer({trim: true})` a
-  copy of a string that holds U+0085; and a `memo_union`'s memo, when it is
-  probed.
+  list of records as for one record. It allocates more only when something
+  makes a new value:
+  - a copy, when an entry changed or a key is dropped
+  - the string `to_lower_case` returns, whatever its case
+  - the number `to_integer` gives when the engine boxes one, which it does
+    past `2 ** 31 - 1` either way
+  - the `-0` `to_integer` reads before giving `0`
+  - under `to_integer({trim: true})`, a copy of a string that holds U+0085
+  - a `memo_union`'s memo, when it is probed
 - Allocation depends on what else the process has run. A parse whose call
   sites have seen one schema can be inlined and its context removed, and
   reads less than the same parse among many schemas: see
@@ -930,11 +944,12 @@ measured, and a chart's footer has what qualifies that chart alone.
   percent apart on a case and stay there. `grade` measures that beside every
   figure, as a case's floor and a summary's A/A, among instances in a process
   and, for the cases it times apart, among processes. `benchmark`,
-  `benchmark:harvest`, and `benchmark:survey` repeat the whole in fresh processes and print each
-  figure's spread, which is of a few passes: a gap inside it is not a finding,
-  and one just outside it is not much of one. `benchmark:allocations` times
-  building a schema once in each of its processes, three to a library by
-  default, so its spread is of fewer readings than a timing's, and
+  `benchmark:harvest`, and `benchmark:survey` repeat the whole in fresh
+  processes and print each figure's spread, which comes from a few passes: a
+  gap inside it is not a finding, and one just outside it is not much of
+  one. `benchmark:allocations` times building a schema once in each of its
+  processes, three per library by default, so its spread comes from fewer
+  readings than a timing's, and
   `benchmark:wasm` times once in one process, so a small gap on a single row
   there is not a finding.
 - Valibot's bundles carry what this library leaves out or makes opt-in:
@@ -945,10 +960,10 @@ measured, and a chart's footer has what qualifies that chart alone.
   gaps. The whole process over bare is also reported, but can't be told from
   zero inside the bare process's own spread. Each stage is processes of its
   own, and its figure the median of those, so a stage can read a little under
-  the one before it where the work between them is less than how far the
+  the one before it when the work between them is less than how far the
   samples of a stage spread: a stage is above the one before it only by more
   than that. The tenth and hundredth parses
-  are of code the engine is still compiling, so they move with when it
+  run code the engine is still compiling, so they move with when it
   decides to optimize, and a process's first hundred parses are a figure of
   their own, not a hundred of the warmed timings.
 - Peak memory is `VmHWM`, not `maxRSS`, which a child inherits from its parent.
@@ -960,7 +975,7 @@ Each was checked against the installed library's source:
 
 - **Plain Zod's object parser is generated code.** Classic `zod` makes its
   objects with `$ZodObjectJIT`, which compiles a parser with `new Function`
-  on a schema's first parse where the environment allows eval. `zod_compiled`
+  on a schema's first parse if the environment allows eval. `zod_compiled`
   is its compiled mode (Zod calls it ahead-of-time, though it compiles as the
   schema is built), `z.compile` on each scenario's root, which makes
   a clone whose `safeParse` runs a generated parser that builds the output of
@@ -973,7 +988,7 @@ Each was checked against the installed library's source:
   [this library compiled](#this-library-compiled): compiled code on a valid
   input and as a guard, the interpreter's parse on an invalid one, and the
   compiler in every bundle, creation, cold start, and retained total.
-- **`zod_compiled` has no time where `z.compile` hands the root back.** It
+- **`zod_compiled` has no time when `z.compile` hands the root back.** It
   hands back a root it can't compile unchanged, which the recursive
   `type_json` is. Timed in `zod_compiled`'s process, that root is neither
   library's figure: Zod's runtime parser, in a process of compiled schemas,
@@ -981,12 +996,12 @@ Each was checked against the installed library's source:
   `npm run benchmark`'s tables print `-` for it there, and the survey
   and the harvest do the same for theirs. The page's mean of a parse time
   counts the row all the same, with the `zod` column's time standing in for
-  it, as Zod's parser is what runs there, and says so once, under the table
+  it, since Zod's parser is what runs there, and says so once, under the table
   of times and in the landing page's table of libraries: left
   out, the one real schema would be in no library's mean. That time is the
   lower of the two, so the stand-in favors `zod_compiled`. The survey and the
   harvest leave such a row out of their means (`compile_zod_root` in
-  `zod_compile.ts` is the one test). The other benchmarks print a figure of
+  `zod_compile.ts` is the one test). The other benchmarks print a figure for
   it, and it is what it says: the bundle of `type_json` carries the compiler
   it can't use, cold start's import and create pay for the compiler and the
   attempt, as do the creation figures of `benchmark:allocations` and the
@@ -1001,7 +1016,7 @@ Each was checked against the installed library's source:
   strict, so on the scenarios of a `strip_object` (`object_flat`,
   `object_copy`, `pipe`) its check never reads the input's other keys, where
   this library's parse enumerates them to know whether to copy, and copies
-  where there are any. That loop and the copy are what the parse rows of
+  if there are any. That loop and the copy are what the parse rows of
   those scenarios hold beyond TypeBox's work, and the guard rows hold both
   too: `is` runs the schema as a probe, and a `strip_object` enumerates and
   copies in one as it does in a parse. TypeBox has
@@ -1009,10 +1024,10 @@ Each was checked against the installed library's source:
   the input, and its `Clean` is interpreted and deletes the keys from the
   input in place, which a timing cycling through copies would see only on
   the first lap. On `object_copy` it fills in no default and lowercases
-  nothing either, as it builds no output. Its strict objects compare the
+  nothing either, since it builds no output. Its strict objects compare the
   count of the input's own keys with the entries', the check
   [declined here](declined.md#the-unknown-key-check-by-counting-the-keys-compiled).
-- **Valita returns its input too**, where nothing changed, so on a strict or
+- **Valita returns its input too**, when nothing changed, so on a strict or
   identity scenario its parse row is a check, as this library's is. What it
   does with a key the schema doesn't name is an option of each parse and not
   of the schema, `strict` by default: its scenarios that drop one parse with
@@ -1027,10 +1042,10 @@ Each was checked against the installed library's source:
   cost, which is what a caller that only branches on the result pays. The
   `issues` rows are the same parse with the issues counted, so every library
   has worked out each failure and where it is: each is held to as many issues
-  as this one reports (`src/test/benchmarks.test.ts`), but TypeBox, which
+  as this one reports (`src/test/benchmarks.test.ts`), except TypeBox, which
   reports one for each option of a union that matches none. TypeBox's row
   there is `Errors` after a `Check` that fails, the one place it builds any.
-  The count is of the failures and not of their text, which the libraries
+  The count is of the failures and not their text, which the libraries
   write at different times: Zod and Valibot write an issue's message in the
   parse, so both of their rows hold it; this library and Valita write none
   unless asked; and ArkType's `count` works its errors out without their
@@ -1107,8 +1122,8 @@ What the figures still are not:
   their shapes too, by how far their keys differ, so the amount is real and
   its size is this method's: the most the engine shares nothing of. It is the
   same for every library, so it narrows every ratio, the most for the library
-  that holds the least: Valibot's figure is 3.6 times this library's of one
-  definition, and 2.3 times of distinct ones.
+  that holds the least: Valibot's figure is 3.6 times this library's for one
+  definition, and 2.3 times for distinct ones.
 - **The definitions differ by one key.** What a library shares between
   schemas that are alike but for a key is still shared, and an app's schemas
   differ by more: by their keys, their nesting, and the schemas inside them.
@@ -1127,24 +1142,24 @@ What the figures still are not:
   for ArkType AOT beside its 5324, and on `type_json` 16 kB for this library
   compiled beside its 18 kB and 15 kB for its AOT guard beside its 4.9 kB.
   Without it a library that compiles a schema, this one's two modes among
-  them, ranks as holding less than it does. It is of each schema parsed once:
+  them, ranks as holding less than it does. It is for each schema parsed once:
   code the engine makes for a schema parsed many times is not in it.
 - **A library built ahead of time has no factory to call with an index.** Its
   build writes each definition out: `to_guard_source` a guard from each schema
   this library's builders give, and `@ark/aot` a validator from each
-  definition in a module written from the text of ArkType's factory, as the
-  build step reads a definition from the text and can't write one whose key
-  is computed as the program runs. A process that holds a count of them
-  imports a bundle built for that count, so the figure is of what each further
-  written definition holds, its code among it where the engine has compiled
-  it. It builds no schema as the program runs, so it has no figure of
+  definition in a module written from the text of ArkType's factory, since
+  the build step reads a definition from the text and can't write one whose
+  key is computed as the program runs. A process that holds a count of them
+  imports a bundle built for that count, so the figure is what each further
+  written definition holds, its code among it if the engine has compiled
+  it. It builds no schema as the program runs, so it has no figure for
   creation, `no_equivalent`: a cold start pays for what its module makes.
 - **`grade` reads one definition.** Another version of this library has no
   module of distinct definitions, so the grader's figure per further schema is
-  of the scenario's one definition in both versions, lower than
+  for the scenario's one definition in both versions, lower than
   `benchmark:heap`'s, and compared only with itself.
 
-The scenario modules are not these: a bundle, a parse, and a cold start are of
+The scenario modules are not these: a bundle, a parse, and a cold start use
 a scenario's factory in `libs/`, whose bytes a varying key would add to.
 `src/test/benchmarks.test.ts` holds each factory by index to its scenario's
 verdicts at any index, and to the text of the factory it is written from but
@@ -1166,9 +1181,9 @@ of `BUILT_LIBS`), the version of a package that builds it, or the build itself
 changed.
 
 - **A script that imports a library by name is given the built modules**, by
-  `to_lib_module_path`: parse time, and allocation where it has a parse.
+  `to_lib_module_path`: parse time, and allocation if it has a parse.
   A script that starts processes builds first, so a process that measures
-  holds nothing of the bundler. Importing `libs.ts` builds too, where the
+  holds nothing of the bundler. Importing `libs.ts` builds too, when the
   modules are stale.
 - **Every bundle is built from the source** with the plugin, not from the
   built module, so it holds its scenarios' validators and what of the runtime
@@ -1229,7 +1244,7 @@ and never a table.
   one item has no last. The large size is run again with strings that are
   mostly not ASCII, because the glue transcodes ASCII and everything after
   the first unit that isn't by different routes.
-- **A pair is of one holding**, and a ratio never crosses them:
+- **A pair shares one holding**, and a ratio never crosses them:
 
   | Holding | JS | wasm |
   |---|---|---|
@@ -1265,29 +1280,34 @@ and never a table.
   `scenario_<name>` export in every module under `libs/`, a
   `schema_<name>` export in every module under `libs/schemas/`, and a
   `distinct_<name>` export in every module under `libs/distinct/`, with the
-  key on its object, or its name in `DISTINCT_UNVARIED` where it has none.
-- A library: a module in `libs/`, its schemas module in `libs/schemas/`, with
-  its `to_guard`, its `to_issues`, and its `to_output` where it returns one,
-  its module of [distinct definitions](#distinct-definitions) in
-  `libs/distinct/`, an
-  entry in `LIBS`, its name in
-  `LIB_NAMES` (`lib_names.ts`), which the process and type benchmarks read and
-  `src/test/benchmarks.test.ts` holds `LIBS` to, and its entry in
-  `RESULTS_LIB_INFO` (`results_plan.ts`), with a note for each kind of figure
-  that is not like another library's. A library in another mode, as
-  `zod_compiled` and `fuz_schema_compiled` are, follows its library in
-  `LIB_NAMES`, takes a label that begins with its library's, and has its
-  factories held to its library's text. A mode a build step makes is an entry
-  of `BUILT_LIBS` (`built_libs.ts`) with its plugins in `load_build_plugins`,
-  and a `LIBS` entry through `load_built_lib` (`libs.ts`), in place of the two
-  modules, see [a built library](#a-built-library). A new library's package
-  goes in `COMPARED_LIB_PACKAGES` (`machine.ts`), whose versions the header
-  of each script that measures every library prints. A library with a guard and no parse
+  key on its object, or its name in `DISTINCT_UNVARIED` if it has none.
+- A library:
+  - a module in `libs/`
+  - its schemas module in `libs/schemas/`, with its `to_guard`, its
+    `to_issues`, and its `to_output` if it returns one
+  - its module of [distinct definitions](#distinct-definitions) in
+    `libs/distinct/`
+  - an entry in `LIBS`
+  - its name in `LIB_NAMES` (`lib_names.ts`), which the process and type
+    benchmarks read and `src/test/benchmarks.test.ts` holds `LIBS` to
+  - its entry in `RESULTS_LIB_INFO` (`results_plan.ts`), with a note for each
+    kind of figure that is not like another library's
+  - for a new library, its package in `COMPARED_LIB_PACKAGES` (`machine.ts`),
+    whose versions the header of each script that measures every library
+    prints
+
+  A library in another mode, like `zod_compiled` and `fuz_schema_compiled`,
+  follows its library in `LIB_NAMES`, takes a label that begins with its
+  library's, and has its factories held to its library's text. A mode a
+  build step makes is an entry of `BUILT_LIBS` (`built_libs.ts`) with its
+  plugins in `load_build_plugins`, and a `LIBS` entry through
+  `load_built_lib` (`libs.ts`), in place of the two modules, see
+  [a built library](#a-built-library). A library with a guard and no parse
   goes in `GUARD_ONLY_LIBS`, and one with no guard of its own, whose guard
   rows are its parse, in `NO_GUARD_LIBS` (`lib_names.ts`): each has cells
-  that say so where it has no equivalent.
+  that say so when it has no equivalent.
 - A survey shape: an entry in `SURVEY_SHAPES`, with a builder for each
-  library or a reason one has none, a reason where this library compiled has
+  library or a reason one has none, a reason when this library compiled has
   no form of what its builder calls, and for every input its verdict and what
   the parse of it does.
 - A case: an entry in a group in `cases.ts`, with the path it takes, which
@@ -1302,8 +1322,8 @@ and never a table.
   nothing. A case the baseline lacks is measured for the new version alone,
   see [grading.md](grading.md). Grade the export with `--class feature`, and
   give it a scenario, which compares it with the other libraries. A `build`
-  whose export, where a version lacks it, is made without a throw, as a step
-  of a `pipe` or the item of an `array`, checks for it itself, or the
+  whose export is made without a throw when a version lacks it, as when it
+  is a step of a `pipe` or the item of an `array`, checks for it itself, or the
   version's process fails at the case's first parse.
 - Add no harness imports or work to a generated process module but what
   cancels between the readings a figure is taken from, as an export's

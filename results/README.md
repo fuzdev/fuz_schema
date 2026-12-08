@@ -1,8 +1,8 @@
 # Results
 
-What the files in this directory are, and how a run of the benchmark suite is
-published. The method behind every number is in ../docs/benchmarks.md, and the
-site's benchmarks page renders the published file:
+What the files in this directory are, and how to publish a run of the benchmark
+suite. ../docs/benchmarks.md has the method behind every number, and the site's
+benchmarks page renders the published file:
 <https://schema.fuz.dev/docs/benchmarks>.
 
 ## What is in this directory
@@ -13,9 +13,9 @@ site's benchmarks page renders the published file:
 | `<UTC date>_<machine>.json` | a publishable run, as `npm run results` writes it: named by the UTC date it started and the name given to `--machine`. `latest.json` is a copy of one of these, made by `npm run results:publish` | yes, for each run that was published |
 | `scratch/` | every run that is not publishable: a smoke run, a narrowed one, one from a tree with uncommitted changes, one a script failed in. It also holds a `<kind>_<machine>.steps` directory for every run, publishable or not, with what each script wrote and printed, written over by the next run of that kind on that machine | no: git ignores it |
 
-Every results
-file goes through one schema, ../src/benchmarks/results_schema.ts, and the
-build of the site fails on one that doesn't parse.
+Every results file goes through one schema,
+../src/benchmarks/results_schema.ts, and the site's build fails on one that
+doesn't parse.
 
 ## A run
 
@@ -23,12 +23,14 @@ build of the site fails on one that doesn't parse.
 npm script, so under the node flags that script gives it, and each in a process
 of its own that has exited before the next starts. Each of those scripts takes
 `--data`, a path to also write what it measured to, as JSON: the figures
-themselves, each with its spread where it has one, and never the text of a
-table. The run reads each, validates it, and composes one file, with the
-machine's name and its state as the run started and ended, Node's and V8's
-versions, the installed version of every library and tool, the commit and
-whether the tree was clean, each read as the run started and again as it ended,
-and what each script was started with and how long it took.
+themselves, each with its spread if it has one, and never the text of a table.
+The run reads each, validates it, and composes one file that holds:
+
+- the machine's name, and its state as the run started and ended
+- Node's and V8's versions, and the installed version of every library and tool
+- the commit and whether the tree was clean, each read as the run started and
+  again as it ended
+- what each script was started with, and how long it took
 
 | section | npm script |
 | --- | --- |
@@ -47,14 +49,14 @@ and what each script was started with and how long it took.
 - **`--machine <name>`** names the machine the file is recorded and named
   under. A full run refuses to start without one; any other run takes the
   hostname.
-- **`--smoke`** runs each as briefly as it goes, to prove the suite works. Its
-  numbers mean nothing, and it is never publishable.
-- **`--only`**, which may be given more than once, runs only the sections it
-  names, which is not a run to publish either.
+- **`--smoke`** runs each script as briefly as it can, to prove the suite
+  works. Its numbers mean nothing, and it is never publishable.
+- **`--only`** runs only the sections it names, and may be given more than
+  once. A narrowed run isn't publishable either.
 - **`--wasm`** adds the `wasm` section, the Rust crate as wasm against this
-  library. It is left out by default: it needs wasm-pack and a build of its
-  own, `npm run build:wasm`, and compares no library with another, so a run
-  without it is whole.
+  library. It's left out by default, since it needs wasm-pack and a build of
+  its own, `npm run build:wasm`. It compares no library with another, so a
+  run without it is whole.
 - **`--plan`** prints what the run would start, where it would write, and
   roughly how long it would take, and measures nothing.
 - **A script that fails** doesn't stop the run: its section says so, the
@@ -63,15 +65,20 @@ and what each script was started with and how long it took.
   so the tree is read again as the run ends: a run whose tree had changes
   either time, or was at another commit by the end, is written to `scratch/`.
 
-A file is publishable when its kind is `full`, it was not narrowed,
-every section but an optional one was measured, each script was started with
-the args of a full run and no other, every section timed in passes (`run`,
-`survey`, `harvest`) took more than one pass, and the tree was clean at one commit as the run started and as it ended.
+A file is publishable when:
+
+- its kind is `full`, and it was not narrowed
+- every section but an optional one was measured
+- each script was started with the args of a full run and no other
+- every section timed in passes (`run`, `survey`, `harvest`) took more than
+  one pass
+- the tree was clean at one commit as the run started and as it ended
+
 The fixture's kind is `fixture`, which is never publishable, whatever else the
-file says of itself. `npm run results:publish` also refuses a run whose commit
-the repository doesn't have. These checks guard against accident, a smoke run
-or the fixture taken for a run to publish, and not against forgery: a file
-edited by hand to say what a publishable run says passes them.
+file says about itself. `npm run results:publish` also refuses a run whose
+commit the repository doesn't have. These checks guard against accident, like
+a smoke run or the fixture taken for a run to publish, and not against
+forgery: a file edited by hand to say what a publishable run says passes them.
 
 ## Publishing a run
 
@@ -97,14 +104,14 @@ Everything below runs on the publishing machine, from the root of the checkout.
    ```
    It runs every script once, briefly, and composes a file under `scratch/`,
    so a script that fails shows in this short run and not in the long one.
-   It needs no `--machine`: without one it is named for the hostname, as
+   It needs no `--machine`: without one it is named for the hostname,
    `scratch/smoke_<hostname>.json`.
-5. **Quiet the machine.** Timed numbers are one machine's, and comparable
-   between runs only when it is prepared the same way each time: on AC power
-   with the `performance` governor, nothing else running, no suspend, and a few
-   minutes idle first. The run records the load average, each CPU's clock, and
-   the frequency settings as it starts and as it ends, and the benchmarks page
-   prints both, so a run taken under load says so itself.
+5. **Quiet the machine.** Run on AC power with the `performance` governor,
+   with nothing else running and no suspend, after a few minutes idle. Timed
+   numbers are one machine's, and comparable between runs only when it is
+   prepared the same way each time. The run records the load average, each
+   CPU's clock, and the frequency settings as it starts and as it ends, and the
+   benchmarks page prints both, so a run taken under load says so itself.
 6. **Plan the run**, and read the plan.
    ```bash
    npm run results -- --machine <name> --plan
@@ -117,19 +124,22 @@ Everything below runs on the publishing machine, from the root of the checkout.
    ```
    It writes `<UTC date>_<name>.json`, prints what each section came to, and
    won't write over a run of the same date and machine: move that file, or
-   delete it if it is not one to keep. A published run kept beside a later one
-   of its day is renamed by hand with its commit added, as
+   delete it if it is not one to keep. To keep a published run beside a later
+   one from the same day, rename it by hand with its commit added:
    `<UTC date>_<name>_<commit>.json`.
-8. **Check the run**, with the list below. A run that fails a check is measured
-   again, not published with a note.
+8. **Check the run**, with the list below. If a run fails a check, measure
+   again: don't publish it with a note.
 9. **Make it the published run.**
    ```bash
    npm run results:publish -- results/<UTC date>_<name>.json
    ```
-   It refuses, with the reasons, a file that is not in `results/` itself, is
-   `latest.json`, is not a results file, is not publishable, or records a
-   commit the repository doesn't have, and otherwise writes `latest.json` as a
-   byte-for-byte copy.
+   It writes `latest.json` as a byte-for-byte copy, and refuses, saying why, a
+   file that:
+   - is not in `results/` itself
+   - is `latest.json`
+   - is not a results file
+   - is not publishable
+   - records a commit the repository doesn't have
 10. **Build the site over it**, with `BENCH_RESULTS_FIXTURE` and
     `BENCH_RESULTS_FILE` unset:
     ```bash
@@ -166,9 +176,8 @@ Everything below runs on the publishing machine, from the root of the checkout.
       minutes of step 5, a figure near 1 or more at the start means something
       else was running.
 - [ ] **The spreads are narrow enough to read the tables by.** Each timed
-      figure has the spread of its passes beside it, and a gap inside two
-      spreads is not a difference: wide spreads throughout mean the machine was
-      busy.
+      figure carries the spread of its passes, and a gap inside two spreads is
+      not a difference: wide spreads throughout mean the machine was busy.
 - [ ] **The commit is clean**, is the one meant to be published, and is the
       same as the run ended: `meta.commit_end` is `meta.commit`, and neither
       `meta.dirty` nor `meta.dirty_end` is set.
@@ -187,15 +196,15 @@ than the published run, and each puts a banner on every page that says so:
   which need not be publishable and must hold every section, as a smoke run
   does: `BENCH_RESULTS_FILE=results/scratch/smoke_<name>.json gro build --no-install`.
 
-Neither excuses the published run: with a `latest.json` that doesn't parse or
-isn't publishable, a build fails whatever it was asked to render, so no build
-passes over a bad published file.
+Neither excuses the published run: if `latest.json` doesn't parse or isn't
+publishable, a build fails whatever it was asked to render, so no build passes
+over a bad published file.
 
 ## What a published file does not show
 
 - **Another machine, engine, or version of Node.** The times are one machine's,
   on V8. Compare the ratios between libraries before the absolute times.
 - **A noise floor.** No run calibrates one. A timed figure carries the spread
-  of its own passes, which is of a few fresh processes.
+  of its own passes, which come from a few fresh processes.
 - **Like for like.** The libraries build different things on the way to an
-  answer, and ../docs/benchmarks.md says where under "Comparing like with like".
+  answer: ../docs/benchmarks.md says where, under "Comparing like with like".
