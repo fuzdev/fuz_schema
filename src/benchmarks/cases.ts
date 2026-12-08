@@ -138,14 +138,17 @@ const is_case_build = (entry: CaseEntry): entry is CaseBuild => 'build' in entry
 const to_group = (name: string): string => name.slice(0, name.indexOf('/'));
 
 // a case through `parse`, whose name ends in its outcome, cycling through the
-// copies of its input `to_input_copies` makes, or through the ones it is given
+// copies of its input `to_input_copies` makes, or through the ones it is given.
+// With `read`, a failed parse's issues are read too, as a caller that reports
+// them reads them, and the count of them is returned
 const to_case = (
 	s: SchemaLib,
 	name: string,
 	schema: schema_lib.AnySchema,
 	input: unknown,
 	path: Exclude<CasePath, 'probe'>,
-	inputs: Array<unknown> = to_input_copies(input)
+	inputs: Array<unknown> = to_input_copies(input),
+	read = false
 ): Case => {
 	const group = to_group(name);
 	const mask = inputs.length - 1;
@@ -159,12 +162,21 @@ const to_case = (
 		inputs,
 		run: () => {
 			const result = to_parse(s)(schema, inputs[(at = (at + 1) & mask)]);
-			return result.ok ? result.value : undefined;
+			return result.ok ? result.value : read ? result.issues.length : undefined;
 		},
 		given: () => inputs[at],
 		ok: () => to_parse(s)(schema, inputs[0]).ok
 	};
 };
+
+// a case through `parse` of an input that fails, its issues read, whose
+// shape is named for the case without them with `_read` added
+const to_reading_case = (
+	s: SchemaLib,
+	name: string,
+	schema: schema_lib.AnySchema,
+	input: unknown
+): Case => to_case(s, name, schema, input, 'issues', to_input_copies(input), true);
 
 // a case through `is`
 const to_probe_case = (
@@ -481,6 +493,12 @@ const real: CaseGroup = (s) => {
 			to_json({ ...form, name: '', email: 'ada' }),
 			'issues'
 		),
+		to_reading_case(
+			s,
+			'real/form_two_bad_read/invalid',
+			Form,
+			to_json({ ...form, name: '', email: 'ada' })
+		),
 		// a few issues, each some levels down
 		to_case(
 			s,
@@ -492,6 +510,16 @@ const real: CaseGroup = (s) => {
 				)
 			),
 			'issues'
+		),
+		to_reading_case(
+			s,
+			'real/posts_100_some_bad_read/invalid',
+			Posts,
+			to_json(
+				posts.map((post, i) =>
+					i % 20 ? post : { ...post, author: { id: i, name: null }, tags: ['news', 7] }
+				)
+			)
 		)
 	];
 };
@@ -606,7 +634,8 @@ const real_repos_status: CaseGroup = (s) => {
 			to_document(documents, 'error_report_registry_invalid'),
 			'identity'
 		),
-		to_case(s, 'real/repos_status_drifted/invalid', ReposStatusDocument, drifted, 'issues')
+		to_case(s, 'real/repos_status_drifted/invalid', ReposStatusDocument, drifted, 'issues'),
+		to_reading_case(s, 'real/repos_status_drifted_read/invalid', ReposStatusDocument, drifted)
 	];
 };
 
@@ -942,6 +971,7 @@ const create: CaseGroup = (s) => [
 const fixed: CaseGroup = (s) => [
 	to_case(s, 'fixed/parse_string/valid', s.string, 'hello', 'identity'),
 	to_case(s, 'fixed/parse_string/invalid', s.string, 42, 'issues'),
+	to_reading_case(s, 'fixed/parse_string_read/invalid', s.string, 42),
 	to_probe_case(s, 'fixed/is_string/valid', s.string, 'hello', true),
 	to_probe_case(s, 'fixed/is_string/invalid', s.string, 42, false)
 ];
@@ -1495,7 +1525,9 @@ const object: CaseGroup = (s) => {
 			'copy'
 		),
 		to_case(s, 'object/6_keys_first_bad/invalid', O, to_json({ ...input, k0: 1 }), 'issues'),
+		to_reading_case(s, 'object/6_keys_first_bad_read/invalid', O, to_json({ ...input, k0: 1 })),
 		to_case(s, 'object/6_keys_all_bad/invalid', O, to_json(to_six(1)), 'issues'),
+		to_reading_case(s, 'object/6_keys_all_bad_read/invalid', O, to_json(to_six(1))),
 		to_case(s, 'object/unknown_key_last/invalid', O, to_json({ ...input, z: 1 }), 'issues'),
 		to_case(s, 'object/unknown_key_first/invalid', O, to_json({ z: 1, ...input }), 'issues'),
 		// an array is not an object, whatever its length
@@ -1776,6 +1808,12 @@ const nested: CaseGroup = (s) => {
 		to_case(s, 'nested/depth_8/valid', to_schema(8), to_json(to_input(8, 'x')), 'identity'),
 		// one issue whose path is prefixed at every level on the way out
 		to_case(s, 'nested/depth_8_leaf_bad/invalid', to_schema(8), to_json(to_input(8, 1)), 'issues'),
+		to_reading_case(
+			s,
+			'nested/depth_8_leaf_bad_read/invalid',
+			to_schema(8),
+			to_json(to_input(8, 1))
+		),
 		// one change at the bottom, and a copy of every level above it
 		to_case(
 			s,
@@ -1836,6 +1874,12 @@ const array: CaseGroup = (s) => {
 			s.array(s.number),
 			to_json([...range(99), 'x']),
 			'issues'
+		),
+		to_reading_case(
+			s,
+			'array/100_last_bad_read/invalid',
+			s.array(s.number),
+			to_json([...range(99), 'x'])
 		)
 	];
 };
@@ -2091,6 +2135,12 @@ const scale: CaseGroup = (s) => {
 			s.array(s.number),
 			to_bad_every(1000, 2),
 			'issues'
+		),
+		to_reading_case(
+			s,
+			'scale/array_1000_half_bad_read/invalid',
+			s.array(s.number),
+			to_bad_every(1000, 2)
 		),
 		// depth
 		to_case(

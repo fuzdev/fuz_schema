@@ -29,7 +29,7 @@ Reading the figures:
 
 The parts, by what they change:
 
-- Issues: [Issue paths](#issue-paths), [The issue cap](#the-issue-cap), [The unknown-key text](#the-unknown-key-text)
+- Issues: [Issue paths](#issue-paths), [The issue cap](#the-issue-cap), [When issues are built](#when-issues-are-built), [The unknown-key text](#the-unknown-key-text)
 - Object schemas: [Object loops](#object-loops), [Dropping keys](#dropping-keys), [The copy's second read](#the-copys-second-read), [`record`](#record), [Object operations](#object-operations), [`variant`](#variant)
 - Missing keys: [Passing the object and the key on](#passing-the-object-and-the-key-on), [Writing a missing key](#writing-a-missing-key)
 - Recursion: [`lazy`](#lazy), [A recursive `union`](#a-recursive-union)
@@ -125,6 +125,52 @@ flag above.
 - **Reopens**: a shape of data-shaped input whose failures past the cap cost
   more than linear time.
 - **Measured**: before v0.5.7, on Node 26.13.
+
+## When issues are built
+
+What was taken: `parse` builds each issue as the walk fails, in the one walk
+that gives the verdict, so a failed result carries its issues and nothing
+else. ArkType and Valita refuse invalid input faster by working their issues
+out when they are read, which a caller that only branches on `ok` never pays
+for.
+
+### A probe, and a second walk when the issues are read
+
+`parse` runs the schema in probe mode, as `is` does, and a failed result's
+`issues` is a getter that walks the input again outside probe mode the
+first time it is read, then lets go of the schema and the input.
+
+- **Gave**: a refused input costs about what `is` costs, up to its first
+  failure, for a caller that never reads the issues. Valid input is walked
+  as before.
+- **Cost**: +35 gzip on the core and +44 on `parse` alone, +33 to +37 on
+  every scenario. A caller that reads the issues, which a form, an API that
+  answers with them, and `to_standard_schema` do on every failure, pays the
+  probe up to the first failure and then the whole walk, more than now. And
+  in behavior:
+  - the verdict and the issues come from two walks, so a getter, a `Proxy`,
+    or a `check` with state can give `ok: false` with no issues, or issues
+    of a failure the verdict never saw, and a `transform` with a side effect
+    runs again
+  - a failed result keeps the input alive until its issues are read
+  - a `memo_union` is probed by every `parse`, so it keeps its memo where it
+    didn't, one object the input holds twice gets one output object, and
+    `compile_parse` has to follow
+  - a revoked `Proxy` is `ok: false`, and the `TypeError` moves to the read
+    of `issues`
+- **Why**: one walk gives a verdict and issues that always agree, a caller
+  that reports its failures pays for one walk, and a kept result keeps no
+  input. It isn't that an issue would have to hold the input: only the
+  result does, until it is read. For parsed JSON the two walks agree, so the
+  cost there is the core bytes and the second walk, which is the common
+  caller's.
+- **Reopens**: a form that keeps the one walk, as Valita's tree of failures
+  does, building the issues' array and paths when they are read, if its
+  core bytes buy a speedup on refusals with the issues read too. Not built:
+  the walk still runs on to the hundredth failure, so it saves less than
+  the probe.
+- **Measured**: before v0.7.2, on Node 26.13: bytes and the test suite. Not
+  timed, as the behavior decided it.
 
 ## Object loops
 

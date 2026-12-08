@@ -187,8 +187,9 @@ describe('the case matrix', () => {
 				assert.strictEqual(output === c.given(), c.path === 'identity', c.name);
 			} else {
 				assert.strictEqual(c.path, 'issues', c.name);
-				// a case that formats its issues gives the length of their text
-				if (c.name.includes('_format_issue')) {
+				// a case that formats its issues gives the length of their text, and
+				// one that reads them their count
+				if (c.name.includes('_format_issue') || c.name.includes('_read/')) {
 					assert(typeof output === 'number' && output > 0, c.name);
 				} else {
 					assert.strictEqual(output, undefined, c.name);
