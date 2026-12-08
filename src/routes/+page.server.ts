@@ -8,10 +8,6 @@ export interface LandingBenchmarks {
 	/** The libraries, as the columns of every chart. */
 	columns: Array<MatrixColumn>;
 	charts: Array<HeadlineChart>;
-	/** The machine the timed figures are from. */
-	machine: string;
-	/** When the run started, as an ISO timestamp. */
-	generated_at: string;
 }
 
 /** The landing page gets the headline figures worked out, and not the file they are from. */
@@ -20,9 +16,7 @@ export const load = (): { benchmarks: LandingBenchmarks | null } => {
 	return {
 		benchmarks: results && {
 			columns: to_lib_columns(results.meta.libs),
-			charts: to_headline_charts(results),
-			machine: results.meta.machine.name,
-			generated_at: results.meta.generated_at
+			charts: to_headline_charts(results)
 		}
 	};
 };

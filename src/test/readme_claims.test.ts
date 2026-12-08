@@ -14,7 +14,7 @@ import {
 	README_CLAIMS_COLDSTART_FORMS,
 	README_CLAIMS_FASTER_ON_INVALID,
 	README_CLAIMS_FASTER_WITH_ISSUES_READ,
-	README_CLAIMS_GENERATORS,
+	README_CLAIMS_COMPILERS,
 	README_CLAIMS_IMPORTED_ABOUT_AS_FAST_AS,
 	README_CLAIMS_IMPORTED_FASTER_THAN,
 	README_CLAIMS_INTERPRETERS,
@@ -143,7 +143,7 @@ const FLIPS: Array<[starts: string, change: (results: BenchmarkResults, lib: str
 	['**Compiled:**', (results, lib) => scale_times(results, 'guard', lib, 0.5, COMPILED)],
 	// a guard alone made a byte on one row, for a library with no guard of its own too
 	[
-		'**Written ahead of time:**',
+		'**AOT:**',
 		(results, lib) =>
 			(to_measured(results, 'bundle').guards!.rows[2]!.libs[lib] = {
 				minified: 1,
@@ -241,11 +241,11 @@ const PARTS: Array<Part> = [
 	[
 		'**Compiled:**',
 		'valid input',
-		README_CLAIMS_GENERATORS,
+		README_CLAIMS_COMPILERS,
 		(results, lib) => scale_times(results, 'valid', lib, 0.5, COMPILED)
 	],
 	[
-		'**Written ahead of time:**',
+		'**AOT:**',
 		'guard',
 		'every library it names',
 		(results, lib) => scale_times(results, 'guard', lib, 0.5, AOT)
@@ -253,7 +253,7 @@ const PARTS: Array<Part> = [
 	[
 		'**Behind, as it is imported:**',
 		'valid input',
-		README_CLAIMS_GENERATORS,
+		README_CLAIMS_COMPILERS,
 		(results, lib) => scale_times(results, 'valid', lib, 3)
 	],
 	[
@@ -317,7 +317,7 @@ const LIB_NAMES_IN_PROSE: Array<[RegExp, Array<string> | typeof README_CLAIMS_EV
 	[/Valita/, ['valita']],
 	[/TypeBox/, ['typebox']],
 	[/Sury/, ['sury']],
-	[/[Pp]recompiled ArkType/, ['arktype_aot']],
+	[/ArkType AOT/, ['arktype_aot']],
 	[/ArkType/, ['arktype']]
 ];
 
@@ -367,10 +367,7 @@ describe('the claims', () => {
 			'zod_mini'
 		]);
 		assert.deepStrictEqual(find_named_libs("than plain Zod's"), ['zod']);
-		assert.deepStrictEqual(find_named_libs('Precompiled ArkType, and ArkType'), [
-			'arktype_aot',
-			'arktype'
-		]);
+		assert.deepStrictEqual(find_named_libs('ArkType AOT, and ArkType'), ['arktype_aot', 'arktype']);
 	});
 
 	// every claim against every library it names, each on a fixture of its own: more than a
@@ -429,7 +426,7 @@ describe('the claims', () => {
 			// a sentence that opens on the mode is of it
 			if (/^\*\*(Compiled|Behind, compiled):\*\*/.test(claim.sentence)) {
 				assert.strictEqual(claim.subject, COMPILED, claim.sentence);
-			} else if (claim.sentence.startsWith('**Written ahead of time')) {
+			} else if (claim.sentence.startsWith('**AOT')) {
 				assert.strictEqual(claim.subject, AOT, claim.sentence);
 			} else {
 				assert.strictEqual(claim.subject, undefined, claim.sentence);
@@ -487,7 +484,7 @@ describe('the claims', () => {
 	});
 
 	test("the written guards' growth is read, and a library with no guard by its parse", () => {
-		const claim = README_CLAIMS.find((c) => c.sentence.startsWith('**Written ahead of time:**'))!;
+		const claim = README_CLAIMS.find((c) => c.sentence.startsWith('**AOT:**'))!;
 		const others = to_claim_others(claim, load_fixture());
 		// a library with no guard of its own is read by its parse's bundle
 		const parse = load_fixture();
@@ -526,7 +523,7 @@ describe('the claims', () => {
 
 	test('about as fast or faster holds inside the margin and on the faster side, and fails past it', () => {
 		for (const [starts, subject, inputs, libs] of [
-			['**Written ahead of time:**', AOT, ['guard'], README_CLAIMS_AOT_ABOUT_AS_FAST_OR_FASTER],
+			['**AOT:**', AOT, ['guard'], README_CLAIMS_AOT_ABOUT_AS_FAST_OR_FASTER],
 			[
 				'**Compiled:**',
 				COMPILED,
@@ -566,7 +563,7 @@ describe('the claims', () => {
 		assert.deepStrictEqual(modes, ['fuz_schema', 'fuz_schema_compiled', 'fuz_schema_aot']);
 		const roster = results.meta.libs.map((lib) => lib.id).filter((id) => !modes.includes(id));
 		assert.deepStrictEqual(
-			[...README_CLAIMS_INTERPRETERS, ...README_CLAIMS_GENERATORS].sort(),
+			[...README_CLAIMS_INTERPRETERS, ...README_CLAIMS_COMPILERS].sort(),
 			[...roster].sort()
 		);
 		// a library in neither fails a README, whatever it claims

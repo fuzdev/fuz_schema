@@ -111,7 +111,7 @@ describe('build_lib', () => {
 		assert.strictEqual(await build_lib(lib, dir), false);
 	});
 
-	test('what it builds is precompiled: it imports nothing, and makes no code as it runs', async () => {
+	test('what it builds is compiled ahead of time: it imports nothing, and makes no code as it runs', async () => {
 		await build_lib(lib, dir);
 		for (const kind of LIB_MODULE_KINDS) {
 			const path = to_lib_module_path(lib, kind, dir);

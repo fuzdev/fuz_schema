@@ -3,11 +3,11 @@
 Everything is in `src/benchmarks/`. The comparison libraries are Valibot, Zod,
 Zod with each root compiled (`zod_compiled`), Zod Mini, TypeBox, Valita,
 Sury (formerly rescript-schema), ArkType, and ArkType with each definition
-precompiled by `@ark/aot` (`arktype_aot`), which has no module of its own: it
+compiled ahead of time by `@ark/aot` (`arktype_aot`, ArkType AOT), which has no module of its own: it
 is [built](#a-built-library) from ArkType's.
 This library is entered three times: as it is imported (`fuz_schema`), with
 each schema compiled (`fuz_schema_compiled`), and with each schema's guard
-written as a module ahead of time (`fuz_schema_aot`), each a mode of this
+written as a module ahead of time (`fuz_schema_aot`, fuz_schema AOT), each a mode of this
 library and no other library, see [this library compiled](#this-library-compiled)
 and [this library ahead of time](#this-library-ahead-of-time).
 
@@ -386,7 +386,7 @@ maintainer's, and lists it in `GUARD_ONLY_LIBS` (`lib_names.ts`). It is a
   every library's guards.
 - **Its guards are made as their module loads**, and building a schema again
   hands back the guard made, so it is in `INTERNING_LIBS` and its figure per
-  further schema is marked as precompiled ArkType's is.
+  further schema is marked as ArkType AOT's is.
 - **Its types are this library's.** An app writes its schemas with the
   library and imports a written guard, which a type predicate of the schema's
   input type narrows, so the type benchmark reads `fuz_schema`'s two modules
@@ -414,7 +414,7 @@ maintainer's, and lists it in `GUARD_ONLY_LIBS` (`lib_names.ts`). It is a
   what its guard rows time. A library with no guard of its own, Valita's
   being its parse (`NO_GUARD_LIBS`), has no cell of it. Most libraries'
   guards reach about the code their parse does; this library's `is` reaches
-  less than `parse`, and precompiled ArkType's `allows` more of its runtime
+  less than `parse`, and ArkType AOT's `allows` more of its runtime
   than a call of the type.
 - **How a bundle grows**: every library's scenarios bundled together a step
   at a time, in the order of the scenarios, each step's bundle with how many
@@ -424,7 +424,7 @@ maintainer's, and lists it in `GUARD_ONLY_LIBS` (`lib_names.ts`). It is a
   `app` above all, are the nearest to what a further schema costs, and the
   order is the same for every library. The lines cross where one library
   grows faster than another: `fuz_schema_aot`, which ships no runtime,
-  starts smallest, and on the last step, `app`, it and precompiled ArkType,
+  starts smallest, and on the last step, `app`, it and ArkType AOT,
   which write each schema's code out, add the most.
 - **Allocation**: growth of V8's used heap across a sample of calls, per call,
   with no collection forced. A forced collection makes the engine throw away
@@ -764,8 +764,8 @@ published run.
   (`src/test/readme_claims.ts`), with a predicate over a results file that
   reads a difference as the page does, see the README. The claims are like
   for like: this library as it is imported against the libraries that
-  interpret a schema, its compiled mode against those that generate code,
-  its guards written ahead of time as a guard against every library, and
+  interpret a schema, its compiled mode against those that compile one,
+  its AOT guards against every library's guard, and
   then where any is behind. A library added to the roster is placed in one
   of the two tiers, or the test fails. A close call is given no direction:
   two libraries whose geometric means are within a quarter of each other are
@@ -924,7 +924,7 @@ Each was checked against the installed library's source:
   distinct definitions cost it in retained heap's figure per further schema
   and in the creation figures of `benchmark:allocations`, which build each
   schema from the scenario's one definition. ArkType does, for a `type` and
-  not for a `scope`, and precompiled its validators are made once as their
+  not for a `scope`, and AOT its validators are made once as their
   module loads, as this library's written guards are: `INTERNING_LIBS` in
   `lib_names.ts` names the three, and
   `src/test/benchmarks.test.ts` fails when another builder comes to hand back
@@ -992,11 +992,11 @@ changed.
   out, so its bundle grows by more for each further schema, and by more again
   for a union or a recursive type, whose written validators are long. Each
   scenario alone is one schema, or `app`'s few, which favors it: on `app` and
-  the `all` column precompiled ArkType's bundle is larger than this library
+  the `all` column ArkType AOT's bundle is larger than this library
   compiled, and an app of many schemas is further along. The growth tables
   show how far, for both built libraries. Cold start and memory held load
   that module, so they pay for each validator too. A parse's time doesn't:
-  both kinds run generated code.
+  both kinds run compiled code.
 
 ### Typia, not benchmarked
 
@@ -1007,7 +1007,7 @@ copy of this repo, typia 15.5.0 on Node 26.13, and left out:
 - **It adds no new result.** Its validators were about level with Sury and
   this library compiled on valid input and as a guard, and slower than both
   on invalid input, where this library as it is imported was faster too. Its
-  bundles grow with each schema as precompiled ArkType's do.
+  bundles grow with each schema as ArkType AOT's do.
 - **Its build is the heaviest in the set.** `ttsc` needs TypeScript 7 and
   compiles a Go plugin on its first build, and the toolchain is far larger
   than any other devDependency.
@@ -1026,11 +1026,33 @@ chart drawn to its scale. `off_scale` in a library's entry of
 `RESULTS_LIB_INFO` names the kinds of figure a chart is scaled without it
 for. Its bar is then drawn cut short, beside its number and its ratio, which
 are whole, and the chart says which bars are cut. A table's numbers are never
-changed, and its bars follow the same scale. ArkType as it is imported is the
+changed, and its bars follow the same scale. ArkType as it is imported is
 one such library: on Node 26.13 its bundle of every scenario was three times
 TypeBox's, the next largest, its memory held over twice TypeBox's, and its
-bundled cold start to a first parse about twice compiled Zod's or more. Precompiled it
-is on every chart's scale.
+bundled cold start to a first parse about twice compiled Zod's or more. AOT it
+is on every chart's scale. TypeBox is off the scale of one chart, an invalid
+input with its issues read: its `Errors` after a failed `Check` took several
+times the next longest time.
+
+### A chart that says which libraries are compiled
+
+The landing page's charts set every library side by side, the ones that
+interpret a schema beside the ones that compile one to code, which a figure
+alone doesn't tell apart. `tier` in a library's entry of `RESULTS_LIB_INFO`
+says how it runs a schema, in the three words the README, the site, and the
+roster's labels use: `interpreted`, `compiled`, as the program runs, or `aot`,
+compiled ahead of time, as it is built. A run writes it to the file's roster.
+A chart then stripes the row of each compiled library, AOT or not, and the
+page lists the libraries of each kind above the charts. A file from before the
+field names none, and its charts are unmarked. The tiers are the ones the
+README's claims pair like with like by, which `src/test/results_roster.test.ts`
+holds them to: Zod as it is imported is with the interpreted, as it is what an
+import of it gives, though it compiles a parser for an object schema where it
+may.
+
+The page says a library's note once. A note that qualifies more than one of
+its charts is in the table under them, with what of each library was measured,
+and a chart's footer has what qualifies that chart alone.
 
 ## wasm
 

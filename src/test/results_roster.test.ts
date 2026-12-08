@@ -46,6 +46,8 @@ import SiteHarness from './SiteHarness.svelte';
 import {
 	README_CLAIMS,
 	README_CLAIMS_EVERY_OTHER,
+	README_CLAIMS_COMPILERS,
+	README_CLAIMS_INTERPRETERS,
 	README_CLAIMS_SUBJECT,
 	check_readme_claim,
 	to_claim_others,
@@ -268,9 +270,7 @@ describe('each kind of file renders', () => {
 				data: {
 					benchmarks: {
 						columns,
-						charts,
-						machine: results.meta.machine.name,
-						generated_at: results.meta.generated_at
+						charts
 					}
 				}
 			});
@@ -329,6 +329,33 @@ describe("each kind of file bears the README's claims", () => {
 			}
 		});
 	}
+
+	test("the roster's tiers are the claims': what a chart marks is what a claim pairs", () => {
+		const modes = to_subject_modes(load_fixture());
+		for (const id of LIB_NAMES) {
+			const { tier } = RESULTS_LIB_INFO[id];
+			if (modes.includes(id)) continue;
+			assert.strictEqual(README_CLAIMS_INTERPRETERS.includes(id), tier === 'interpreted', id);
+			assert.strictEqual(
+				README_CLAIMS_COMPILERS.includes(id),
+				tier === 'compiled' || tier === 'aot',
+				id
+			);
+		}
+		// and this library's modes: as it is imported, compiled, and AOT
+		assert.deepStrictEqual(
+			modes.map((id) => RESULTS_LIB_INFO[id as keyof typeof RESULTS_LIB_INFO].tier),
+			['interpreted', 'compiled', 'aot']
+		);
+		// a file's roster says what the plan does
+		for (const lib of load_fixture().meta.libs) {
+			assert.strictEqual(
+				lib.tier,
+				RESULTS_LIB_INFO[lib.id as keyof typeof RESULTS_LIB_INFO].tier,
+				lib.id
+			);
+		}
+	});
 
 	test("this library's modes are the entries of its package, as the roster records them", () => {
 		assert.deepStrictEqual(to_subject_modes(load_fixture()), [

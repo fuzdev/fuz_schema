@@ -5,7 +5,7 @@
  * library in another mode, after the library it is of: `fuz_schema_compiled`
  * is this library with each schema compiled, `zod_compiled` Zod with each
  * root through `z.compile`, `arktype_aot` ArkType with each definition
- * precompiled by `@ark/aot`, and `fuz_schema_aot` this library with each
+ * compiled ahead of time by `@ark/aot`, and `fuz_schema_aot` this library with each
  * schema's guard written as a module by `to_guard_source`. The two have no
  * module in `libs/`: `built_libs.ts` builds theirs from ArkType's and this
  * library's.

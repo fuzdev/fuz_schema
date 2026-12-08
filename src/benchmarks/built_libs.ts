@@ -1,7 +1,7 @@
 /**
  * The libraries of the roster whose modules are built, not written: a mode a
  * build step makes of another library's modules, as `arktype_aot` is ArkType
- * with each definition precompiled by `@ark/aot` and `fuz_schema_aot` this
+ * with each definition compiled ahead of time by `@ark/aot` and `fuz_schema_aot` this
  * library with each schema's guard written by `to_guard_source`, and where
  * every library's modules are, which the scripts that import one by its name
  * ask.

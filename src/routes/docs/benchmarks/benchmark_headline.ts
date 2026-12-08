@@ -18,7 +18,12 @@
  */
 
 import type { BenchmarkFigureKind, BenchmarkResults } from '../../../benchmarks/results_schema.ts';
-import { matrix_row_entry, to_geomean_row, type MatrixRow } from './benchmark_matrix.ts';
+import {
+	matrix_row_entry,
+	to_geomean_row,
+	type MatrixColumn,
+	type MatrixRow
+} from './benchmark_matrix.ts';
 import {
 	COLDSTART_SUMMARY_STAGE,
 	TIME_INPUTS,
@@ -173,3 +178,45 @@ export const to_headline_charts = (results: BenchmarkResults): Array<HeadlineCha
 		(chart) => chart.row.empty === null && Object.keys(chart.row.entries).length > 0
 	);
 };
+
+/**
+ * The notes of each library that qualify more than one of the charts, by the
+ * library's id, each text once and in the roster's order. A page that draws
+ * the charts together says these once, beside them, and under each chart
+ * only what qualifies that chart alone: `without_shared_notes` is the columns
+ * to draw a chart with. A note counts for a chart that draws its library and
+ * measures a kind of figure the note is about.
+ */
+export const to_shared_notes = (
+	charts: ReadonlyArray<HeadlineChart>,
+	columns: ReadonlyArray<MatrixColumn>
+): Map<string, Array<string>> => {
+	const shared: Map<string, Array<string>> = new Map();
+	for (const column of columns) {
+		const drawn = charts.filter((chart) => chart.columns.includes(column.id));
+		const texts = [...new Set(column.notes.map((note) => note.text))].filter(
+			(text) =>
+				drawn.filter((chart) =>
+					column.notes.some(
+						(note) =>
+							note.text === text &&
+							note.about.some((kind) => (chart.about as ReadonlyArray<string>).includes(kind))
+					)
+				).length > 1
+		);
+		if (texts.length) shared.set(column.id, texts);
+	}
+	return shared;
+};
+
+/** The columns without the notes said once for every chart, by `to_shared_notes`. */
+export const without_shared_notes = (
+	columns: ReadonlyArray<MatrixColumn>,
+	shared: ReadonlyMap<string, ReadonlyArray<string>>
+): Array<MatrixColumn> =>
+	columns.map((column) => {
+		const texts = shared.get(column.id);
+		return texts
+			? { ...column, notes: column.notes.filter((note) => !texts.includes(note.text)) }
+			: column;
+	});

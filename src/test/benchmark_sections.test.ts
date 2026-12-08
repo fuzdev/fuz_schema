@@ -369,7 +369,7 @@ describe('to_time_groups', () => {
 	});
 
 	test('two means whose bands overlap are level, and are not ranked', () => {
-		// the fixture makes Sury and precompiled ArkType level as guards, the best but for this
+		// the fixture makes Sury and ArkType AOT level as guards, the best but for this
 		// library's compiled mode
 		const mean = find_row(groups, 'time:guard');
 		const ratios = to_matrix_ratios(mean, LIBS_INTERPRETED, null);

@@ -57,13 +57,30 @@ describe('the fixture run', () => {
 			parsed.meta.libs.map((lib) => lib.off_scale),
 			parsed.meta.libs.map(() => [])
 		);
-		// and the fixture has one that is
+		// and the fixture has the two that are
 		assert.deepEqual(
 			load_fixture().meta.libs
 				.filter((lib) => lib.off_scale.length)
 				.map((lib) => [lib.id, lib.off_scale]),
-			[['arktype', ['bundle', 'coldstart', 'heap']]]
+			[
+				['typebox', ['issues']],
+				['arktype', ['bundle', 'coldstart', 'heap']]
+			]
 		);
+	});
+
+	test('a roster written before it said how each library runs a schema says it of none', () => {
+		const older = JSON.parse(fixture_text);
+		for (const lib of older.meta.libs) delete lib.tier;
+		const parsed = parse_benchmark_results(older);
+		assert.deepEqual(
+			parsed.meta.libs.map((lib) => lib.tier),
+			parsed.meta.libs.map(() => null)
+		);
+		// and the fixture says it of every library, with some of each kind
+		const tiers = load_fixture().meta.libs.map((lib) => lib.tier);
+		assert.notInclude(tiers, null);
+		assert.sameMembers([...new Set(tiers)], ['interpreted', 'compiled', 'aot']);
 	});
 
 	test('a run written before the rows of issues read has none, and still parses', () => {

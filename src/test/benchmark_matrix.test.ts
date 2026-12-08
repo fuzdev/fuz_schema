@@ -431,7 +431,8 @@ describe('a row scaled without a column', () => {
 			color: 'red',
 			note: null,
 			notes: [],
-			off_scale
+			off_scale,
+			tier: null
 		});
 		const columns = [
 			to_column('a', []),
@@ -453,7 +454,8 @@ describe('to_column_notes', () => {
 		color: 'red',
 		note: 'what of the package was measured',
 		notes,
-		off_scale: []
+		off_scale: [],
+		tier: null
 	});
 	const columns = [
 		to_column('a', [

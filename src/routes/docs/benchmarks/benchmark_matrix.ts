@@ -18,6 +18,7 @@
  * @module
  */
 
+import type { BenchmarkLibTier } from '../../../benchmarks/results_schema.ts';
 import {
 	format_bytes,
 	format_count,
@@ -65,7 +66,17 @@ export interface MatrixColumn {
 	 * file's roster names them: its bar there is cut short, see `to_off_scale`.
 	 */
 	off_scale: ReadonlyArray<string>;
+	/**
+	 * How it runs a schema, as the results file's roster says: a chart draws the
+	 * row of one that is compiled striped. Null for a side that is no library
+	 * of the roster, and for a file from before the roster said.
+	 */
+	tier: BenchmarkLibTier | null;
 }
+
+/** Whether a column is of compiled code, compiled as the program runs or ahead of time. */
+export const column_is_compiled = (column: MatrixColumn): boolean =>
+	column.tier === 'compiled' || column.tier === 'aot';
 
 /**
  * The columns a chart or table of some kinds of figure is scaled without:
@@ -665,4 +676,22 @@ export const to_matrix_bars = (
 			details: entry.kind === 'value' ? entry.details : []
 		};
 	});
+};
+
+/**
+ * The bars with no number, grouped by what each says in place of one and why,
+ * in the order they are drawn: a chart says the reason under its bars, where a
+ * reader without a pointer finds it too.
+ */
+export const to_matrix_unnumbered = (
+	bars: ReadonlyArray<MatrixBar>
+): Array<{ text: string; why: string; columns: Array<string> }> => {
+	const groups: Array<{ text: string; why: string; columns: Array<string> }> = [];
+	for (const bar of bars) {
+		if (bar.has_value || !bar.why) continue;
+		const group = groups.find((g) => g.text === bar.text && g.why === bar.why);
+		if (group) group.columns.push(bar.column);
+		else groups.push({ text: bar.text, why: bar.why, columns: [bar.column] });
+	}
+	return groups;
 };

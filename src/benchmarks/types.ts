@@ -27,7 +27,7 @@
  * are the interpreter's and what the compile's types add.
  *
  * **A built library's types are its source library's.** `arktype_aot` is
- * ArkType with each definition precompiled as the program is built, which
+ * ArkType with each definition compiled ahead of time, as the program is built, which
  * leaves a definition's type as it was written, so its two files are
  * ArkType's and its figures ArkType's again, and `fuz_schema_aot`'s are this
  * library's: an app writes its schemas with it and imports a written guard.

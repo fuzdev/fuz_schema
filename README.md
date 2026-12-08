@@ -30,29 +30,36 @@ if (result.ok) result.value;
 else result.issues; // [{kind, expected, received, path, message}]
 ```
 
-As it is imported it interprets a schema, and is measured against the libraries that do: Valibot, Valita, Zod Mini, and Zod as it is imported.
-Through its opt-in [`compile.ts`](#compiling-a-schema) it generates code for one, at runtime or as a guard written ahead of time:
-compiled, it is measured against the libraries that generate code, compiled Zod, TypeBox, Sury, and ArkType, and a written guard against every library's guard.
-Speed is a geometric mean over the scenarios, and bundle size, cold start, and memory held are compared on every scenario.
+It is measured like with like, in each of its three modes.
+As it is imported it interprets a schema, and is set against the libraries that do: Valibot, Valita, Zod Mini, and Zod as it is imported.
+Compiled, by its opt-in [`compile.ts`](#compiling-a-schema), it is set against the libraries that compile a schema to code:
+compiled Zod (`z.compile`), TypeBox, Sury, ArkType, and ArkType AOT (`@ark/aot`), which is compiled ahead of time, as the program is built.
+An AOT guard, which `compile.ts` writes as the program is built, is set against every library's guard,
+of which only ArkType AOT's is also compiled ahead of time.
+A claim of speed is of a geometric mean over the scenarios, and a claim of bundle size, cold start, or memory held holds on every scenario.
 
 <!-- claims: each bullet is held to results/latest.json by src/test/readme_measurements.test.ts -->
 
 - **As it is imported:** the smallest bundle, the quickest cold start, and the least memory held of every library measured.
   Faster than Valibot, Zod, and Zod Mini on valid input, as a guard, and on invalid input, and about as fast as Valita.
 - **Compiled:** a smaller bundle, a quicker cold start, and less memory held than compiled Zod, TypeBox, Sury, and ArkType.
-  Faster than compiled Zod and TypeBox on valid input and as a guard, and about as fast as Sury, ArkType, and precompiled ArkType or faster.
-- **Written ahead of time:** a guard `to_guard_source` writes has the smallest guard bundle of every library measured, though the schemas of a larger app add more to it than to any library's guards but precompiled ArkType's.
-  It answers faster than every library but Sury and precompiled ArkType, and about as fast as those or faster.
-- **Behind, as it is imported:** compiled Zod, TypeBox, Sury, ArkType, and precompiled ArkType check valid input and answer a guard faster.
-  TypeBox, whose check builds no issues, and ArkType and precompiled ArkType, which build them when they are read, refuse invalid input faster, and precompiled ArkType does with the issues read too.
-- **Behind, compiled:** TypeBox, ArkType, and precompiled ArkType still refuse invalid input faster, and precompiled ArkType starts quicker and holds less.
+  Faster than compiled Zod and TypeBox on valid input and as a guard, and about as fast as, or faster than, Sury, ArkType, and ArkType AOT.
+- **AOT:** a guard `to_guard_source` writes has the smallest guard bundle of every library measured, though the schemas of a larger app add more to it than to any library's guards but ArkType AOT's.
+  It answers faster than every library but Sury and ArkType AOT, and about as fast as, or faster than, those two.
+- **Behind, as it is imported:** compiled Zod, TypeBox, Sury, ArkType, and ArkType AOT check valid input and answer a guard faster.
+  TypeBox, whose check builds no issues, and ArkType and ArkType AOT, which build them when they are read, refuse invalid input faster, and ArkType AOT does with the issues read too.
+- **Behind, compiled:** TypeBox, ArkType, and ArkType AOT still refuse invalid input faster, and ArkType AOT starts quicker and holds less.
   Compiling makes the bundle larger and the memory held more than Valibot's and Valita's.
 
 <!-- /claims -->
 
-Two things to know coming from Valibot or Zod: `object` rejects unknown keys, where theirs drop them, as `strip_object` does here,
-and output is not a fresh copy: a valid input that needs no change comes back as itself, see [What copy-on-write gives up](#what-copy-on-write-gives-up).
 A test holds each claim to the published benchmark run, whose figures are on [the benchmarks page](https://schema.fuz.dev/docs/benchmarks), and [Measurements](#measurements) says how a claim is read and what the figures are of.
+
+Three things to know coming from Valibot or Zod:
+
+- `object` rejects unknown keys, where theirs drop them, as `strip_object` does here
+- `parse` returns a result, where theirs throw, as `parse_or_throw` does here
+- output is not a fresh copy: a valid input that needs no change comes back as itself, see [What copy-on-write gives up](#what-copy-on-write-gives-up)
 
 ```bash
 npm i @fuzdev/fuz_schema
@@ -65,10 +72,10 @@ with a human steering the design.
 
 ## When not to use it
 
-- Where the fastest parse of valid input matters most and code can't be generated at runtime:
-  precompiled ArkType writes its validators ahead of time and is faster there than this library's interpreter, see the claims [at the top](#fuz_schema).
-  This library writes only a guard ahead of time, with `to_guard_source`.
-- Where refusing invalid input fast matters most: TypeBox's check and ArkType are faster at it, and with the issues read precompiled ArkType still is, see the claims [at the top](#fuz_schema).
+- Where the fastest parse of valid input matters most and a schema can't be compiled at runtime:
+  ArkType AOT compiles its validators ahead of time and is faster there than this library's interpreter, see the claims [at the top](#fuz_schema).
+  This library's AOT is a guard alone, written by `to_guard_source`.
+- Where refusing invalid input fast matters most: TypeBox's check and ArkType are faster at it, and with the issues read ArkType AOT still is, see the claims [at the top](#fuz_schema).
 - Where the output must be a fresh copy, or the input comes from code that isn't trusted, whose getter or `Proxy` can change a value between reads:
   see [What copy-on-write gives up](#what-copy-on-write-gives-up).
 - Off V8: the one shape is tuned to V8's hidden classes, and nothing is measured on another engine.
@@ -79,71 +86,6 @@ with a human steering the design.
 - For `tuple` or `intersect`, which it doesn't have,
   or where a failed `union` must report each option's issues, which a caller [gets by parsing again](#a-failed-unions-options).
 - Where the API must be stable: it [isn't yet](#status).
-
-## Measurements
-
-The benchmarks in `src/benchmarks/` compare this library with Valibot, Valita, Zod, Zod Mini, TypeBox, Sury (formerly rescript-schema), and ArkType.
-[The benchmarks page](https://schema.fuz.dev/docs/benchmarks) has the numbers of every comparison, rendered from one published results file,
-[`results/latest.json`](results/latest.json), which names the machine, the versions, and the commit it came from.
-
-A library interprets a schema, walking it for every input, or generates code for one,
-at startup or ahead of time, as the program is built, which costs bytes, memory, and a compile, and runs faster after on valid input.
-This library does either, so the comparisons pair like with like:
-
-| Library | Interprets | Generates code | Measured |
-| --- | --- | --- | --- |
-| fuz_schema | as it is imported | opt-in, [`compile.ts`](#compiling-a-schema), at runtime, or ahead of time for a guard | as it is imported, with the interpreters; compiled, with the generators; its written guards, against every library's guard |
-| Valibot | yes | no | with the interpreters |
-| Valita | yes | no | with the interpreters |
-| Zod Mini | yes | no | with the interpreters |
-| Zod | yes | for an object schema where the runtime allows it, and for a whole root with `z.compile` | as it is imported, with the interpreters; each root compiled, with the generators |
-| TypeBox | its `Value.Check` | `Compile`, whose `Check` builds no output and no issues | with the generators |
-| Sury | no | always | with the generators |
-| ArkType | where `new Function` is refused, or under `jitless` | otherwise, as a type is built, or ahead of time with `@ark/aot`: precompiled ArkType | with the generators, as it is imported and precompiled |
-
-The claims at the top of this README state a direction, or that two are about equal, and no figure, and `src/test/readme_measurements.test.ts` holds each to the published file.
-A mean is geometric, of two libraries over the scenarios both have a figure of:
-`z.compile` hands the recursive scenario, `type_json`, back uncompiled, so compiled Zod has no figure of it.
-A scenario where either time is mostly the cost of the call is left out of both.
-The page's means are of every library it shows, over the scenarios all of them have, and count `type_json` for compiled Zod at Zod's time, which is what runs there,
-so a mean on the page can differ from the one a claim reads.
-A close call is given no direction: two libraries are about equal where their means are within a quarter of each other, whichever is ahead,
-a gap the next run can close or turn round.
-
-### What the figures are of
-
-A valid parse that returns its input allocates the same few bytes for a list of records as for one record, as the page's allocation table shows.
-It allocates more only where something makes a new value:
-
-- a copy, where an entry changed or a key is dropped
-- the string `to_lower_case` returns, whatever its case
-- the number `to_integer` gives where the engine boxes one, as past `2 ** 31 - 1` either way, the `-0` it reads before giving `0`,
-  and under `to_integer({trim: true})` a copy of a string that holds U+0085
-- a `memo_union`'s memo, when it is probed
-
-The exact bytes of this library's bundles, per scenario and per export, are in [`src/benchmarks/sizes.json`](src/benchmarks/sizes.json), which `src/test/sizes.test.ts` keeps current.
-
-Caveats:
-
-- The scenarios are few and small. `type_json` is a real schema taken from [svelte-docinfo](https://github.com/fuzdev/svelte-docinfo);
-  the rest are synthetic. The page has two wider readings: the survey, of many small shapes row by row,
-  and the harvested sets, consumers' own schemas and data in the library each was written in and in this one.
-  No claim reads either.
-- A guard written ahead of time ships none of the library where its schema has no format action, and writes each schema's code out, so its bytes grow with each schema, where an interpreter's are mostly its own code, paid once:
-  the few small scenarios favor it, and the page shows how each library's bundle of guards grows as scenarios are added.
-- Timings come from one machine, which the page names with its state as the run started and ended, and nothing is pinned or isolated.
-  Bundle sizes are exact. Allocation is exact for the code the engine is running when it is sampled.
-  A process doesn't always settle on the same code, so a figure repeats within about a percent,
-  except for a row that settles at one of a few figures further apart.
-- Inside a tier the libraries still don't do the same work. Valibot's bundles carry what this library leaves out or makes opt-in,
-  messages looked up by language, the failed value in each issue, and a Standard Schema property on every schema,
-  and where this library, Valita, and ArkType return their input, Valibot, Zod, Zod Mini, and Sury return a copy of it.
-  A guard row sets the copy aside only where the guard builds none. Three guards run the parser, which still copies: Valibot's `is`,
-  Zod's `z.validate` where a schema has no compiled path, and this library's `is` of a `strip_object` given a key to drop.
-- `src/test/benchmarks.test.ts` holds every library to the same answer on every scenario's valid and invalid input,
-  so the benchmarks at least compare the same question.
-
-[`docs/benchmarks.md`](docs/benchmarks.md) has the method behind every number.
 
 ## Priorities
 
@@ -976,7 +918,7 @@ What it gains and costs is in the claims [at the top](#fuz_schema); an input tha
 
 `to_guard_source(schema, name)` is the build-time half: it returns the text of an ES module that exports the guard, for a build to write to a file.
 The guard then ships with no `new Function`, and without the library where the schema uses no `uuid`, `iso_datetime`, or `to_integer`, which a written module imports from it.
-What it measures is in the claims [at the top](#fuz_schema).
+How it compares is in the claims [at the top](#fuz_schema).
 
 ```ts
 // user_guard.gen.ts, a Gro generator of user_guard.ts
@@ -995,6 +937,71 @@ export const gen: Gen = () => to_guard_source(User, 'is_user');
   and for a recursive schema whose object has many entries it can run out at a depth `is` answers.
 
 [`docs/design.md`](docs/design.md#compiling) has what is compiled, what is left to the interpreter, and how the emitted source is kept safe.
+
+## Measurements
+
+The benchmarks in `src/benchmarks/` compare this library with Valibot, Valita, Zod, Zod Mini, TypeBox, Sury (formerly rescript-schema), and ArkType.
+[The benchmarks page](https://schema.fuz.dev/docs/benchmarks) has the numbers of every comparison, rendered from one published results file,
+[`results/latest.json`](results/latest.json), which names the machine, the versions, and the commit it came from.
+
+A library interprets a schema, walking it for every input, or compiles one to code,
+as the program starts or ahead of time (AOT), as the program is built, which costs bytes, memory, and time to compile, and runs faster after on valid input.
+This library does either, so the comparisons pair like with like:
+
+| Library | Interprets | Compiles | Measured |
+| --- | --- | --- | --- |
+| fuz_schema | as it is imported | opt-in, [`compile.ts`](#compiling-a-schema), at runtime, or ahead of time for a guard | as it is imported, with the interpreted; compiled, with the compiled; its AOT guards, against every library's guard |
+| Valibot | yes | no | with the interpreted |
+| Valita | yes | no | with the interpreted |
+| Zod Mini | yes | no | with the interpreted |
+| Zod | yes | for an object schema where the runtime allows it, and for a whole root with `z.compile` | as it is imported, with the interpreted; each root compiled, with the compiled |
+| TypeBox | its `Value.Check` | `Compile`, whose `Check` builds no output and no issues | with the compiled |
+| Sury | no | always | with the compiled |
+| ArkType | where `new Function` is refused, or under `jitless` | otherwise, as a type is built, or ahead of time with `@ark/aot`: ArkType AOT | with the compiled, as it is imported and AOT |
+
+The claims at the top of this README state a direction, or that two are about equal, and no figure, and `src/test/readme_measurements.test.ts` holds each to the published file.
+A mean is geometric, of two libraries over the scenarios both have a figure of:
+`z.compile` hands the recursive scenario, `type_json`, back uncompiled, so compiled Zod has no figure of it.
+A scenario where either library's time is mostly the cost of the call is left out of the mean.
+The page's means are of every library it shows, over the scenarios all of them have, and count `type_json` for compiled Zod at Zod's time, which is what runs there,
+so a mean on the page can differ from the one a claim reads.
+A close call is given no direction: two libraries are about equal where their means are within a quarter of each other, whichever is ahead,
+a gap the next run can close or turn round.
+
+### What the figures are of
+
+A valid parse that returns its input allocates the same few bytes for a list of records as for one record, as the page's allocation table shows.
+It allocates more only where something makes a new value:
+
+- a copy, where an entry changed or a key is dropped
+- the string `to_lower_case` returns, whatever its case
+- the number `to_integer` gives where the engine boxes one, as past `2 ** 31 - 1` either way, the `-0` it reads before giving `0`,
+  and under `to_integer({trim: true})` a copy of a string that holds U+0085
+- a `memo_union`'s memo, when it is probed
+
+The exact bytes of this library's bundles, per scenario and per export, are in [`src/benchmarks/sizes.json`](src/benchmarks/sizes.json), which `src/test/sizes.test.ts` keeps current.
+
+Caveats:
+
+- The scenarios are few and small. `type_json` is a real schema taken from [svelte-docinfo](https://github.com/fuzdev/svelte-docinfo);
+  the rest are synthetic. The page has two wider readings: the survey, of many small shapes row by row,
+  and the harvested sets, consumers' own schemas and data in the library each was written in and in this one.
+  No claim reads either.
+- An AOT guard ships none of the library where its schema has no format action, and writes each schema's code out, so its bytes grow with each schema, where an interpreter's are mostly its own code, paid once:
+  the few small scenarios favor it, and the page shows how each library's bundle of guards grows as scenarios are added.
+- Timings come from one machine, which the page names with its state as the run started and ended, and nothing is pinned or isolated.
+  Bundle sizes are exact. Allocation is exact for the code the engine is running when it is sampled.
+  A process doesn't always settle on the same code, so a figure repeats within about a percent,
+  except for a row that settles at one of a few figures further apart.
+- Inside a tier the libraries still don't do the same work. Valibot's bundles carry what this library leaves out or makes opt-in,
+  messages looked up by language, the failed value in each issue, and a Standard Schema property on every schema,
+  and where this library, Valita, and ArkType return their input, Valibot, Zod, Zod Mini, and Sury return a copy of it.
+  A guard row sets the copy aside only where the guard builds none. Three guards run the parser, which still copies: Valibot's `is`,
+  Zod's `z.validate` where a schema has no compiled path, and this library's `is` of a `strip_object` given a key to drop.
+- `src/test/benchmarks.test.ts` holds every library to the same answer on every scenario's valid and invalid input,
+  so the benchmarks at least compare the same question.
+
+[`docs/benchmarks.md`](docs/benchmarks.md) has the method behind every number.
 
 ## Status
 

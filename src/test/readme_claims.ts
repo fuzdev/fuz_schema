@@ -14,10 +14,10 @@
  * the direction they run.
  *
  * The claims are like for like. A library either interprets a schema or
- * generates code for one, and this one does either: as it is imported it is
+ * compiles one to code, and this one does either: as it is imported it is
  * set against the libraries that interpret, `README_CLAIMS_INTERPRETERS`, and
- * with each schema compiled against those that generate code,
- * `README_CLAIMS_GENERATORS`. A claim whose `subject` is
+ * with each schema compiled against those that compile one,
+ * `README_CLAIMS_COMPILERS`. A claim whose `subject` is
  * `README_CLAIMS_COMPILED_SUBJECT` is of the compiled mode, one whose subject
  * is `README_CLAIMS_AOT_SUBJECT` of the guards `to_guard_source` writes ahead
  * of time, which have no parse, and any other of the library as it is
@@ -95,7 +95,7 @@ export const README_CLAIMS_SUBJECT = 'fuz_schema';
 export const README_CLAIMS_COMPILED_SUBJECT = 'fuz_schema_compiled';
 
 /**
- * The library's guards written ahead of time by `to_guard_source`, a guard
+ * The library's AOT guards, written by `to_guard_source` as a build would, a guard
  * and no parse, the subject of the claims of those guards.
  */
 export const README_CLAIMS_AOT_SUBJECT = 'fuz_schema_aot';
@@ -112,8 +112,11 @@ export const README_CLAIMS_INTERPRETERS: ReadonlyArray<string> = [
 	'zod_mini'
 ];
 
-/** The libraries that generate code for a schema, which this library's compiled mode is set against. */
-export const README_CLAIMS_GENERATORS: ReadonlyArray<string> = [
+/**
+ * The libraries that compile a schema to code, as the program runs or ahead of
+ * time, which this library's compiled mode is set against.
+ */
+export const README_CLAIMS_COMPILERS: ReadonlyArray<string> = [
 	'zod_compiled',
 	'typebox',
 	'sury',
@@ -439,7 +442,7 @@ export const README_CLAIMS_IMPORTED_ABOUT_AS_FAST_AS: ReadonlyArray<string> = ['
 /**
  * The libraries the claim of the compiled mode says it has a smaller bundle,
  * a quicker cold start, and less memory held than: every library that
- * generates code but precompiled ArkType.
+ * compiles a schema but ArkType AOT.
  */
 export const README_CLAIMS_COMPILED_LIGHTER_THAN: ReadonlyArray<string> = [
 	'zod_compiled',
@@ -451,7 +454,7 @@ export const README_CLAIMS_COMPILED_LIGHTER_THAN: ReadonlyArray<string> = [
 /**
  * The libraries the claim of the compiled mode says it is about as fast as or
  * faster than, on valid input and as a guard, where it says it is faster than
- * the rest of the libraries that generate code.
+ * the rest of the libraries that compile a schema.
  */
 export const README_CLAIMS_COMPILED_ABOUT_AS_FAST_OR_FASTER: ReadonlyArray<string> = [
 	'sury',
@@ -703,9 +706,9 @@ export const README_CLAIMS: ReadonlyArray<ReadmeClaim> = [
 	},
 	{
 		sentence:
-			'**Compiled:** a smaller bundle, a quicker cold start, and less memory held than compiled Zod, TypeBox, Sury, and ArkType. Faster than compiled Zod and TypeBox on valid input and as a guard, and about as fast as Sury, ArkType, and precompiled ArkType or faster.',
+			'**Compiled:** a smaller bundle, a quicker cold start, and less memory held than compiled Zod, TypeBox, Sury, and ArkType. Faster than compiled Zod and TypeBox on valid input and as a guard, and about as fast as, or faster than, Sury, ArkType, and ArkType AOT.',
 		subject: COMPILED,
-		others: README_CLAIMS_GENERATORS,
+		others: README_CLAIMS_COMPILERS,
 		check: (
 			results: BenchmarkResults,
 			others: ReadonlyArray<string>,
@@ -735,7 +738,7 @@ export const README_CLAIMS: ReadonlyArray<ReadmeClaim> = [
 	},
 	{
 		sentence:
-			"**Written ahead of time:** a guard `to_guard_source` writes has the smallest guard bundle of every library measured, though the schemas of a larger app add more to it than to any library's guards but precompiled ArkType's. It answers faster than every library but Sury and precompiled ArkType, and about as fast as those or faster.",
+			"**AOT:** a guard `to_guard_source` writes has the smallest guard bundle of every library measured, though the schemas of a larger app add more to it than to any library's guards but ArkType AOT's. It answers faster than every library but Sury and ArkType AOT, and about as fast as, or faster than, those two.",
 		subject: AOT,
 		others: README_CLAIMS_EVERY_OTHER,
 		check: (
@@ -762,8 +765,8 @@ export const README_CLAIMS: ReadonlyArray<ReadmeClaim> = [
 	},
 	{
 		sentence:
-			'**Behind, as it is imported:** compiled Zod, TypeBox, Sury, ArkType, and precompiled ArkType check valid input and answer a guard faster. TypeBox, whose check builds no issues, and ArkType and precompiled ArkType, which build them when they are read, refuse invalid input faster, and precompiled ArkType does with the issues read too.',
-		others: README_CLAIMS_GENERATORS,
+			'**Behind, as it is imported:** compiled Zod, TypeBox, Sury, ArkType, and ArkType AOT check valid input and answer a guard faster. TypeBox, whose check builds no issues, and ArkType and ArkType AOT, which build them when they are read, refuse invalid input faster, and ArkType AOT does with the issues read too.',
+		others: README_CLAIMS_COMPILERS,
 		check: (results, others, subject) =>
 			first_failure(
 				others.flatMap((other) => [
@@ -781,7 +784,7 @@ export const README_CLAIMS: ReadonlyArray<ReadmeClaim> = [
 	},
 	{
 		sentence:
-			"**Behind, compiled:** TypeBox, ArkType, and precompiled ArkType still refuse invalid input faster, and precompiled ArkType starts quicker and holds less. Compiling makes the bundle larger and the memory held more than Valibot's and Valita's.",
+			"**Behind, compiled:** TypeBox, ArkType, and ArkType AOT still refuse invalid input faster, and ArkType AOT starts quicker and holds less. Compiling makes the bundle larger and the memory held more than Valibot's and Valita's.",
 		subject: COMPILED,
 		others: ['typebox', 'arktype', 'arktype_aot', 'valibot', 'valita'],
 		check: (results, others, subject) =>
@@ -868,10 +871,10 @@ export const check_readme_claims = (
 		if (modes.includes(lib)) continue;
 		const tiers =
 			Number(README_CLAIMS_INTERPRETERS.includes(lib)) +
-			Number(README_CLAIMS_GENERATORS.includes(lib));
+			Number(README_CLAIMS_COMPILERS.includes(lib));
 		if (tiers !== 1) {
 			problems.push(
-				`the results compare ${lib}, which is in ${tiers ? 'both tiers' : 'neither tier'} of the claims: a library interprets a schema or generates code for one`
+				`the results compare ${lib}, which is in ${tiers ? 'both tiers' : 'neither tier'} of the claims: a library interprets a schema or compiles one to code`
 			);
 		}
 	}

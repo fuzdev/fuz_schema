@@ -1,10 +1,15 @@
 import { assert, describe, test } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { render } from 'svelte/server';
 import type { Component } from 'svelte';
 
 import Layout from '#routes/+layout.svelte';
 import Home from '#routes/+page.svelte';
-import { to_headline_charts } from '#routes/docs/benchmarks/benchmark_headline.ts';
+import {
+	to_headline_charts,
+	to_shared_notes,
+	without_shared_notes
+} from '#routes/docs/benchmarks/benchmark_headline.ts';
 import {
 	to_allocation_groups,
 	to_coldstart_groups,
@@ -18,7 +23,9 @@ import {
 	to_types_group
 } from '#routes/docs/benchmarks/benchmark_sections.ts';
 import {
+	column_is_compiled,
 	format_matrix_value,
+	matrix_row_entry,
 	matrix_row_value,
 	to_column_notes
 } from '#routes/docs/benchmarks/benchmark_matrix.ts';
@@ -30,6 +37,7 @@ import BenchmarksProvenance from '#routes/docs/benchmarks/BenchmarksProvenance.s
 import BenchmarksSurveySummary from '#routes/docs/benchmarks/BenchmarksSurveySummary.svelte';
 import BenchmarksTable from '#routes/docs/benchmarks/BenchmarksTable.svelte';
 import BenchmarksText from '#routes/docs/benchmarks/BenchmarksText.svelte';
+import { INTRODUCTION_EXAMPLE } from '#routes/docs/introduction/introduction_example.ts';
 import SiteHarness from './SiteHarness.svelte';
 import {
 	load_fixture,
@@ -186,9 +194,7 @@ describe("what qualifies a library's figure is on the page as text, where the fi
 			data: {
 				benchmarks: {
 					columns,
-					charts,
-					machine: results.meta.machine.name,
-					generated_at: results.meta.generated_at
+					charts
 				}
 			}
 		});
@@ -205,9 +211,7 @@ describe("what qualifies a library's figure is on the page as text, where the fi
 			data: {
 				benchmarks: {
 					columns,
-					charts,
-					machine: results.meta.machine.name,
-					generated_at: results.meta.generated_at
+					charts
 				}
 			}
 		});
@@ -227,7 +231,7 @@ describe("what qualifies a library's figure is on the page as text, where the fi
 });
 
 describe('a chart and a table mark what is not a difference', () => {
-	// without the compiled mode, which leads the fixture's guards, so Sury and precompiled ArkType,
+	// without the compiled mode, which leads the fixture's guards, so Sury and ArkType AOT,
 	// level with each other, are the best of a guard
 	const results = load_fixture_without_modes();
 	const columns = to_lib_columns(results.meta.libs);
@@ -360,7 +364,7 @@ describe('a chart and a table mark what is not a difference', () => {
 		assert.lengthOf(ratios, columns.length);
 		const level = ratios.filter((ratio) => ratio.text.startsWith('≈'));
 		const differs = ratios.filter((ratio) => /^\d/.test(ratio.text));
-		// the fixture's Sury and precompiled ArkType, the least of them among the level
+		// the fixture's Sury and ArkType AOT, the least of them among the level
 		assert.deepStrictEqual(level.map((ratio) => ratio.text).sort(), ['≈1.00×', '≈1.02×']);
 		assert.isAbove(differs.length, 0);
 		for (const ratio of level) assert.include(ratio.tag, RATIO_LEVEL_COLOR, ratio.text);
@@ -416,7 +420,7 @@ describe('this library in its compiled mode is a column of its own, and reads as
 		const text = render_text(BenchmarksIntro, { columns });
 		assert.match(
 			text,
-			/This page compares fuz_schema maintainer's with Valibot ?, Zod ?, Zod compiled ?, Zod Mini ?, TypeBox ?, Valita ?, Sury ?, ArkType ?, and ArkType precompiled ?:/
+			/This page compares fuz_schema maintainer's with Valibot ?, Zod ?, Zod compiled ?, Zod Mini ?, TypeBox ?, Valita ?, Sury ?, ArkType ?, and ArkType AOT ?:/
 		);
 		// the modes in one sentence, and a space before the next
 		assert.match(
@@ -444,7 +448,7 @@ describe('this library in its compiled mode is a column of its own, and reads as
 		const text = render_text(BenchmarksIntro, { columns: without });
 		assert.match(
 			text,
-			/This page compares fuz_schema maintainer's with Valibot ?, Zod ?, Zod compiled ?, Zod Mini ?, TypeBox ?, Valita ?, Sury ?, ArkType ?, and ArkType precompiled ?:/
+			/This page compares fuz_schema maintainer's with Valibot ?, Zod ?, Zod compiled ?, Zod Mini ?, TypeBox ?, Valita ?, Sury ?, ArkType ?, and ArkType AOT ?:/
 		);
 		assert.match(
 			text,
@@ -527,16 +531,14 @@ describe('this library in its compiled mode is a column of its own, and reads as
 				data: {
 					benchmarks: {
 						columns: to_lib_columns(of.meta.libs),
-						charts: to_headline_charts(of),
-						machine: of.meta.machine.name,
-						generated_at: of.meta.generated_at
+						charts: to_headline_charts(of)
 					}
 				}
 			});
 		const home = to_home(results);
 		assert.match(
 			home,
-			/Against Valibot, Zod, Zod compiled, Zod Mini, TypeBox, Valita, Sury, ArkType, and ArkType precompiled, from one run/
+			/The benchmark compares fuz_schema with Valibot, Zod, Zod compiled, Zod Mini, TypeBox, Valita, Sury, ArkType, and ArkType AOT\./
 		);
 		assert.match(
 			home,
@@ -546,9 +548,11 @@ describe('this library in its compiled mode is a column of its own, and reads as
 		// sentence, and the two charts of invalid input, with its issues read and without,
 		// name it once more each, as level with the library as it is imported, which no
 		// ratio marks. No chart marks the maintainer's libraries
+		// and the page names it twice more: among the compiled libraries above the charts,
+		// and in its row of the table under them
 		assert.lengthOf(
 			home.match(/fuz_schema compiled(?!:| and fuz_schema AOT)/g)!,
-			charts.length + 2
+			charts.length + 4
 		);
 		assert.match(
 			home,
@@ -558,10 +562,119 @@ describe('this library in its compiled mode is a column of its own, and reads as
 		const older = to_home(load_fixture_without_modes());
 		assert.match(
 			older,
-			/Against Valibot, Zod, Zod compiled, Zod Mini, TypeBox, Valita, Sury, ArkType, and ArkType precompiled, from one run/
+			/The benchmark compares fuz_schema with Valibot, Zod, Zod compiled, Zod Mini, TypeBox, Valita, Sury, ArkType, and ArkType AOT\./
 		);
 		assert.notInclude(older, 'another mode');
 		assert.notInclude(older, 'fuz_schema compiled');
+	});
+
+	test('the landing page lists the libraries of each kind, stripes the rows of the compiled, and says a note once', () => {
+		const to_data = (of: typeof results): Record<string, unknown> => ({
+			data: {
+				benchmarks: {
+					columns: to_lib_columns(of.meta.libs),
+					charts: to_headline_charts(of)
+				}
+			}
+		});
+		// the markup, for what a class says and the text doesn't
+		const to_html = (of: typeof results): string =>
+			render(Home as Component<any>, { props: to_data(of) }).body;
+		const home = render_text(Home, to_data(results));
+		assert.match(
+			home,
+			/Interpreted ?: fuz_schema, Valibot, Zod, Zod Mini, and Valita\. These walk the schema for every input\./
+		);
+		assert.match(
+			home,
+			/Compiled ?: fuz_schema compiled, Zod compiled, TypeBox, Sury, and ArkType\. These compile the schema to code as the program starts, to check valid input faster, which costs bytes, memory, and time to compile\./
+		);
+		assert.match(
+			home,
+			/AOT ?: fuz_schema AOT and ArkType AOT\. These compile the schema ahead of time, as the program is built, so nothing compiles as it runs, and each schema's code ships in the bundle/
+		);
+		// what a stripe is, once for every chart
+		assert.lengthOf(
+			home.match(/The charts stripe the row of a compiled library, AOT or not\./g)!,
+			1
+		);
+		// a bar with no number says why under the bars, and not only on hover
+		const interned = load_fixture();
+		for (const row of to_measured(interned, 'heap').rows) {
+			row.libs.arktype!.interned = true;
+			row.libs.arktype_aot!.interned = true;
+		}
+		const further = to_headline_charts(interned).find(
+			(chart) => chart.title === 'Memory per further schema'
+		)!;
+		assert.match(
+			render_text(BenchmarksChart, {
+				columns,
+				row: further.row,
+				title: further.title,
+				note: further.note,
+				about: further.about
+			}),
+			/Not ranked: ArkType and ArkType AOT, as the library hands back the schema it built before for the same definition/
+		);
+		// the rows striped are those of the libraries the roster says are compiled, a bar to
+		// a chart, and the guard-only mode's in the one chart that draws it
+		const html = to_html(results);
+		const compiled = columns.filter((column) => column_is_compiled(column));
+		const striped = charts.reduce(
+			(sum, chart) =>
+				sum +
+				compiled.filter(
+					(column) =>
+						chart.columns.includes(column.id) &&
+						matrix_row_entry(chart.row, column.id).kind === 'value'
+				).length,
+			0
+		);
+		assert.isAbove(striped, charts.length);
+		assert.lengthOf(html.match(/class="bar-fill[^"]*\bcompiled\b/g)!, striped);
+		// a note that qualifies several charts is said once, in the table under them, and
+		// one that qualifies a single chart under it
+		const shared = to_shared_notes(charts, columns);
+		assert.include(
+			shared.get('sury')!,
+			'It carries its compiler, and compiles while the schema is built.'
+		);
+		assert.lengthOf(
+			home.match(/It carries its compiler, and compiles while the schema is built\./g)!,
+			1
+		);
+		assert.lengthOf(home.match(/hands an invalid input to Zod's regular parser/g)!, 1);
+		assert.lengthOf(
+			home.match(/returns the input itself, where Valibot and Zod return a copy/g)!,
+			1
+		);
+		assert.notInclude(
+			shared.get('fuz_schema') ?? [],
+			'A strict or identity parse of valid input returns the input itself, where Valibot and Zod return a copy.'
+		);
+		// and no chart is drawn with a note the table has
+		for (const column of without_shared_notes(columns, shared)) {
+			for (const note of column.notes) {
+				assert.notInclude(shared.get(column.id) ?? [], note.text, column.id);
+			}
+		}
+		// a file from before the roster said: the kinds without their libraries, and no stripe
+		const older = load_fixture();
+		for (const lib of older.meta.libs) lib.tier = null;
+		const older_home = render_text(Home, to_data(older));
+		assert.include(
+			older_home,
+			'Some interpret a schema, walking it for every input, as fuz_schema does as it is imported.'
+		);
+		assert.notInclude(older_home, 'striped');
+		assert.notMatch(to_html(older), /class="bar-fill[^"]*\bcompiled\b/);
+	});
+
+	test("the introduction's example is the README's first", () => {
+		const readme = readFileSync(new URL('../../README.md', import.meta.url), 'utf8');
+		const first = /```ts\n([\s\S]*?)\n```/.exec(readme)![1];
+		assert.strictEqual(INTRODUCTION_EXAMPLE, first);
 	});
 
 	test('the survey summary is of this library as it is imported, over each other column, the mode among them', () => {

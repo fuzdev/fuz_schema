@@ -85,7 +85,8 @@ export const to_lib_columns = (libs: ReadonlyArray<BenchmarkLib>): Array<MatrixC
 		color: to_lib_color(i),
 		note: lib.note,
 		notes: lib.notes,
-		off_scale: lib.off_scale
+		off_scale: lib.off_scale,
+		tier: lib.tier
 	}));
 
 /** The data of a section, or null when the file didn't measure it. */
@@ -913,7 +914,8 @@ export const to_harvest_sets = (results: BenchmarkResults): Array<HarvestSetView
 				color: lib?.color ?? to_lib_color(lib_columns.length),
 				note: lib?.note ?? null,
 				notes: lib?.notes ?? [],
-				off_scale: lib?.off_scale ?? []
+				off_scale: lib?.off_scale ?? [],
+				tier: lib?.tier ?? null
 			};
 		});
 		const key = `harvest:${set.name}`;

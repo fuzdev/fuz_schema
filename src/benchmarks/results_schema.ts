@@ -681,6 +681,17 @@ export const BenchmarkLibNote = s.object({
 export type BenchmarkLibNote = s.Infer<typeof BenchmarkLibNote>;
 
 /**
+ * How a roster entry runs a schema, which says what its figures are like for
+ * like with: `interpreted`, the schema walked for every input, `compiled`,
+ * to code as the program runs, or `aot`, compiled ahead of time, as the
+ * program is built. An entry is measured with the others of its kind, so
+ * Zod as it is imported is `interpreted`, though it compiles a parser for an
+ * object schema where it may: it is what an import of it gives.
+ */
+export const BENCHMARK_LIB_TIERS = ['interpreted', 'compiled', 'aot'] as const;
+export type BenchmarkLibTier = (typeof BENCHMARK_LIB_TIERS)[number];
+
+/**
  * One library under comparison, or one in another mode, as `zod_compiled` is
  * Zod with each root compiled and `fuz_schema_compiled` this library with each
  * schema compiled: an entry of its own, whose id and label begin with its
@@ -717,7 +728,13 @@ export const BenchmarkLib = s.object({
 	 * the chart says so. A table's numbers are whole either way. A file from
 	 * before the field has none.
 	 */
-	off_scale: s.with_default_fn(s.array(s.one_of(BENCHMARK_FIGURE_KINDS)), () => [])
+	off_scale: s.with_default_fn(s.array(s.one_of(BENCHMARK_FIGURE_KINDS)), () => []),
+	/**
+	 * How it runs a schema. The landing page's charts mark the entries that
+	 * are compiled, and its text names each kind's. A file from before the
+	 * field has none, and its entries are not marked.
+	 */
+	tier: s.with_default(s.nullable(s.one_of(BENCHMARK_LIB_TIERS)), null)
 });
 export type BenchmarkLib = s.Infer<typeof BenchmarkLib>;
 

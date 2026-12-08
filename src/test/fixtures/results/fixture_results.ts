@@ -79,14 +79,14 @@ const VALID: Factors = {
 	valita: 1.3,
 	// level with this library compiled as a mean, the two bands inside each other
 	sury: 0.17,
-	// ArkType generates code in either mode, and is about equal to this library compiled
+	// ArkType runs compiled code in either mode, and is about equal to this library compiled
 	// in both as a mean
 	arktype: 0.21,
 	arktype_aot: 0.19
 };
 // this library compiled is level with the interpreter: each row inside its two spreads.
 // Valita is the faster of the libraries that interpret, and of the ones that generate
-// code TypeBox's check, ArkType, and precompiled ArkType are faster than this library
+// code TypeBox's check, ArkType, and ArkType AOT are faster than this library
 // compiled, and Sury on a list alone, by `ROW_FACTORS`
 const INVALID: Factors = {
 	fuz_schema: 1.5,
@@ -105,7 +105,7 @@ const INVALID: Factors = {
 	arktype_aot: 0.45
 };
 // This library compiled is ahead of TypeBox and compiled Zod by more than the margin of
-// about equal, and Sury and precompiled ArkType are about equal to it, and level with each
+// about equal, and Sury and ArkType AOT are about equal to it, and level with each
 // other as means, the two bands inside each other, which the recursive scenario brings
 // them to: on any other row both are behind TypeBox
 const GUARD: Factors = {
@@ -124,8 +124,8 @@ const GUARD: Factors = {
 };
 // the invalid input again with the issues read: what a library that builds them in
 // its parse takes on `INVALID`, and more for one that works them out when they are read,
-// as Valita and ArkType do, and for TypeBox, whose check builds none. Precompiled
-// ArkType stays ahead of this library with its issues read
+// as Valita and ArkType do, and for TypeBox, whose check builds none. ArkType
+// AOT stays ahead of this library with its issues read
 const ISSUES: Factors = {
 	fuz_schema: 1.5,
 	fuz_schema_compiled: 1.55,
@@ -162,10 +162,10 @@ const SIZE: Factors = {
 	zod_mini: 5.5,
 	typebox: 38,
 	valita: 1.2,
-	// more than this library compiled, as each library that generates code carries
+	// more than this library compiled, as each library that compiles a schema carries
 	sury: 16,
 	// as it is imported ArkType carries its parser of definitions and its compiler, and
-	// precompiled neither
+	// AOT neither
 	arktype: 120,
 	arktype_aot: 5
 };
@@ -593,12 +593,12 @@ const create_bundle = (): BenchmarkData['bundle'] => {
 			scenario: scenario.name,
 			libs: to_libs((lib) => to_sizes(scenario.bytes, lib))
 		})),
-		// precompiled ArkType's validators are written for each schema, so its bundle of
+		// ArkType AOT's validators are written for each schema, so its bundle of
 		// every scenario grows past this library compiled, which carries its compiler once
 		all: to_libs((lib) => to_sizes(lib === 'arktype_aot' ? 9000 : 3000, lib)),
 		// every scenario up to one in a bundle: the library's code once, and each scenario's
 		// bytes over it, so a library that writes code for each schema grows the fastest,
-		// and precompiled ArkType, whose validators carry more, faster than the written guards
+		// and ArkType AOT, whose validators carry more, faster than the written guards
 		growth: { rows: to_growth_rows(to_sizes) },
 		// a guard reaches about the code a parse does, a guard written ahead of time no
 		// library, and a library with no guard of its own has none

@@ -144,7 +144,12 @@ export const RESULTS_DATA_FLAG = '--data';
  * `off_scale` names the kinds of figure a chart is scaled without the library
  * for, and is left out where there are none: ArkType as it is imported has
  * about twice or more the bundle, the cold start, and the memory held of the
- * library with the next most of each.
+ * library with the next most of each, and TypeBox, whose `Errors` are its one
+ * slow path, several times the next longest time with the issues read.
+ *
+ * `tier` is how the entry runs a schema, by which the claims pair like with
+ * like and the landing page marks its bars: `src/test/results_roster.test.ts`
+ * holds it to the tiers of `src/test/readme_claims.ts`.
  *
  * A library in another mode is an entry of its own, labeled with the
  * library's label first and marked as the library is: `fuz_schema_compiled` is
@@ -153,12 +158,13 @@ export const RESULTS_DATA_FLAG = '--data';
 export const RESULTS_LIB_INFO: Readonly<
 	Record<
 		LibName,
-		Pick<BenchmarkLib, 'label' | 'package' | 'by_maintainer' | 'note' | 'notes'> &
+		Pick<BenchmarkLib, 'label' | 'tier' | 'package' | 'by_maintainer' | 'note' | 'notes'> &
 			Partial<Pick<BenchmarkLib, 'off_scale'>>
 	>
 > = {
 	fuz_schema: {
 		label: 'fuz_schema',
+		tier: 'interpreted',
 		package: '@fuzdev/fuz_schema',
 		by_maintainer: true,
 		note: "This repository's source at the run's commit, not the published package of that version.",
@@ -175,6 +181,7 @@ export const RESULTS_LIB_INFO: Readonly<
 	},
 	fuz_schema_compiled: {
 		label: 'fuz_schema compiled',
+		tier: 'compiled',
 		package: '@fuzdev/fuz_schema',
 		by_maintainer: true,
 		note: "This repository's source at the run's commit, with each schema through `compile_parse`, or `compile_guard` for a guard: fuz_schema in its compiled mode, and no other library.",
@@ -203,9 +210,10 @@ export const RESULTS_LIB_INFO: Readonly<
 	},
 	fuz_schema_aot: {
 		label: 'fuz_schema AOT',
+		tier: 'aot',
 		package: '@fuzdev/fuz_schema',
 		by_maintainer: true,
-		note: "This repository's source at the run's commit, with each schema's guard written as a module by `to_guard_source` as a build would: fuz_schema ahead of time, a guard and no parse.",
+		note: "This repository's source at the run's commit, with each schema's guard written as a module by `to_guard_source` as a build would: fuz_schema AOT, a guard and no parse.",
 		notes: [
 			{
 				about: ['valid', 'invalid', 'issues'],
@@ -231,6 +239,7 @@ export const RESULTS_LIB_INFO: Readonly<
 	},
 	valibot: {
 		label: 'Valibot',
+		tier: 'interpreted',
 		package: 'valibot',
 		by_maintainer: false,
 		note: null,
@@ -243,6 +252,7 @@ export const RESULTS_LIB_INFO: Readonly<
 	},
 	zod: {
 		label: 'Zod',
+		tier: 'interpreted',
 		package: 'zod',
 		by_maintainer: false,
 		note: null,
@@ -259,6 +269,7 @@ export const RESULTS_LIB_INFO: Readonly<
 	},
 	zod_compiled: {
 		label: 'Zod compiled',
+		tier: 'compiled',
 		package: 'zod',
 		by_maintainer: false,
 		note: 'Zod with each root through `z.compile`, compiled as the schema is built.',
@@ -283,6 +294,7 @@ export const RESULTS_LIB_INFO: Readonly<
 	},
 	zod_mini: {
 		label: 'Zod Mini',
+		tier: 'interpreted',
 		package: 'zod',
 		by_maintainer: false,
 		note: '`zod/mini`.',
@@ -299,9 +311,11 @@ export const RESULTS_LIB_INFO: Readonly<
 	},
 	typebox: {
 		label: 'TypeBox',
+		tier: 'compiled',
 		package: 'typebox',
 		by_maintainer: false,
 		note: 'The `Check` of its compiled validator.',
+		off_scale: ['issues'],
 		notes: [
 			{
 				about: ['valid', 'invalid', 'guard', 'allocation'],
@@ -315,6 +329,7 @@ export const RESULTS_LIB_INFO: Readonly<
 	},
 	valita: {
 		label: 'Valita',
+		tier: 'interpreted',
 		package: '@badrap/valita',
 		by_maintainer: false,
 		note: null,
@@ -335,6 +350,7 @@ export const RESULTS_LIB_INFO: Readonly<
 	},
 	sury: {
 		label: 'Sury',
+		tier: 'compiled',
 		package: 'sury',
 		by_maintainer: false,
 		note: null,
@@ -355,6 +371,7 @@ export const RESULTS_LIB_INFO: Readonly<
 	},
 	arktype: {
 		label: 'ArkType',
+		tier: 'compiled',
 		package: 'arktype',
 		by_maintainer: false,
 		note: null,
@@ -383,10 +400,11 @@ export const RESULTS_LIB_INFO: Readonly<
 		]
 	},
 	arktype_aot: {
-		label: 'ArkType precompiled',
+		label: 'ArkType AOT',
+		tier: 'aot',
 		package: 'arktype',
 		by_maintainer: false,
-		note: 'ArkType with each definition precompiled by `@ark/aot` as the program is built, its ahead-of-time mode.',
+		note: 'ArkType with each definition compiled ahead of time by `@ark/aot`, as the program is built.',
 		notes: [
 			{
 				about: ['valid', 'invalid', 'guard', 'issues'],

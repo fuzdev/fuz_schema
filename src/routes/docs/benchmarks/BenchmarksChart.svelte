@@ -1,9 +1,11 @@
 <script lang="ts">
 	import {
+		column_is_compiled,
 		format_matrix_ratio,
 		to_matrix_bars,
 		to_matrix_level_pairs,
 		to_matrix_ratio_color,
+		to_matrix_unnumbered,
 		to_off_scale,
 		to_ranked_columns,
 		type MatrixColumn,
@@ -20,7 +22,11 @@
 		about = [],
 		href = null
 	}: {
-		/** The libraries shown: the bars are ranked best first, and the notes keep this order. */
+		/**
+		 * The libraries shown: the bars are ranked best first, and the notes keep this order.
+		 * The row of one that is compiled is striped, where the roster says how each runs a
+		 * schema: the page that draws the chart says what a stripe is.
+		 */
 		columns: ReadonlyArray<MatrixColumn>;
 		/** The figures drawn, a bar for each library shown, with ratios against the row's baseline. */
 		row: MatrixRow;
@@ -45,6 +51,13 @@
 	const to_column = (event: Event): string | null =>
 		(event.target as Element).closest<HTMLElement>('[data-column]')?.dataset.column ?? null;
 
+	// what a library's name says on hover of how it runs a schema
+	const TIER_TITLES = {
+		interpreted: 'interpreted: the schema is walked for every input',
+		compiled: 'compiled: the schema is compiled to code as the program starts',
+		aot: 'AOT: the schema is compiled ahead of time, as the program is built'
+	} as const;
+
 	const columns_by_id = $derived(new Map(columns.map((column) => [column.id, column])));
 	// best first, which hovering leaves as it is: the numbers don't change, only the ratios
 	const ranked = $derived(
@@ -58,6 +71,9 @@
 	const bars = $derived(to_matrix_bars(row, ranked, pointer.anchor, off_scale));
 	const cut = $derived(bars.filter((bar) => bar.cut));
 	const level = $derived(bars.some((bar) => bar.ratio?.level === 'spread'));
+	// the bars with no number, by what each says in place of one and why: the reason is
+	// said under the bars, and not only on hover
+	const unnumbered = $derived(to_matrix_unnumbered(bars));
 	// the pairs level with each other and not with the baseline, which no ratio marks
 	const level_pairs = $derived(
 		to_matrix_level_pairs(row, ranked, bars.find((bar) => bar.ratio?.baseline)?.column ?? null)
@@ -103,13 +119,15 @@
 					role="row"
 					data-column={bar.ratio === undefined ? undefined : bar.column}
 				>
-					<span class="bar-label" role="rowheader">{column.label}</span>
-					<div class="bar-track" aria-hidden="true">
+					<span class="bar-label" role="rowheader" title={column.tier && TIER_TITLES[column.tier]}>
+						{column.label}
+					</span>
+					<div class={['bar-track', { compiled: column_is_compiled(column) }]} aria-hidden="true">
 						{#if bar.fraction > 0}
 							<div
-								class={['bar-fill', { cut: bar.cut }]}
+								class={['bar-fill', { cut: bar.cut, compiled: column_is_compiled(column) }]}
 								style:width="{bar.fraction * 100}%"
-								style:background={column.color}
+								style:background-color={column.color}
 							></div>
 						{/if}
 					</div>
@@ -137,7 +155,10 @@
 				{level_pairs
 					.map((pair) => pair.map((id) => columns_by_id.get(id)!.label).join(' and '))
 					.join('; ')}
-			{/if}{#if cut.length}
+			{/if}{#each unnumbered as { text, why, columns: ids } (text + why)}
+				. {text[0]!.toUpperCase() + text.slice(1)}:
+				{ids.map((id) => columns_by_id.get(id)!.label).join(' and ')}, as {why}
+			{/each}{#if cut.length}
 				. Cut short, as a bar to the others' scale would run off the chart:
 				{cut.map((bar) => columns_by_id.get(bar.column)!.label).join(', ')}
 			{/if}
@@ -203,6 +224,23 @@
 		height: 100%;
 		min-width: 2px;
 		border-radius: var(--border_radius_xs);
+	}
+	/* a row of compiled code is striped along its whole track, so a bar too short to
+	 * show a stripe, as the fastest are, still reads as one */
+	.bar-track.compiled {
+		background-image: repeating-linear-gradient(
+			135deg,
+			transparent 0 0.3rem,
+			var(--ink_10) 0.3rem 0.5rem
+		);
+	}
+	/* and its bar is striped with the page's own color, over the library's */
+	.bar-fill.compiled {
+		background-image: repeating-linear-gradient(
+			135deg,
+			transparent 0 0.3rem,
+			color-mix(in oklch, var(--shade_00) 60%, transparent) 0.3rem 0.5rem
+		);
 	}
 	/* a bar past the scale of the rest: full, and torn at its end */
 	.bar-fill.cut {

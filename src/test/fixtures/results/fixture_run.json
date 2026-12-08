@@ -73,7 +73,8 @@
 						"text": "`parse` builds its issues whether or not they are read: a caller that wants only whether a value matches uses `is`, which builds none."
 					}
 				],
-				"off_scale": []
+				"off_scale": [],
+				"tier": "interpreted"
 			},
 			{
 				"id": "fuz_schema_compiled",
@@ -120,7 +121,8 @@
 						"text": "Its module calls `compile_parse` on each schema, and its reads are of what a compiled parse gives: the interpreter's types and what the compile's add."
 					}
 				],
-				"off_scale": []
+				"off_scale": [],
+				"tier": "compiled"
 			},
 			{
 				"id": "fuz_schema_aot",
@@ -128,7 +130,7 @@
 				"package": "@fuzdev/fuz_schema",
 				"version": "0.0.2",
 				"by_maintainer": true,
-				"note": "This repository's source at the run's commit, with each schema's guard written as a module by `to_guard_source` as a build would: fuz_schema ahead of time, a guard and no parse.",
+				"note": "This repository's source at the run's commit, with each schema's guard written as a module by `to_guard_source` as a build would: fuz_schema AOT, a guard and no parse.",
 				"notes": [
 					{
 						"about": [
@@ -163,7 +165,8 @@
 						"text": "Its types are this library's: an app writes its schemas with it, and imports a written guard, which a type predicate of the schema's input type narrows."
 					}
 				],
-				"off_scale": []
+				"off_scale": [],
+				"tier": "aot"
 			},
 			{
 				"id": "valibot",
@@ -180,7 +183,8 @@
 						"text": "Its guard, `is`, runs the parser, which copies what it reads, and drops the copy."
 					}
 				],
-				"off_scale": []
+				"off_scale": [],
+				"tier": "interpreted"
 			},
 			{
 				"id": "zod",
@@ -205,7 +209,8 @@
 						"text": "Its guard, `z.validate`, runs the parser where a schema has no compiled path, which copies what it reads, and drops the copy."
 					}
 				],
-				"off_scale": []
+				"off_scale": [],
+				"tier": "interpreted"
 			},
 			{
 				"id": "zod_compiled",
@@ -248,7 +253,8 @@
 						"text": "It carries the compiler `z.compile` needs, and compiles while the schema is built."
 					}
 				],
-				"off_scale": []
+				"off_scale": [],
+				"tier": "compiled"
 			},
 			{
 				"id": "zod_mini",
@@ -272,7 +278,8 @@
 						"text": "Its guard, `z.validate`, runs the parser where a schema has no compiled path, which copies what it reads, and drops the copy."
 					}
 				],
-				"off_scale": []
+				"off_scale": [],
+				"tier": "interpreted"
 			},
 			{
 				"id": "typebox",
@@ -298,7 +305,10 @@
 						"text": "Its row is `Errors` after a `Check` that fails, the one place it builds any, and it reports one error for each option of a union that matches none."
 					}
 				],
-				"off_scale": []
+				"off_scale": [
+					"issues"
+				],
+				"tier": "compiled"
 			},
 			{
 				"id": "valita",
@@ -329,7 +339,8 @@
 						"text": "A parse that fails builds its list of issues when the list is read, so a figure that reads only whether it failed holds none of it."
 					}
 				],
-				"off_scale": []
+				"off_scale": [],
+				"tier": "interpreted"
 			},
 			{
 				"id": "sury",
@@ -365,7 +376,8 @@
 						"text": "It carries its compiler, and compiles while the schema is built."
 					}
 				],
-				"off_scale": []
+				"off_scale": [],
+				"tier": "compiled"
 			},
 			{
 				"id": "arktype",
@@ -419,15 +431,16 @@
 					"bundle",
 					"coldstart",
 					"heap"
-				]
+				],
+				"tier": "compiled"
 			},
 			{
 				"id": "arktype_aot",
-				"label": "ArkType precompiled",
+				"label": "ArkType AOT",
 				"package": "arktype",
 				"version": "0.0.11",
 				"by_maintainer": false,
-				"note": "ArkType with each definition precompiled by `@ark/aot` as the program is built, its ahead-of-time mode.",
+				"note": "ArkType with each definition compiled ahead of time by `@ark/aot`, as the program is built.",
 				"notes": [
 					{
 						"about": [
@@ -480,7 +493,8 @@
 						"text": "Its types are ArkType's: the build step replaces a definition and leaves its type as it was written."
 					}
 				],
-				"off_scale": []
+				"off_scale": [],
+				"tier": "aot"
 			}
 		],
 		"tools": {

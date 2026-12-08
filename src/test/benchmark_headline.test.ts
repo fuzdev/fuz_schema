@@ -94,7 +94,7 @@ describe('to_headline_charts', () => {
 				assert.isBelow(entry.band.low, entry.band.high, `${title} ${column}`);
 			}
 		}
-		// the fixture's Sury and precompiled ArkType are level as guards, the best but for the
+		// the fixture's Sury and ArkType AOT are level as guards, the best but for the
 		// compiled mode: the bars say so
 		const guard = charts.find((chart) => chart.title === 'Answering only whether it matches')!;
 		const bars = to_matrix_bars(
