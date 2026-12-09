@@ -65,6 +65,38 @@ Every export and type is in the API docs at [schema.fuz.dev/docs](https://schema
 AI disclosure: this codebase is LLM-generated, by [Claude Code](https://claude.com/claude-code),
 with a human steering the design.
 
+## Contents
+
+- [When not to use it](#when-not-to-use-it)
+- [Priorities](#priorities)
+- [What's different from Valibot](#whats-different-from-valibot)
+  - [What copy-on-write gives up](#what-copy-on-write-gives-up)
+  - [Other differences in behavior](#other-differences-in-behavior)
+  - [Names, coming from Valibot or Zod](#names-coming-from-valibot-or-zod)
+- [API](#api)
+  - [Missing keys](#missing-keys)
+  - [Recursion and deep input](#recursion-and-deep-input)
+  - [Composing object schemas](#composing-object-schemas)
+  - [Exporting schemas from a library](#exporting-schemas-from-a-library)
+  - [Issues](#issues)
+  - [Translating issues](#translating-issues)
+  - [Async checks](#async-checks)
+  - [Writing a schema](#writing-a-schema)
+  - [Introspection](#introspection)
+  - [Metadata](#metadata)
+  - [Standard Schema](#standard-schema)
+  - [Serializing](#serializing)
+  - [JSON Schema](#json-schema)
+  - [Compiling a schema](#compiling-a-schema)
+- [Measurements](#measurements)
+  - [Caveats](#caveats)
+- [Status](#status)
+- [Develop](#develop)
+- [Docs](#docs)
+- [Credits](#credits)
+- [Contributing](#contributing)
+- [License](#license-)
+
 ## When not to use it
 
 - You are happy with your existing schema library, want to avoid adding risk to your supply chain,
