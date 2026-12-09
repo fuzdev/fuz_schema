@@ -106,6 +106,9 @@ The library refuses a hazard it can see at no one's cost:
 
 ## What's different from Valibot
 
+- **Opt-in compiled and AOT modes.** [`compile.ts`](#compiling-a-schema) compiles a schema to straight-line code at runtime,
+  or writes its guard as a module at build time, and the result matches the interpreter's exactly.
+  Valibot only interprets.
 - **One shape.** Every schema and action is the same `{kind, def, run}` object, sharing one hidden class in V8,
   where Valibot's schemas carry the fields of their kind and its actions are objects of another shape.
 - **Constants where there are no options.** `s.string`, not `s.string()`.
