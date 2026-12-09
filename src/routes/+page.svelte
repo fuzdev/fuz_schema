@@ -47,7 +47,13 @@
 			and is pre-1.0, and the README's
 			<a href="https://github.com/fuzdev/fuz_schema#status">Status</a> lists what it lacks. Feedback
 			is welcome in the <a href="https://github.com/fuzdev/fuz_schema/issues">issues</a> and
-			<a href="https://github.com/fuzdev/fuz_schema/discussions">discussions</a>.
+			<a href="https://github.com/fuzdev/fuz_schema/discussions">discussions</a>. For the story
+			behind it, read the
+			<a
+				href="https://www.fuz.dev/blog/2-claude-and-i-pushed-valibots-design-further-on-size-startup-memory-and-speed-with-fuz-schema"
+			>
+				intro post
+			</a>.
 		</p>
 		<p>
 			For now this site has only benchmarks and the generated API reference. Usage docs are in the

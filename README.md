@@ -13,6 +13,7 @@ It's published as [`@fuzdev/fuz_schema`](https://www.npmjs.com/package/@fuzdev/f
 and is pre-1.0, and [Status](#status) lists what it lacks.
 Feedback is welcome in the [issues](https://github.com/fuzdev/fuz_schema/issues) and
 [discussions](https://github.com/fuzdev/fuz_schema/discussions).
+For the story behind it, read the [intro post](https://www.fuz.dev/blog/2-claude-and-i-pushed-valibots-design-further-on-size-startup-memory-and-speed-with-fuz-schema).
 
 ```ts
 import * as s from '@fuzdev/fuz_schema/schema.ts';
