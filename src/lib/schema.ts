@@ -1190,11 +1190,11 @@ export type SchemaDefaultOutput<T extends Schema> = T extends {
 }
 	? Exclude<Infer<T>, undefined> | Extract<Infer<U>, undefined>
 	: T extends {
-		readonly kind: 'nullable';
-		readonly def: SchemaWrapperDef<
-			{ readonly kind: 'optional'; readonly def: SchemaWrapperDef<infer U> } & Schema
-		>;
-	}
+				readonly kind: 'nullable';
+				readonly def: SchemaWrapperDef<
+					{ readonly kind: 'optional'; readonly def: SchemaWrapperDef<infer U> } & Schema
+				>;
+		  }
 		? Exclude<Infer<T>, undefined> | Extract<Infer<U>, undefined>
 		: Infer<T>;
 
@@ -2032,10 +2032,10 @@ type SchemaMark<TBrand extends boolean, N extends string> = TBrand extends true
 // `M` with one round of the marks of `Brand` or of `Flavor` taken off, a name
 // at a time, or all of a mark's names at once where they are one mark
 type SchemaMarkOff<M, N extends string, TBrand extends boolean> = (N extends unknown
-		? M extends infer L & SchemaMark<TBrand, N>
-			? L
-			: M
-		: never) extends infer R
+	? M extends infer L & SchemaMark<TBrand, N>
+		? L
+		: M
+	: never) extends infer R
 	? SchemaSame<R, M> extends true
 		? M extends infer L & SchemaMark<TBrand, N>
 			? L
