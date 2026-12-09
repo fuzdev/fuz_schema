@@ -1,0 +1,1 @@
+export{t as component}from"../chunks/DZXI4-Je.js";
