@@ -107,6 +107,29 @@ can't carry, and it is not hardened as a reader of hostile documents, whose
 size and count of nodes nothing bounds. What a remote party writes is the
 JSON text a schema is asked about, which is guarded.
 
+### JSON Schema
+
+The crate neither reads nor writes JSON Schema. `to_json_schema`
+([design.md](design.md#json-schema)) writes a document from the TypeScript
+schema `to_schema_json` writes the interchange form from, so a consumer that
+needs both writes both and ships them side by side. Its document also holds
+the schema's metadata, which the interchange form drops.
+
+The crate loads the interchange form since a JSON Schema document loses or
+reads differently what the crate needs:
+
+- **Kinds.** An issue is named for the kind that failed, and a document has
+  no kinds: a `safe_integer` is an `integer` with bounds, a `variant` is
+  `oneOf`, and on the input side a `strip_object` and a `loose_object` take
+  the same values.
+- **Lengths.** `minLength` and `maxLength` count code points. The crate
+  counts UTF-16 code units, as the library does.
+- **Patterns.** A `pattern` is a regular expression, which the crate has no
+  engine for. A `uuid` and an `iso_datetime` are written as a `format`,
+  which a validator need not assert, and a `pattern`.
+- **Whose document it is.** A JSON Schema document often comes from a remote
+  party, and the loader is not hardened against one.
+
 ## Two evaluators
 
 | | `matches_json`, `matches_json_bytes` | `matches_json_exact` |
