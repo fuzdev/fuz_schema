@@ -67,6 +67,8 @@ with a human steering the design.
 
 ## When not to use it
 
+- You are happy with your existing schema library, want to avoid adding risk to your supply chain,
+	or want to support the communities of projects like Valibot and Zod
 - When valid input must parse as fast as possible without compiling at runtime:
   ArkType AOT is faster there, and this library's AOT mode writes only a guard.
 - When refusing invalid input fast matters most: TypeBox, ArkType, and ArkType AOT are faster.
