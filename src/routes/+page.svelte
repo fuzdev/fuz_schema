@@ -36,7 +36,7 @@
 				fuz_schema
 				<Svg data={logo_fuz_schema} size="1lh" aria-hidden="true" />
 			</h1>
-			<p class="text-align:center">a performance-focused schema library for JS</p>
+			<p class="text-align:center">performance-focused schema library for JS</p>
 		</header>
 		<p>
 			fuz_schema takes <a href="https://valibot.dev/">Valibot</a>'s approach, with a tree-shakeable
