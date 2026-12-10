@@ -36,7 +36,7 @@ import {
 export interface HeadlineChart {
 	row: MatrixRow;
 	title: string;
-	/** Under the bars: the unit and what was measured. */
+	/** Under the bars: the unit and what was measured, and what qualifies the figure. */
 	note: string;
 	/** The kinds of figure it is of, by which the roster's notes about it are found. */
 	about: Array<BenchmarkFigureKind>;
@@ -86,7 +86,11 @@ export const to_headline_charts = (results: BenchmarkResults): Array<HeadlineCha
 		charts.push({
 			row: size,
 			title: 'Bundle size',
-			note: 'bytes of every scenario in one bundle, minified and gzipped',
+			// an AOT bundle grows fastest per schema and a compiled one carries its compiler,
+			// which the growth table of the size section shows and the bars alone don't
+			note:
+				'bytes of every scenario in one bundle, minified and gzipped. ' +
+				'The few small scenarios set the order, and compiled bars are not like for like with interpreted ones',
 			about: ['bundle'],
 			section: 'size',
 			columns,
