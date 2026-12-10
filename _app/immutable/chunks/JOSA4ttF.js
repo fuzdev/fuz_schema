@@ -1,4 +1,4 @@
-import{$ as e,N as t,_t as n,dt as r,et as i,ft as a,gt as o,j as s,nt as c}from"./BW06A9fn.js";import{t as l}from"./CVEMgd3N.js";import{i as u,n as d,t as f}from"./BOc26wbV.js";import{t as p}from"./BmzO5QKw.js";import{n as m}from"./BLM9PCUU.js";var h=`import * as s from '@fuzdev/fuz_schema/schema.ts';
+import{$ as e,N as t,_t as n,dt as r,et as i,ft as a,gt as o,j as s,nt as c}from"./BW06A9fn.js";import{t as l}from"./CVEMgd3N.js";import{i as u,n as d,t as f}from"./BM6SOCKs.js";import{t as p}from"./BmzO5QKw.js";import{n as m}from"./BLM9PCUU.js";var h=`import * as s from '@fuzdev/fuz_schema/schema.ts';
 
 const User = s.object({
 	name: s.pipe(s.string, s.min_length(1)),
