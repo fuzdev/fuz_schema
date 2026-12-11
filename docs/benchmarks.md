@@ -1175,16 +1175,21 @@ through `@ark/aot`'s plugin, ArkType's runtime inlined: the plugin refuses to
 leave the package external. `fuz_schema_aot` is this library's, through a
 plugin of `built_libs.ts` that loads, in place of its two modules, the guard
 `to_guard_source` writes of each schema of `libs/schemas/fuz_schema.ts`. The
-modules are written under `node_modules/.cache`, never committed, and built
-again when the source module, a file of this repo the build reads (`inputs`
-of `BUILT_LIBS`), the version of a package that builds it, or the build itself
-changed.
+scripts write the modules under `node_modules/.cache/fuz_schema`, never
+committed, and build them again when the source module, a file of this repo
+the build reads (`inputs` of `BUILT_LIBS`), the version of a package that
+builds it, or the build itself changed.
 
 - **A script that imports a library by name is given the built modules**, by
   `to_lib_module_path`: parse time, and allocation if it has a parse.
   A script that starts processes builds first, so a process that measures
-  holds nothing of the bundler. Importing `libs.ts` builds too, when the
+  holds nothing of the bundler. `load_libs` (`libs.ts`) builds too, when the
   modules are stale.
+- **A test builds them in a temporary directory of its own**, the `dir` of
+  `load_libs`, `load_built_lib`, and `build_lib`, never the scripts' cache.
+  `@ark/aot` keeps its own answer cache in `node_modules/.cache/ark`, which a
+  test shares with the scripts; under the `gro` binary's box a test only
+  reads it.
 - **Every bundle is built from the source** with the plugin, not from the
   built module, so it holds its scenarios' validators and what of the runtime
   they reach.
@@ -1287,9 +1292,9 @@ and never a table.
     `to_issues`, and its `to_output` if it returns one
   - its module of [distinct definitions](#distinct-definitions) in
     `libs/distinct/`
-  - an entry in `LIBS`
+  - an entry of `load_libs` (`libs.ts`)
   - its name in `LIB_NAMES` (`lib_names.ts`), which the process and type
-    benchmarks read and `src/test/benchmarks.test.ts` holds `LIBS` to
+    benchmarks read and `src/test/benchmarks.test.ts` holds `load_libs` to
   - its entry in `RESULTS_LIB_INFO` (`results_plan.ts`), with a note for each
     kind of figure that is not like another library's
   - for a new library, its package in `COMPARED_LIB_PACKAGES` (`machine.ts`),
@@ -1300,8 +1305,8 @@ and never a table.
   follows its library in `LIB_NAMES`, takes a label that begins with its
   library's, and has its factories held to its library's text. A mode a
   build step makes is an entry of `BUILT_LIBS` (`built_libs.ts`) with its
-  plugins in `load_build_plugins`, and a `LIBS` entry through
-  `load_built_lib` (`libs.ts`), in place of the two modules, see
+  plugins in `load_build_plugins`, and an entry of `load_libs` (`libs.ts`)
+  through `load_built_lib`, in place of the two modules, see
   [a built library](#a-built-library). A library with a guard and no parse
   goes in `GUARD_ONLY_LIBS`, and one with no guard of its own, whose guard
   rows are its parse, in `NO_GUARD_LIBS` (`lib_names.ts`): each has cells

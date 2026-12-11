@@ -3,8 +3,8 @@
  * scenario module, whose factories the bundles are of, and its schemas
  * module, the same schemas as builders with the library's guard and parse,
  * which of the bundles only a guard's reaches. A built library's two are the
- * modules `built_libs.ts` builds, which importing this module does where they
- * are stale.
+ * modules `built_libs.ts` builds, which `load_libs` does where they are stale,
+ * so importing this module builds nothing.
  *
  * @module
  */
@@ -41,10 +41,14 @@ export interface Lib {
 	schemas: ScenarioSchemaModule;
 }
 
-/** The library every ratio is reported against. */
-export const BASELINE_LIB = 'valibot';
-
-export const LIBS: Array<Lib> = [
+/**
+ * Every library, in the order of `LIB_NAMES`, a built library's modules built
+ * first where they are stale.
+ *
+ * @param dir - where built modules are built and imported from, the cache of
+ * `built_libs.ts` by default; a test passes a directory of its own
+ */
+export const load_libs = async (dir?: string): Promise<Array<Lib>> => [
 	{ name: 'fuz_schema', scenarios: fuz_schema, schemas: fuz_schema_schemas },
 	{
 		name: 'fuz_schema_compiled',
@@ -52,7 +56,7 @@ export const LIBS: Array<Lib> = [
 		schemas: fuz_schema_compiled_schemas
 	},
 	// built from this library's two modules where it is stale, which loads the bundler
-	{ name: 'fuz_schema_aot', ...(await load_built_lib('fuz_schema_aot')) },
+	{ name: 'fuz_schema_aot', ...(await load_built_lib('fuz_schema_aot', dir)) },
 	{ name: 'valibot', scenarios: valibot, schemas: valibot_schemas },
 	{ name: 'zod', scenarios: zod, schemas: zod_schemas },
 	{ name: 'zod_compiled', scenarios: zod_compiled, schemas: zod_compiled_schemas },
@@ -62,5 +66,5 @@ export const LIBS: Array<Lib> = [
 	{ name: 'sury', scenarios: sury, schemas: sury_schemas },
 	{ name: 'arktype', scenarios: arktype, schemas: arktype_schemas },
 	// built from ArkType's two modules where it is stale, which loads the bundler
-	{ name: 'arktype_aot', ...(await load_built_lib('arktype_aot')) }
+	{ name: 'arktype_aot', ...(await load_built_lib('arktype_aot', dir)) }
 ];

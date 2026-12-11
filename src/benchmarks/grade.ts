@@ -88,7 +88,7 @@ import { PROGRAM } from './program.ts';
 import { SCENARIOS } from './scenarios.ts';
 import { measure_bundle_size, measure_export_sizes } from './bundle_size.ts';
 import { CHANGE_CLASSES } from './grade_bytes.ts';
-import { BASELINE_LIB } from './libs.ts';
+import { BASELINE_LIB } from './lib_names.ts';
 import { ENTRY_FORMS, start_child, type EntryVariant } from './child.ts';
 import {
 	COLDSTART_STAGES,

@@ -1,5 +1,7 @@
-import { describe, test, assert } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { afterAll, describe, test, assert } from 'vitest';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
 import * as s from '#lib/schema.ts';
@@ -17,15 +19,25 @@ import {
 } from '../benchmarks/built_libs.ts';
 import { build_distinct_bundle } from '../benchmarks/bundle_size.ts';
 import { DISTINCT_UNVARIED, type DistinctModule } from '../benchmarks/distinct.ts';
-import { LIBS } from '../benchmarks/libs.ts';
+import { load_libs } from '../benchmarks/libs.ts';
 import { GUARD_ONLY_LIBS, LIB_NAMES, has_parse } from '../benchmarks/lib_names.ts';
 import * as fuz_schema_schemas from '../benchmarks/libs/schemas/fuz_schema.ts';
 import { find_uncompiled_scenarios } from '../benchmarks/libs/schemas/zod_compiled.ts';
 
+// the built libraries built apart from the cache the scripts read, so a test
+// never depends on its state and writes nothing a script later imports
+const built_dir = mkdtempSync(join(tmpdir(), 'fuz_schema_built_'));
+afterAll(() => rmSync(built_dir, { recursive: true, force: true }));
+// a failed build fails collection, which runs no `afterAll`
+const libs = await load_libs(built_dir).catch((error: unknown) => {
+	rmSync(built_dir, { recursive: true, force: true });
+	throw error;
+});
+
 // the scripts that start a process for each library name them from `LIB_NAMES`
 test('the libraries are the ones named, in that order', () => {
 	assert.deepEqual(
-		LIBS.map((lib) => lib.name),
+		libs.map((lib) => lib.name),
 		[...LIB_NAMES]
 	);
 });
@@ -33,7 +45,7 @@ test('the libraries are the ones named, in that order', () => {
 // a benchmark only compares like with like if every library
 // agrees on which inputs match
 describe('benchmark scenario parity', () => {
-	for (const lib of LIBS) {
+	for (const lib of libs) {
 		describe(lib.name, () => {
 			for (const scenario of SCENARIOS) {
 				test(scenario.name, () => {
@@ -49,7 +61,7 @@ describe('benchmark scenario parity', () => {
 // the guard regime compares like with like only if every library's guard,
 // built from its schemas module, agrees with its factory, and so with the others
 describe('benchmark guard parity', () => {
-	for (const lib of LIBS) {
+	for (const lib of libs) {
 		describe(lib.name, () => {
 			for (const scenario of SCENARIOS) {
 				test(scenario.name, () => {
@@ -64,7 +76,7 @@ describe('benchmark guard parity', () => {
 
 // how many issues a library reports for a scenario's input, summed over the schemas of
 // a scenario of many
-const count_issues = (lib: (typeof LIBS)[number], scenario: Scenario, value: any): number => {
+const count_issues = (lib: (typeof libs)[number], scenario: Scenario, value: any): number => {
 	const schema = lib.schemas[`schema_${scenario.name}`]();
 	return scenario.many_schemas
 		? Object.entries(schema as Record<string, unknown>).reduce(
@@ -83,9 +95,9 @@ const COUNTS_EVERY_OPTION: ReadonlyArray<string> = ['typebox'];
 // library reports as many as this one does, but for what is declared above,
 // and none for a valid input.
 describe('benchmark issues parity', () => {
-	const reference = LIBS.find((lib) => lib.name === 'fuz_schema')!;
+	const reference = libs.find((lib) => lib.name === 'fuz_schema')!;
 	// a library with no parse has no issues to count
-	for (const lib of LIBS.filter((lib) => has_parse(lib.name))) {
+	for (const lib of libs.filter((lib) => has_parse(lib.name))) {
 		describe(lib.name, () => {
 			for (const scenario of SCENARIOS) {
 				test(scenario.name, () => {
@@ -147,13 +159,13 @@ const OUTPUT_DIFFERENCES: Partial<Record<string, (value: unknown) => unknown>> =
 // strict, so a library that kept a key another drops fails, but for what
 // `OUTPUT_DIFFERENCES` declares.
 describe('benchmark output parity', () => {
-	const reference = LIBS.find((lib) => lib.name === 'fuz_schema')!;
+	const reference = libs.find((lib) => lib.name === 'fuz_schema')!;
 	for (const scenario of SCENARIOS) {
 		test(scenario.name, () => {
 			const expected = to_scenario_output(reference.schemas, scenario)!(scenario.valid);
 			assert(expected.ok);
 			const wrong: Array<string> = [];
-			for (const lib of LIBS) {
+			for (const lib of libs) {
 				const output = to_scenario_output(lib.schemas, scenario);
 				if (!output) continue;
 				const result = output(scenario.valid);
@@ -172,7 +184,7 @@ describe('benchmark output parity', () => {
 
 	test('a declared difference is one: the output differs as it is, on some scenario', () => {
 		for (const [name, set_aside] of Object.entries(OUTPUT_DIFFERENCES)) {
-			const lib = LIBS.find((l) => l.name === name)!;
+			const lib = libs.find((l) => l.name === name)!;
 			const differs = SCENARIOS.some((scenario) => {
 				const result = to_scenario_output(lib.schemas, scenario)!(scenario.valid);
 				return result.ok && !isDeepStrictEqual(result.value, set_aside!(result.value));
@@ -183,14 +195,14 @@ describe('benchmark output parity', () => {
 
 	test('only typebox and a library with no parse return no output', () => {
 		assert.deepEqual(
-			LIBS.filter((lib) => !lib.schemas.to_output).map((lib) => lib.name),
+			libs.filter((lib) => !lib.schemas.to_output).map((lib) => lib.name),
 			['fuz_schema_aot', 'typebox']
 		);
 		assert.deepEqual(GUARD_ONLY_LIBS, ['fuz_schema_aot']);
 	});
 
 	test('a library with no parse refuses to count issues, and gives the guard as its factory', () => {
-		for (const lib of LIBS.filter((lib) => !has_parse(lib.name))) {
+		for (const lib of libs.filter((lib) => !has_parse(lib.name))) {
 			for (const scenario of SCENARIOS) {
 				assert.throws(
 					() => to_scenario_issues(lib.schemas, scenario)(scenario.invalid),
@@ -210,7 +222,7 @@ describe('benchmark output parity', () => {
 // broken under any one key, and only by that key's schema, as do its guards
 describe('the app scenario, schema by schema', () => {
 	const app = SCENARIOS.find((scenario) => scenario.name === 'app')!;
-	for (const lib of LIBS) {
+	for (const lib of libs) {
 		test(lib.name, () => {
 			const run = lib.scenarios.scenario_app();
 			const guard = to_scenario_guard(lib.schemas, app);
@@ -256,8 +268,8 @@ const count_compiled = (fn: () => void): number => {
 // called, and one the environment refused would hand back the interpreter, which
 // every parity test above would pass.
 describe('fuz_schema_compiled', () => {
-	const compiled = LIBS.find((lib) => lib.name === 'fuz_schema_compiled')!;
-	const interpreted = LIBS.find((lib) => lib.name === 'fuz_schema')!;
+	const compiled = libs.find((lib) => lib.name === 'fuz_schema_compiled')!;
+	const interpreted = libs.find((lib) => lib.name === 'fuz_schema')!;
 
 	for (const scenario of SCENARIOS) {
 		// one schema, or for a scenario of many each of them

@@ -209,8 +209,10 @@ dev server.
     `docs/benchmarks.md` § Distinct definitions
   - `built_libs.ts` - the libraries a build step makes of another's modules,
     as `arktype_aot` is of ArkType's by `@ark/aot` and `fuz_schema_aot` of
-    this library's by `to_guard_source`, a guard and no parse, built under
-    `node_modules/.cache` where stale, and where any library's module is,
+    this library's by `to_guard_source`, a guard and no parse, built where
+    stale, under `node_modules/.cache/fuz_schema` for the scripts and in a
+    temporary directory of its own for a test, and where any library's module
+    is,
     which a script that imports one by name asks
   - `zod_compile.ts` - `compile_zod_root`, whether `z.compile` compiles a root
   - `run.ts`, `bundle.ts`, `allocations.ts`, `types.ts`, `wasm.ts`,

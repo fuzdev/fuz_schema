@@ -32,7 +32,7 @@
 
 import { DataArg, meta, parse_args, s, write_benchmark_data } from './args.ts';
 import { APP_KEYS, SCENARIOS } from './scenarios.ts';
-import { BASELINE_LIB, LIBS } from './libs.ts';
+import { load_libs } from './libs.ts';
 import { COMPARED_LIB_PACKAGES, format_benchmark_header } from './machine.ts';
 import {
 	build_guard_bundle,
@@ -44,7 +44,7 @@ import {
 } from './bundle_size.ts';
 import { format_table } from './measure.ts';
 import type { BenchmarkMissing, BundleSizes } from './results_schema.ts';
-import { NO_GUARD, has_guard } from './lib_names.ts';
+import { BASELINE_LIB, NO_GUARD, has_guard } from './lib_names.ts';
 
 const Args = s.object({
 	_: s.with_default_fn(s.array(s.string), () => []),
@@ -56,6 +56,8 @@ const Args = s.object({
 
 const { raw, data: data_path } = parse_args(Args);
 
+const libs = await load_libs();
+
 console.log(format_benchmark_header([...COMPARED_LIB_PACKAGES, 'rolldown']));
 
 const metric: keyof BundleSize = raw ? 'minified' : 'gzip';
@@ -66,7 +68,7 @@ const headers = [...SCENARIOS.map((s) => s.name), 'all'];
 const rows: Array<{ lib: string; sizes: Array<number>; brotli: Array<number> }> = [];
 // every measure of every bundle, by library then column, for `--data`
 const measured: Record<string, Array<BundleSizes>> = {};
-for (const lib of LIBS) {
+for (const lib of libs) {
 	const sizes: Array<number> = [];
 	const brotli: Array<number> = [];
 	measured[lib.name] = [];
@@ -84,7 +86,7 @@ for (const lib of LIBS) {
 
 // each library's guard alone, by column, for those with a guard of their own
 const guard_measured: Record<string, Array<BundleSizes>> = {};
-for (const lib of LIBS.filter((lib) => has_guard(lib.name))) {
+for (const lib of libs.filter((lib) => has_guard(lib.name))) {
 	guard_measured[lib.name] = [];
 	for (const column of columns) {
 		const code = await build_guard_bundle(
@@ -106,7 +108,7 @@ const growth_steps = SCENARIOS.map((scenario, i) => ({
 	names: SCENARIOS.slice(0, i + 1).map((s) => s.name)
 }));
 const growth_measured: Record<string, Array<BundleSizes>> = {};
-for (const lib of LIBS) {
+for (const lib of libs) {
 	growth_measured[lib.name] = [];
 	for (const step of growth_steps) {
 		const code = await build_scenario_bundle(lib.name, step.names);
@@ -115,7 +117,7 @@ for (const lib of LIBS) {
 }
 // the same of each library's guards, for those with a guard of their own
 const guard_growth_measured: Record<string, Array<BundleSizes>> = {};
-for (const lib of LIBS.filter((lib) => has_guard(lib.name))) {
+for (const lib of libs.filter((lib) => has_guard(lib.name))) {
 	guard_growth_measured[lib.name] = [];
 	for (const step of growth_steps) {
 		const code = await build_guard_bundle(
@@ -160,7 +162,7 @@ console.log(
 console.log(
 	format_table([
 		['lib', ...headers],
-		...LIBS.map((lib) => {
+		...libs.map((lib) => {
 			const sizes = guard_measured[lib.name];
 			return [
 				lib.name,
@@ -171,7 +173,7 @@ console.log(
 		})
 	])
 );
-if (LIBS.some((lib) => !has_guard(lib.name))) {
+if (libs.some((lib) => !has_guard(lib.name))) {
 	console.log(`\n\`-\` is a library where ${NO_GUARD}.`);
 }
 
@@ -183,7 +185,7 @@ const format_growth = (
 	growth: Readonly<Record<string, ReadonlyArray<BundleSizes>>>
 ): Array<Array<string>> => [
 	['lib', ...growth_steps.map((step) => `+${step.added} (${step.roots})`)],
-	...LIBS.map((lib) => {
+	...libs.map((lib) => {
 		const sizes = growth[lib.name];
 		return [
 			lib.name,
@@ -236,10 +238,10 @@ console.log(
 if (data_path !== undefined) {
 	// what the tables above were printed from, unformatted, in every measure
 	const to_libs = (column: number): Record<string, BundleSizes> =>
-		Object.fromEntries(LIBS.map((lib) => [lib.name, measured[lib.name]![column]!]));
+		Object.fromEntries(libs.map((lib) => [lib.name, measured[lib.name]![column]!]));
 	const to_guard_libs = (column: number): Record<string, BundleSizes | BenchmarkMissing> =>
 		Object.fromEntries(
-			LIBS.map((lib) => [
+			libs.map((lib) => [
 				lib.name,
 				guard_measured[lib.name]?.[column] ?? { none: 'no_equivalent' as const, why: NO_GUARD }
 			])
@@ -252,7 +254,7 @@ if (data_path !== undefined) {
 				added: step.added,
 				scenarios: step.scenarios,
 				roots: step.roots,
-				libs: Object.fromEntries(LIBS.map((lib) => [lib.name, growth_measured[lib.name]![i]!]))
+				libs: Object.fromEntries(libs.map((lib) => [lib.name, growth_measured[lib.name]![i]!]))
 			}))
 		},
 		guards: {
@@ -264,7 +266,7 @@ if (data_path !== undefined) {
 					scenarios: step.scenarios,
 					roots: step.roots,
 					libs: Object.fromEntries(
-						LIBS.map((lib) => [
+						libs.map((lib) => [
 							lib.name,
 							guard_growth_measured[lib.name]?.[i] ?? {
 								none: 'no_equivalent' as const,

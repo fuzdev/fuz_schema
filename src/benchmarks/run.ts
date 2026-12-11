@@ -80,8 +80,8 @@ import type { RunData } from './results_schema.ts';
 import { SCENARIOS } from './scenarios.ts';
 import { to_scenario_guard, to_scenario_issues } from './scenario_schemas.ts';
 import { find_uncompiled_scenarios } from './libs/schemas/zod_compiled.ts';
-import { BASELINE_LIB, LIBS } from './libs.ts';
-import { NO_PARSE, has_parse } from './lib_names.ts';
+import { load_libs } from './libs.ts';
+import { BASELINE_LIB, NO_PARSE, has_parse } from './lib_names.ts';
 import { COMPARED_LIB_PACKAGES, format_benchmark_header } from './machine.ts';
 import {
 	format_number,
@@ -139,7 +139,7 @@ const Args = s.object({
 const args = parse_args(Args);
 
 const scenarios = SCENARIOS.filter((s) => !args.scenario || args.scenario.includes(s.name));
-const libs = LIBS.filter((l) => !args.lib || args.lib.includes(l.name));
+const libs = (await load_libs()).filter((l) => !args.lib || args.lib.includes(l.name));
 refuse_timing_node_flags('the benchmark', false);
 
 console.log(format_benchmark_header([...COMPARED_LIB_PACKAGES, 'rolldown']));

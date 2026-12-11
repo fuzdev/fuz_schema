@@ -8,10 +8,14 @@
  *
  * A built library's modules are the production bundles a bundler with the
  * build step's plugin makes of its source library's two modules, the package
- * inlined, as an app that precompiles ships them. They are written under
- * `node_modules/.cache`, never committed, and built again when what they were
- * built from changed: the source module, the versions of the packages that
- * build it, or how this module builds.
+ * inlined, as an app that precompiles ships them. The scripts write them under
+ * `node_modules/.cache`, never committed, and build them again when what they
+ * were built from changed: the source module, the versions of the packages
+ * that build it, or how this module builds. A test builds them in a directory
+ * of its own, given as `dir`, so it never reads or writes the scripts' cache.
+ * `@ark/aot` keeps its own answer cache in `node_modules/.cache/ark`, which a
+ * test shares with the scripts; under the `gro` binary's box a test only
+ * reads it.
  *
  * Only `build_lib` loads the bundler, and only when a module is stale, so a
  * process that measures imports this module for a path and holds nothing of
@@ -102,9 +106,16 @@ export const to_lib_module_path = (
 	dir: string = BUILT_DIR
 ): string => (is_built_lib(lib) ? join(dir, `${lib}.${kind}.mjs`) : to_lib_source_path(lib, kind));
 
-/** The same as a URL, for an `import()`. */
-export const to_lib_module_url = (lib: string, kind: LibModuleKind): string =>
-	pathToFileURL(to_lib_module_path(lib, kind)).href;
+/**
+ * The same as a URL, for an `import()`.
+ *
+ * @param dir - where built modules are, the cache by default
+ */
+export const to_lib_module_url = (
+	lib: string,
+	kind: LibModuleKind,
+	dir: string = BUILT_DIR
+): string => pathToFileURL(to_lib_module_path(lib, kind, dir)).href;
 
 const require = createRequire(import.meta.url);
 
@@ -399,13 +410,18 @@ export const build_libs = async (): Promise<void> => {
 	for (const lib of Object.keys(BUILT_LIBS)) await build_lib(lib);
 };
 
-/** A built library's two modules, built first where they are stale. */
+/**
+ * A built library's two modules, built first where they are stale.
+ *
+ * @param dir - where to build and import from, the cache by default
+ */
 export const load_built_lib = async (
-	lib: LibName
+	lib: LibName,
+	dir: string = BUILT_DIR
 ): Promise<{ scenarios: ScenarioModule; schemas: ScenarioSchemaModule }> => {
-	await build_lib(lib);
+	await build_lib(lib, dir);
 	return {
-		scenarios: await import(to_lib_module_url(lib, 'scenarios')),
-		schemas: await import(to_lib_module_url(lib, 'schemas'))
+		scenarios: await import(to_lib_module_url(lib, 'scenarios', dir)),
+		schemas: await import(to_lib_module_url(lib, 'schemas', dir))
 	};
 };

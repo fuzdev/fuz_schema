@@ -82,7 +82,7 @@ describe('has_entry_form', () => {
 });
 
 describe('build_lib', () => {
-	// built apart from the cache the scripts and the other tests read
+	// built apart from the cache the scripts read
 	const dir = mkdtempSync(join(tmpdir(), 'fuz_schema_built_'));
 	afterAll(() => rmSync(dir, { recursive: true, force: true }));
 	const lib = 'arktype_aot';

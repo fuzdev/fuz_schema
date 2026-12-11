@@ -13,7 +13,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 import { SCENARIOS } from './scenarios.ts';
-import { BASELINE_LIB } from './libs.ts';
+import { BASELINE_LIB } from './lib_names.ts';
 import { measure_bundle_size, measure_library_sizes, type ExportSize } from './bundle_size.ts';
 
 const SIZES_PATH = fileURLToPath(new URL('./sizes.json', import.meta.url));

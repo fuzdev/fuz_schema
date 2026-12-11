@@ -1,10 +1,10 @@
 /**
  * The names of the libraries under comparison, in display order, each the
- * basename of a module in `libs/`. `libs.ts` holds the modules themselves, and
- * `src/test/benchmarks.test.ts` holds its `LIBS` to this list. A name can be a
- * library in another mode, after the library it is of: `fuz_schema_compiled`
- * is this library with each schema compiled, `zod_compiled` Zod with each
- * root through `z.compile`, `arktype_aot` ArkType with each definition
+ * basename of a module in `libs/`. `libs.ts` loads the modules themselves,
+ * and `src/test/benchmarks.test.ts` holds what `load_libs` gives to this
+ * list. A name can be a library in another mode, after the library it is
+ * of: `fuz_schema_compiled` is this library with each schema compiled,
+ * `zod_compiled` Zod with each root through `z.compile`, `arktype_aot` ArkType with each definition
  * compiled ahead of time by `@ark/aot`, and `fuz_schema_aot` this library with each
  * schema's guard written as a module by `to_guard_source`. The two have no
  * module in `libs/`: `built_libs.ts` builds theirs from ArkType's and this
@@ -33,6 +33,9 @@ export const LIB_NAMES = [
 
 /** The name of a library under comparison, and of its module in `libs/`. */
 export type LibName = (typeof LIB_NAMES)[number];
+
+/** The library every ratio is reported against. */
+export const BASELINE_LIB = 'valibot';
 
 /**
  * The libraries that have a guard and no parse, as `fuz_schema_aot` writes
