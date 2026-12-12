@@ -40,7 +40,7 @@ npm run mutate                # break the library on purpose and check the tests
 npm run fixtures:deep         # generated JSON fixtures, many seeds, through the Rust fixture tests, see docs/rust.md
 gro task src/test/fixtures/json/update.task.ts # regenerate the JSON fixtures' expected.json
 gro task src/benchmarks/update_sizes.task.ts   # regenerate src/benchmarks/sizes.json
-gro task src/test/update_differential_sides.task.ts # regenerate src/test/differential_sides.json
+gro task --allow-write=src/test src/test/update_differential_sides.task.ts # regenerate src/test/differential_sides.json
 gro task src/test/fixtures/results/update.task.ts # regenerate the fixture results file
 BENCH_RESULTS_FIXTURE=1 gro build # build the site over the fixture run (invented numbers, marked on every page)
 ```

@@ -14,9 +14,9 @@
  * @module
  */
 
-import { createHash } from 'node:crypto';
-import { readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import type { FsDir, FsReadDir } from '@fuzdev/gro/fs.ts';
+import { hash } from '@fuzdev/gro/blake3.ts';
+import { to_hex } from '@fuzdev/fuz_util/hex.ts';
 
 import {
 	run_differential,
@@ -42,14 +42,14 @@ export interface DifferentialSides {
 	seeds: Record<string, DifferentialSidesOfSeed>;
 }
 
-const digest = (text: string): string =>
-	createHash('sha256').update(text).digest('hex').slice(0, 8);
+const digest = (text: string): string => to_hex(hash(new TextEncoder().encode(text)));
 
 // what the file holds of a case on `side`, where this library gave `ours`
 const held_as = (side: DifferentialSide, ours: string): string =>
 	side === 'neither' ? `neither ${digest(ours)}` : side;
 
-const sides_path = join(import.meta.dirname, 'differential_sides.json');
+// the file's name in `src/test/`, the directory the read and the update are handed
+const DIFFERENTIAL_SIDES_FILE = 'differential_sides.json';
 
 /** The sides of a report's cases, as the file holds a seed's. */
 export const to_differential_sides = (report: DifferentialReport): DifferentialSidesOfSeed => {
@@ -90,25 +90,23 @@ export const format_differential_sides = (sides: DifferentialSides): string => {
 	return `{\n\t"count": ${sides.count},\n\t"seeds": {\n${seeds.join(',\n')}\n\t}\n}\n`;
 };
 
-/** Reads the file, or `null` when there is none. */
-export const read_differential_sides = async (): Promise<string | null> => {
-	try {
-		return await readFile(sides_path, 'utf8');
-	} catch (error) {
-		if (error.code === 'ENOENT') return null;
-		throw error;
-	}
-};
+/**
+ * Reads the file, or `null` when there is none.
+ * @param dir - `src/test/`, the directory holding it
+ */
+export const read_differential_sides = (dir: FsReadDir): Promise<string | null> =>
+	dir.read_text_if_exists(DIFFERENTIAL_SIDES_FILE);
 
 /**
  * Regenerates the file.
  *
+ * @param dir - `src/test/`, the directory holding it
  * @returns whether it was written, which it is only when it changed
  */
-export const update_differential_sides = async (): Promise<boolean> => {
+export const update_differential_sides = async (dir: FsDir): Promise<boolean> => {
 	const text = format_differential_sides(measure_differential_sides());
-	if ((await read_differential_sides()) === text) return false;
-	await writeFile(sides_path, text);
+	if ((await read_differential_sides(dir)) === text) return false;
+	await dir.write(DIFFERENTIAL_SIDES_FILE, text);
 	return true;
 };
 

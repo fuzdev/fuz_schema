@@ -1,4 +1,5 @@
 import { describe, test, assert } from 'vitest';
+import { fs } from '@fuzdev/gro/fs.ts';
 
 import * as s from '#lib/schema.ts';
 import { DIFFERENCES, SIDES, type ConformanceSidesRow } from './conformance_tables.ts';
@@ -99,7 +100,7 @@ describe('the differential', () => {
 	// where zod and valibot disagree the tables hold the matrix's cases to a
 	// side, and these, which have no rows, to the side each was last seen on
 	test('differential_sides.json is the side of every case zod and valibot disagree on', async () => {
-		const text = await read_differential_sides();
+		const text = await read_differential_sides(await fs.open_dir(import.meta.dirname));
 		const now = measure_differential_sides(new Map(SEEDS.map((seed) => [seed, report_of(seed)])));
 		if (text === format_differential_sides(now)) return;
 		const held: DifferentialSides | null = text === null ? null : JSON.parse(text);
@@ -116,7 +117,7 @@ describe('the differential', () => {
 					? 'a case moved to another side, or gives another result with neither'
 					: 'its text is not what is generated, though no case moved';
 		assert.fail(
-			`src/test/differential_sides.json is stale: ${what}. If the change is meant, run \`gro task src/test/update_differential_sides.task.ts\` and read its diff\n` +
+			`src/test/differential_sides.json is stale: ${what}. If the change is meant, run \`gro task --allow-write=src/test src/test/update_differential_sides.task.ts\` and read its diff\n` +
 				moved.slice(0, 20).join('\n') +
 				(moved.length > 20 ? `\nand ${moved.length - 20} more` : '')
 		);
