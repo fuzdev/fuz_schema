@@ -32,14 +32,15 @@ export const MUTANT_DEFAULT_FILE = 'src/lib/schema.ts';
 /**
  * The test files `npm run mutate` leaves out of every run: the snapshot of
  * sizes, which any edit of the library fails, the tests that render the
- * site's components, which need the site's plugins and which no mutant is
- * of, and the test of this table, whose anchors a mutant applied has taken
+ * site's components or run its runes, which need the site's plugins and
+ * which no mutant is of, and the test of this table, whose anchors a mutant applied has taken
  * its own from.
  */
 export const MUTATE_EXCLUDED_TESTS = [
 	'src/test/sizes.test.ts',
 	'src/test/site_render.test.ts',
 	'src/test/results_roster.test.ts',
+	'src/test/benchmark_pointer.test.ts',
 	'src/test/mutants.test.ts'
 ];
 
@@ -2576,8 +2577,17 @@ export const MUTANTS: Array<Mutant> = [
 		name: 'describe_option_record_by_kind',
 		edits: [
 			{
-				find: `	/object|record|tagged_union/.test(kind)`,
-				replace: `	/object|tagged_union/.test(kind)`
+				find: `	/object|record|tagged/.test(kind)`,
+				replace: `	/object|tagged/.test(kind)`
+			}
+		]
+	},
+	{
+		name: 'describe_option_tagged_union_by_kind',
+		edits: [
+			{
+				find: `	/object|record|tagged/.test(kind)`,
+				replace: `	/object|record/.test(kind)`
 			}
 		]
 	},
@@ -2585,8 +2595,8 @@ export const MUTANTS: Array<Mutant> = [
 		name: 'describe_option_keyed_record_by_kind',
 		edits: [
 			{
-				find: `	/object|record|tagged_union/.test(kind)`,
-				replace: `	/object|^record$|tagged_union/.test(kind)`
+				find: `	/object|record|tagged/.test(kind)`,
+				replace: `	/object|^record$|tagged/.test(kind)`
 			}
 		]
 	},
@@ -2594,8 +2604,8 @@ export const MUTANTS: Array<Mutant> = [
 		name: 'describe_option_any_kind_of_object_text',
 		edits: [
 			{
-				find: `	/object|record|tagged_union/.test(kind)`,
-				replace: `	/object|record|tagged_union|lazy/.test(kind)`
+				find: `	/object|record|tagged/.test(kind)`,
+				replace: `	/object|record|tagged|lazy/.test(kind)`
 			}
 		]
 	},

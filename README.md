@@ -208,7 +208,7 @@ Three of these catch ported code:
 | `looseObject` | `looseObject` | `loose_object` |
 | `objectWithRest` | `.catchall()` | `object_with_rest` |
 | `picklist` | `enum` | `literals` |
-| `tagged_union` | `discriminatedUnion` | `tagged_union` |
+| `variant` | `discriminatedUnion` | `tagged_union` |
 | `optional(schema, value)` | `.default(value)` | `with_default`, whose value is not run through the schema |
 | `optional(schema, () => value)` | `.default(() => value)` | `with_default_fn`, for an array or object |
 | `record(string(), value)` | `record(string(), value)` | `record(value)` |

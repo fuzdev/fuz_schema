@@ -1007,12 +1007,14 @@ export const unknown: UnknownSchema = {
 // `format_literals`, and the parts are joined in `union`, which measured fewer
 // bytes in a union's bundle. One test of the kind gives `object` for the
 // library's object schemas, `record`, `keyed_record`, and `tagged_union`, and for no
-// other kind of the library, in fewer bytes than a comparison for each.
-// `kind.includes('object')` would name a `record` and a `tagged_union` by their
-// kind. A kind defined outside the library whose name holds `object`,
-// `record`, or `tagged_union`, as `object_id` or `invariant`, is `object` too
+// other kind of the library, in fewer bytes than a comparison for each:
+// `tagged` and not `tagged_union`, which measured 5 fewer bytes in a union's
+// bundle. `kind.includes('object')` would name a `record` and a
+// `tagged_union` by their kind. A kind defined outside the library whose name
+// holds `object`, `record`, or `tagged`, as `object_id` or `untagged`, is
+// `object` too
 const describe_option = ({ kind, def }: AnySchema): string | Array<string> =>
-	/object|record|tagged_union/.test(kind)
+	/object|record|tagged/.test(kind)
 		? 'object'
 		: kind === 'literal' || kind === 'literals'
 			? [def].flat().map((v) => (typeof v === 'string' ? JSON.stringify(v) : String(v)))
@@ -2244,7 +2246,7 @@ export interface UnionSchema<T extends ReadonlyArray<Schema>> extends Schema<
  * `literal` or a `literals` by each of its values as they write them, any object
  * schema, a `record`, a `keyed_record`, and a `tagged_union` included, as
  * `object`, and any other schema by its kind, but a kind defined outside the
- * library whose name holds `object`, `record`, or `tagged_union`, which is `object`
+ * library whose name holds `object`, `record`, or `tagged`, which is `object`
  * too. So
  * `union([number, union([nullable(string), pipe(literals(['a', 'b']), check(..)), loose_object({})])])`
  * expects `number | string | null | "a" | "b" | object`, and a union with

@@ -695,8 +695,8 @@ derives text and is only bundled when used. There is no message registry.
   `union([nullable(string), literal(null), literals(['a', 'b']),
   loose_object({...})])` expects `string | null | "a" | "b" | object`, and a
   union with nothing to name, like `union([])`, expects `''`. A kind defined
-  outside the library whose name holds `object`, `record`, or `tagged_union`, like
-  `object_id` or `invariant`, is `object` too, since one test of the kind
+  outside the library whose name holds `object`, `record`, or `tagged`, like
+  `object_id` or `untagged`, is `object` too, since one test of the kind
   names the object schemas. The object schemas are told apart by kind
   before the wrappers by `def.schema`, which an `object` can have as an
   entry. The text is built on the union's first failure and kept, by code
@@ -1455,7 +1455,7 @@ from the same emitter, with what that captures written out.
 
   What `compile_guard` refuses is refused in the same words. A value is written
   once, where it is first met: so a regex that is a `regex`'s pattern and,
-  later in the schema, a `literal`'s or a `literals`'s value is not refused
+  later in the schema, a value of a `literal` or a `literals` is not refused
   there but read as the module's own regex, which no input is, and the guard
   refuses the regex `is` accepts.
 - **The format actions are imported.** `uuid`, `iso_datetime`, and
@@ -1537,7 +1537,7 @@ from the same emitter, with what that captures written out.
   one's own that writes to its context writes to that one.
 - **When a `def` is read.** The library's `run`s hold what a factory was
   given as the schema was made, and compiled code reads the `def` as it is
-  when the schema is compiled, so an array of a `literals`'s values added to in
+  when the schema is compiled, so the values array of a `literals` added to in
   between is one set to `is` and another to the guard. Nothing writes to a
   schema after it is made, and a `def` written to is not guarded.
 - **The depth at which an input runs the stack out.** Compiled code can
