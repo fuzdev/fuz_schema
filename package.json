@@ -1,6 +1,6 @@
 {
   "name": "@fuzdev/fuz_schema",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "description": "performance-focused schema library for JS",
   "glyph": "🦴",
   "logo": "logo.svg",
