@@ -3,7 +3,7 @@ import{$ as e,N as t,_t as n,dt as r,et as i,ft as a,gt as o,j as s,nt as c}from
 const User = s.object({
 	name: s.pipe(s.string, s.min_length(1)),
 	age: s.optional(s.number),
-	role: s.with_default(s.one_of(['user', 'admin']), 'user')
+	role: s.with_default(s.literals(['user', 'admin']), 'user')
 });
 type User = s.Infer<typeof User>;
 type UserInput = s.InferInput<typeof User>; // what a parse takes: \`role\` may be left out

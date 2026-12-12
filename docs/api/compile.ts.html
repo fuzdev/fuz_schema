@@ -23,14 +23,14 @@
 		<link href="/_app/immutable/chunks/BW06A9fn.js" rel="modulepreload">
 		<link href="/_app/immutable/chunks/hWJyV7ZK.js" rel="modulepreload">
 		<link href="/_app/immutable/chunks/DqasPxD7.js" rel="modulepreload">
-		<link href="/_app/immutable/entry/app.Bwqwy6kj.js" rel="modulepreload">
-		<link href="/_app/immutable/nodes/0.CB2-k54b.js" rel="modulepreload">
+		<link href="/_app/immutable/entry/app.DN6TFvDf.js" rel="modulepreload">
+		<link href="/_app/immutable/nodes/0.CtUPz3d_.js" rel="modulepreload">
 		<link href="/_app/immutable/chunks/CLv1sTJl.js" rel="modulepreload">
 		<link href="/_app/immutable/chunks/CQZsFS-x.js" rel="modulepreload">
 		<link href="/_app/immutable/chunks/BtS5Xz6R.js" rel="modulepreload">
 		<link href="/_app/immutable/chunks/Cs8us9i6.js" rel="modulepreload">
-		<link href="/_app/immutable/chunks/ChpX1_k6.js" rel="modulepreload">
-		<link href="/_app/immutable/nodes/2.BNjF-229.js" rel="modulepreload">
+		<link href="/_app/immutable/chunks/C6gTQNpp.js" rel="modulepreload">
+		<link href="/_app/immutable/nodes/2.LF86SZWa.js" rel="modulepreload">
 		<link href="/_app/immutable/chunks/CNscurbW.js" rel="modulepreload">
 		<link href="/_app/immutable/chunks/D1RqB8ay.js" rel="modulepreload">
 		<link href="/_app/immutable/chunks/CMLJYHjj.js" rel="modulepreload">
@@ -45,7 +45,7 @@
 		<link href="/_app/immutable/chunks/BM6SOCKs.js" rel="modulepreload">
 		<link href="/_app/immutable/chunks/CVEMgd3N.js" rel="modulepreload">
 		<link href="/_app/immutable/chunks/BUXEHJBi.js" rel="modulepreload">
-		<link href="/_app/immutable/chunks/JOSA4ttF.js" rel="modulepreload">
+		<link href="/_app/immutable/chunks/DDCKZhyc.js" rel="modulepreload">
 		<link href="/_app/immutable/chunks/ToQwdiGe.js" rel="modulepreload">
 		<link href="/_app/immutable/chunks/CmP-H4xF.js" rel="modulepreload">
 		<link href="/_app/immutable/nodes/7.CbAImQNv.js" rel="modulepreload">
@@ -133,7 +133,7 @@ one key, with a value of its own in each of those options, comes before
 every entry that reaches a cycle. It is the rule by which the Rust crate
 keeps a union's verdicts, asked of a union that is on a cycle. What to
 write instead: a <!--]--><!--[3--><!--[0--><!--[--><!--[1--><!--[0--><a class="declaration-link chip" href="/docs/api/schema.ts#memo_union"><!--[0--><!--[-1-->memo_union<!--]--><!----><!--]--></a><!--]--><!--]--><!--]--><!--]--><!--]--><!--[2-->, or where each option is an object schema,
-a <!--]--><!--[3--><!--[0--><!--[--><!--[1--><!--[0--><a class="declaration-link chip" href="/docs/api/schema.ts#variant"><!--[0--><!--[-1-->variant<!--]--><!----><!--]--></a><!--]--><!--]--><!--]--><!--]--><!--]--><!--[2--> or those <!--]--><!--[3--><!--[0--><!--[--><!--[1--><!--[0--><a class="declaration-link chip" href="/docs/api/schema.ts#literal"><!--[0--><!--[-1-->literal<!--]--><!----><!--]--></a><!--]--><!--]--><!--]--><!--]--><!--]--><!--[2--> entries first.<!--]--><!--]--><!----></li><!--]--><!--[10--><li><!--[--><!--[2-->a <!--]--><!--[3--><!--[0--><!--[--><!--[1--><!--[0--><a class="declaration-link chip" href="/docs/api/schema.ts#pipe"><!--[0--><!--[-1-->pipe<!--]--><!----><!--]--></a><!--]--><!--]--><!--]--><!--]--><!--]--><!--[2--> on a cycle, two or more steps of which reach a cycle. What to
+a <!--]--><!--[3--><!--[0--><!--[--><!--[1--><!--[0--><a class="declaration-link chip" href="/docs/api/schema.ts#tagged_union"><!--[0--><!--[-1-->tagged_union<!--]--><!----><!--]--></a><!--]--><!--]--><!--]--><!--]--><!--]--><!--[2--> or those <!--]--><!--[3--><!--[0--><!--[--><!--[1--><!--[0--><a class="declaration-link chip" href="/docs/api/schema.ts#literal"><!--[0--><!--[-1-->literal<!--]--><!----><!--]--></a><!--]--><!--]--><!--]--><!--]--><!--]--><!--[2--> entries first.<!--]--><!--]--><!----></li><!--]--><!--[10--><li><!--[--><!--[2-->a <!--]--><!--[3--><!--[0--><!--[--><!--[1--><!--[0--><a class="declaration-link chip" href="/docs/api/schema.ts#pipe"><!--[0--><!--[-1-->pipe<!--]--><!----><!--]--></a><!--]--><!--]--><!--]--><!--]--><!--]--><!--[2--> on a cycle, two or more steps of which reach a cycle. What to
 write instead: the <!--]--><!--[3--><!--[0--><!--[--><!--[1--><!--[0--><a class="declaration-link chip" href="/docs/api/schema.ts#pipe"><!--[0--><!--[-1-->pipe<!--]--><!----><!--]--></a><!--]--><!--]--><!--]--><!--]--><!--]--><!--[2--> as the one option of a <!--]--><!--[3--><!--[0--><!--[--><!--[1--><!--[0--><a class="declaration-link chip" href="/docs/api/schema.ts#memo_union"><!--[0--><!--[-1-->memo_union<!--]--><!----><!--]--></a><!--]--><!--]--><!--]--><!--]--><!--]--><!--[2-->.<!--]--><!--]--><!----></li><!--]--><!--]--><!----></ul><!--]--><!--]--><!--[8--><p><!--[--><!--[2-->A cycle is one only a <!--]--><!--[3--><!--[0--><!--[--><!--[1--><!--[0--><a class="declaration-link chip" href="/docs/api/schema.ts#lazy"><!--[0--><!--[-1-->lazy<!--]--><!----><!--]--></a><!--]--><!--]--><!--]--><!--]--><!--]--><!--[2--> closes, and one a <!--]--><!--[3--><!--[0--><!--[--><!--[1--><!--[0--><a class="declaration-link chip" href="/docs/api/schema.ts#memo_union"><!--[0--><!--[-1-->memo_union<!--]--><!----><!--]--></a><!--]--><!--]--><!--]--><!--]--><!--]--><!--[2--> is on is none,
 as it is asked of a value once and then read back. So a <!--]--><!--[3--><!--[0--><!--[--><!--[1--><!--[0--><a class="declaration-link chip" href="/docs/api/schema.ts#memo_union"><!--[0--><!--[-1-->memo_union<!--]--><!----><!--]--></a><!--]--><!--]--><!--]--><!--]--><!--]--><!--[2-->, which
 <!--]--><!--[3--><!--[0--><!--[--><!--[1--><!--[0--><a class="declaration-link chip" href="/docs/api/schema.ts#is_memo_union"><!--[0--><!--[-1-->is_memo_union<!--]--><!----><!--]--></a><!--]--><!--]--><!--]--><!--]--><!--]--><!--[2--> tells, is never refused, and compiled code keeps its
@@ -215,16 +215,16 @@ library, and a subtree <!--]--><!--[3--><!--[0--><!--[--><!--[1--><!--[0--><a cl
 			
 			<script>
 				{
-					__sveltekit_1pdkxdf = {
+					__sveltekit_cf809v = {
 						base: "",
-						version: "075a335f9b91f1293a0e42c9ff713c6fdda35b45"
+						version: "995324012588a0927d090b180261d3ad4b754c96"
 					};
 
 					const element = document.currentScript.parentElement;
 
 					import("/_app/immutable/entry/start.DQ_GUAMx.js").then(async (kit) => {
-						kit.init(__sveltekit_1pdkxdf);
-						const app = await import("/_app/immutable/entry/app.Bwqwy6kj.js");
+						kit.init(__sveltekit_cf809v);
+						const app = await import("/_app/immutable/entry/app.DN6TFvDf.js");
 						kit.start(app, element, {
 							node_ids: [0, 2, 7],
 							data: [{type:"data",data:{benchmarks_source:"published"},uses:{}},null,null],

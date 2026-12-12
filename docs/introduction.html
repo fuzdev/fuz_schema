@@ -23,14 +23,14 @@
 		<link href="/_app/immutable/chunks/BW06A9fn.js" rel="modulepreload">
 		<link href="/_app/immutable/chunks/hWJyV7ZK.js" rel="modulepreload">
 		<link href="/_app/immutable/chunks/DqasPxD7.js" rel="modulepreload">
-		<link href="/_app/immutable/entry/app.Bwqwy6kj.js" rel="modulepreload">
-		<link href="/_app/immutable/nodes/0.CB2-k54b.js" rel="modulepreload">
+		<link href="/_app/immutable/entry/app.DN6TFvDf.js" rel="modulepreload">
+		<link href="/_app/immutable/nodes/0.CtUPz3d_.js" rel="modulepreload">
 		<link href="/_app/immutable/chunks/CLv1sTJl.js" rel="modulepreload">
 		<link href="/_app/immutable/chunks/CQZsFS-x.js" rel="modulepreload">
 		<link href="/_app/immutable/chunks/BtS5Xz6R.js" rel="modulepreload">
 		<link href="/_app/immutable/chunks/Cs8us9i6.js" rel="modulepreload">
-		<link href="/_app/immutable/chunks/ChpX1_k6.js" rel="modulepreload">
-		<link href="/_app/immutable/nodes/2.BNjF-229.js" rel="modulepreload">
+		<link href="/_app/immutable/chunks/C6gTQNpp.js" rel="modulepreload">
+		<link href="/_app/immutable/nodes/2.LF86SZWa.js" rel="modulepreload">
 		<link href="/_app/immutable/chunks/CNscurbW.js" rel="modulepreload">
 		<link href="/_app/immutable/chunks/D1RqB8ay.js" rel="modulepreload">
 		<link href="/_app/immutable/chunks/CMLJYHjj.js" rel="modulepreload">
@@ -45,10 +45,10 @@
 		<link href="/_app/immutable/chunks/BM6SOCKs.js" rel="modulepreload">
 		<link href="/_app/immutable/chunks/CVEMgd3N.js" rel="modulepreload">
 		<link href="/_app/immutable/chunks/BUXEHJBi.js" rel="modulepreload">
-		<link href="/_app/immutable/chunks/JOSA4ttF.js" rel="modulepreload">
+		<link href="/_app/immutable/chunks/DDCKZhyc.js" rel="modulepreload">
 		<link href="/_app/immutable/chunks/ToQwdiGe.js" rel="modulepreload">
 		<link href="/_app/immutable/chunks/CmP-H4xF.js" rel="modulepreload">
-		<link href="/_app/immutable/nodes/9.BEhPw6Pf.js" rel="modulepreload">
+		<link href="/_app/immutable/nodes/9.Cst22oL5.js" rel="modulepreload">
 		<!--12qhfyh--><!----><!--4fa0a9--><!--[-1--><!--]--><!----><!--1p7q6x9--><!--[0--><style media="(max-width: 800px)">
 			@layer fuz_ui.app_shell_base, fuz_ui.app_shell_narrow;
 			@layer fuz_ui.app_shell_narrow {
@@ -111,7 +111,7 @@
 <span class="token_keyword">const</span> <span class="token_capitalized_identifier token_class_name">User</span> <span class="token_operator">=</span> s<span class="token_punctuation">.</span><span class="token_function">object</span><span class="token_punctuation">({</span>
 	name<span class="token_operator">:</span> s<span class="token_punctuation">.</span><span class="token_function">pipe</span><span class="token_punctuation">(</span>s<span class="token_punctuation">.</span>string<span class="token_punctuation">,</span> s<span class="token_punctuation">.</span><span class="token_function">min_length</span><span class="token_punctuation">(</span><span class="token_number">1</span><span class="token_punctuation">)),</span>
 	age<span class="token_operator">:</span> s<span class="token_punctuation">.</span><span class="token_function">optional</span><span class="token_punctuation">(</span>s<span class="token_punctuation">.</span>number<span class="token_punctuation">),</span>
-	role<span class="token_operator">:</span> s<span class="token_punctuation">.</span><span class="token_function">with_default</span><span class="token_punctuation">(</span>s<span class="token_punctuation">.</span><span class="token_function">one_of</span><span class="token_punctuation">([</span><span class="token_string">'user'</span><span class="token_punctuation">,</span> <span class="token_string">'admin'</span><span class="token_punctuation">]),</span> <span class="token_string">'user'</span><span class="token_punctuation">)</span>
+	role<span class="token_operator">:</span> s<span class="token_punctuation">.</span><span class="token_function">with_default</span><span class="token_punctuation">(</span>s<span class="token_punctuation">.</span><span class="token_function">literals</span><span class="token_punctuation">([</span><span class="token_string">'user'</span><span class="token_punctuation">,</span> <span class="token_string">'admin'</span><span class="token_punctuation">]),</span> <span class="token_string">'user'</span><span class="token_punctuation">)</span>
 <span class="token_punctuation">});</span>
 <span class="token_keyword">type</span> <span class="token_class_name">User</span> <span class="token_operator">=</span> s<span class="token_punctuation">.</span><span class="token_type_name token_class_name">Infer</span><span class="token_operator">&lt;</span><span class="token_keyword">typeof</span> <span class="token_type_name token_class_name">User</span><span class="token_operator">></span><span class="token_punctuation">;</span>
 <span class="token_keyword">type</span> <span class="token_class_name">UserInput</span> <span class="token_operator">=</span> s<span class="token_punctuation">.</span><span class="token_type_name token_class_name">InferInput</span><span class="token_operator">&lt;</span><span class="token_keyword">typeof</span> <span class="token_type_name token_class_name">User</span><span class="token_operator">></span><span class="token_punctuation">;</span> <span class="token_comment">// what a parse takes: `role` may be left out</span>
@@ -122,16 +122,16 @@
 			
 			<script>
 				{
-					__sveltekit_1pdkxdf = {
+					__sveltekit_cf809v = {
 						base: "",
-						version: "075a335f9b91f1293a0e42c9ff713c6fdda35b45"
+						version: "995324012588a0927d090b180261d3ad4b754c96"
 					};
 
 					const element = document.currentScript.parentElement;
 
 					import("/_app/immutable/entry/start.DQ_GUAMx.js").then(async (kit) => {
-						kit.init(__sveltekit_1pdkxdf);
-						const app = await import("/_app/immutable/entry/app.Bwqwy6kj.js");
+						kit.init(__sveltekit_cf809v);
+						const app = await import("/_app/immutable/entry/app.DN6TFvDf.js");
 						kit.start(app, element, {
 							node_ids: [0, 2, 9],
 							data: [{type:"data",data:{benchmarks_source:"published"},uses:{}},null,null],
