@@ -30,7 +30,7 @@ Reading the figures:
 The parts, by what they change:
 
 - Issues: [Issue paths](#issue-paths), [The issue cap](#the-issue-cap), [When issues are built](#when-issues-are-built), [The unknown-key text](#the-unknown-key-text)
-- Object schemas: [Object loops](#object-loops), [Dropping keys](#dropping-keys), [The copy's second read](#the-copys-second-read), [`record`](#record), [Object operations](#object-operations), [`variant`](#variant)
+- Object schemas: [Object loops](#object-loops), [Dropping keys](#dropping-keys), [The copy's second read](#the-copys-second-read), [`record`](#record), [Object operations](#object-operations), [`tagged_union`](#tagged_union)
 - Missing keys: [Passing the object and the key on](#passing-the-object-and-the-key-on), [Writing a missing key](#writing-a-missing-key)
 - Recursion: [`lazy`](#lazy), [A recursive `union`](#a-recursive-union)
 - Primitives and formats: [`number`](#number), [The format tests](#the-format-tests), [`to_integer`](#to_integer)
@@ -679,7 +679,7 @@ reads as though the object were an array.
 - **Gave**: `props: expected no unknown keys, received key`, and −5 gzip on
   the core.
 - **Cost**: +25 gzip on the `type_json` scenario and +28 on `app`, the
-  scenarios with a `variant`. `get_issue_value` can no longer find the value
+  scenarios with a `tagged_union`. `get_issue_value` can no longer find the value
   of such an issue, and `received` would stop being the type of the value.
 - **Why**: it breaks what `received` means.
 - **Reopens**: nothing that keeps `received` the value's type.
@@ -756,24 +756,24 @@ a base of three entries, 741 gzip:
   schemas, or generic extenders throughout. Each is added on demand.
 - **Measured**: before v0.5.1.
 
-## `variant`
+## `tagged_union`
 
 ### The discriminator run once
 
-`variant` telling the option it calls that its discriminator has matched, so
+`tagged_union` telling the option it calls that its discriminator has matched, so
 the option's loop skips that entry, by a module variable the object schemas
 read and clear.
 
-- **Gave**: one entry fewer run on each input a `variant` takes.
+- **Gave**: one entry fewer run on each input a `tagged_union` takes.
 - **Cost**: module state that every object schema reads, in every parse:
   +38 gzip on the core and +58 over all the scenarios together, and the
   realistic valid path 3.8% slower in the matrix and 5.7% alone. And a
   discriminator of `literal(undefined)` no longer needed its key: skipped,
   it took an input without it, which both Zod and Valibot refuse.
 - **Why**: slower on the valid path, and every object schema pays for a
-  `variant`.
+  `tagged_union`.
 - **Reopens**: a way to skip the entry that the object schemas don't read
-  outside a `variant`, and that keeps a skipped discriminator's missing key
+  outside a `tagged_union`, and that keeps a skipped discriminator's missing key
   refused.
 - **Measured**: before v0.2.0.
 
@@ -836,7 +836,7 @@ its input, and starts only when an object comes back.
   under a recursive union runs fewer times than it does without the memo,
   which is a difference in behavior to declare.
 - **Why**: the bytes land on every `lazy`, and the time on recursion that
-  doesn't need it, where `variant` or the cheap entries first in each option
+  doesn't need it, where `tagged_union` or the cheap entries first in each option
   are the way out of the curve.
 - **Reopens**: nothing in the core. A form whose bytes land only on schemas
   that recurse through a union is `memo_union`, whose memo is kept by the
@@ -871,7 +871,7 @@ Its forms, graded as a fix of security:
   `WeakMap`.
 - **Why**: every form slowed a realistic valid case past its floor, against
   [rule 6](grading.md#rules), so the ways out stay opt-in: `memo_union`, and
-  `variant`.
+  `tagged_union`.
 - **Reopens**: an engine or a design that removes the cost on each outermost
   entry, or a consumer with recursive hostile input.
 - **Measured**: before v0.5.0.
@@ -886,14 +886,14 @@ union's option is ruled out before it walks.
 - **Reopens**: nothing known.
 - **Measured**: before v0.2.0.
 
-### `variant`'s dispatch inside `union`
+### `tagged_union`'s dispatch inside `union`
 
 A `union` that finds, when it is made, a `literal` entry its object options
-share, and dispatches on it as `variant` does.
+share, and dispatches on it as `tagged_union` does.
 
 - **Cost**: `union` alone +177 gzip and last in +146, the `union` scenario
   +183, just under the backstop.
-- **Why**: bytes on every union, for what `variant` already does as an
+- **Why**: bytes on every union, for what `tagged_union` already does as an
   export of its own.
 - **Reopens**: nothing known.
 - **Measured**: before v0.2.0.
@@ -939,12 +939,12 @@ key, and the retry over `options.slice(0, i)`.
   only a bundle with `union` pays. Without the shared body the least found
   was 953, still over, and only with two changes in behavior: naming an option `object` by
   `kind.includes('object')`, which changes the `expected` text of a `record`
-  or `variant` option, and trying every earlier option again, not only those
+  or `tagged_union` option, and trying every earlier option again, not only those
   that take the key. Nor can the two closures be written to minify to the
   same names: locals are named by slot after the parameters, and default
   parameters break the forwarding of `lazy` and `message`. The scenario is
   under the backstop, by a union naming its object options by one test of the
-  kind, which keeps a `record` and a `variant` as `object`.
+  kind, which keeps a `record` and a `tagged_union` as `object`.
 - **Reopens**: a form that keeps the two closures and finds the bytes
   elsewhere.
 - **Measured**: before v0.5.1.
@@ -1044,7 +1044,7 @@ needs its key, as `unknown` does.
 - **Cost**: slower on valid input for every literal.
 - **Why**: every literal's valid path, for one literal. Two closures chosen
   when the literal is made were taken: only `literal(undefined)` has the
-  four parameters, and so for `one_of`. That is +45 gzip on all the scenarios
+  four parameters, and so for `literals`. That is +45 gzip on all the scenarios
   together and none on the core. See [design.md](design.md#missing-keys).
 - **Reopens**: nothing known.
 - **Measured**: before v0.2.0.
@@ -1069,7 +1069,7 @@ at each.
 ### A shared wrapper for the schemas that need a key
 
 One function that takes a `run` of two parameters and returns one of four
-that looks for the key first, for `literal` and `one_of`, in place of a
+that looks for the key first, for `literal` and `literals`, in place of a
 second closure in each.
 
 - **Cost**: +65 gzip on all the scenarios together where the two closures are
@@ -1306,7 +1306,7 @@ A module-level context reset by each parse, in place of a new object.
 ### A tighter fold of a `pipe`'s types
 
 Each step's input folded as its output is, so
-`pipe(one_of([1, 2]), integer, transform((v) => v))` outputs `1 | 2`.
+`pipe(literals([1, 2]), integer, transform((v) => v))` outputs `1 | 2`.
 
 - **Cost**: +108 type instantiations, and
   `pipe(brand(string, 'B'), min_length(1), string)` refused.
@@ -1365,7 +1365,7 @@ no index signature.
 - **Cost**: the plain form breaks the declarations a consumer emits for its
   generic helpers over the library, which then don't compile where they are
   read, and takes `object([string])`, an array of schemas. With a guard
-  against an array and a constraint of `variant`'s options in kind the tests
+  against an array and a constraint of `tagged_union`'s options in kind the tests
   pass, at about 0.4% more type instantiations, a figure from the run that
   built it, not measured again, and the restriction still
   holds at `SchemaNode` and at every consumer helper constrained by

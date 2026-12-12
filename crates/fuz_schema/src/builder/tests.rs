@@ -29,7 +29,7 @@ fn non_finite_numbers_are_refused() {
             )
         );
         assert_eq!(
-            refusal(|b| b.one_of([1.0, number])),
+            refusal(|b| b.literals([1.0, number])),
             (
                 SchemaBuildErrorKind::NonFiniteNumber,
                 "/schema/def/1".to_owned()
@@ -69,10 +69,10 @@ fn prototype_keys_are_refused() {
             );
             assert_eq!(path, format!("/schema/def/def/{key}"));
         }
-        // a `variant` with no option reads its key off the input all the same
+        // a `tagged_union` with no option reads its key off the input all the same
         let (error, path) = refusal(|b| {
-            let variant = b.variant(key, []);
-            b.array(variant)
+            let tagged_union = b.tagged_union(key, []);
+            b.array(tagged_union)
         });
         assert_eq!(
             error,
@@ -83,7 +83,7 @@ fn prototype_keys_are_refused() {
         let (error, path) = refusal(|b| {
             let literal = b.literal("a");
             let option = b.object([(key, literal)]);
-            b.variant(key, [option])
+            b.tagged_union(key, [option])
         });
         assert_eq!(
             error,
@@ -291,10 +291,10 @@ fn variants_are_checked() {
             let a = b.literal("a");
             let object = b.object([("k", a)]);
             let string = b.string();
-            b.variant("k", [object, string])
+            b.tagged_union("k", [object, string])
         }),
         (
-            SchemaBuildErrorKind::VariantOption {
+            SchemaBuildErrorKind::TaggedUnionOption {
                 kind: SchemaKind::String
             },
             "/schema/def/options/1".to_owned()
@@ -320,16 +320,16 @@ fn variants_are_checked() {
         assert_eq!(
             refusal(|b| {
                 let option = build(b);
-                b.variant("k", [option])
+                b.tagged_union("k", [option])
             }),
             (
-                SchemaBuildErrorKind::VariantDiscriminator { key: "k".into() },
+                SchemaBuildErrorKind::TaggedUnionDiscriminator { key: "k".into() },
                 "/schema/def/options/0".to_owned()
             )
         );
     }
     // no options never matches, and is not refused
-    built(|b| b.variant("k", []));
+    built(|b| b.tagged_union("k", []));
 }
 
 #[test]
@@ -458,7 +458,7 @@ fn recursion_through_a_container_is_guarded() {
         |b, lazy| {
             let tag = b.literal("t");
             let option = b.strip_object([("tag", tag), ("next", lazy)]);
-            b.variant("tag", [option])
+            b.tagged_union("tag", [option])
         },
     ];
     for guard in guards {
@@ -727,7 +727,7 @@ fn pointer_tokens_escape_their_two_characters() {
 }
 
 #[test]
-fn a_variant_value_given_twice_has_its_first_place_and_its_last_option() {
+fn a_tagged_union_value_given_twice_has_its_first_place_and_its_last_option() {
     // "a", 1, "b", "a", 0, -0, 1, "a": a `0` and a `-0` are one value
     let values: [SchemaLiteral; 8] = [
         "a".into(),
@@ -745,10 +745,10 @@ fn a_variant_value_given_twice_has_its_first_place_and_its_last_option() {
             let literal = b.literal(value);
             options.push(b.object([("k", literal)]));
         }
-        b.variant("k", options.clone())
+        b.tagged_union("k", options.clone())
     });
-    let SchemaNode::Variant(def) = schema.at(schema.root) else {
-        panic!("no variant");
+    let SchemaNode::TaggedUnion(def) = schema.at(schema.root) else {
+        panic!("no tagged_union");
     };
     let rows: Vec<(&SchemaLiteral, NodeId)> = def
         .table
@@ -773,13 +773,13 @@ fn comparisons(text: &str) -> usize {
     COMPARISONS.get()
 }
 
-/// A variant of `count` options, a value each.
-fn wide_variant(count: usize) -> String {
+/// A tagged union of `count` options, a value each.
+fn wide_tagged_union(count: usize) -> String {
     let options: Vec<String> = (0..count)
         .map(|i| format!(r#"{{"kind":"object","def":{{"k":{{"kind":"literal","def":"v{i}"}}}}}}"#))
         .collect();
     format!(
-        r#"{{"schema":{{"kind":"variant","def":{{"key":"k","options":[{}]}}}}}}"#,
+        r#"{{"schema":{{"kind":"tagged_union","def":{{"key":"k","options":[{}]}}}}}}"#,
         options.join(",")
     )
 }
@@ -841,7 +841,7 @@ fn many_options(count: usize) -> String {
 #[test]
 fn a_build_compares_in_the_order_of_what_it_is_given() {
     let documents: [fn(usize) -> String; 4] = [
-        wide_variant,
+        wide_tagged_union,
         |count| wide_options(count, false),
         |count| wide_options(count, true),
         many_options,
@@ -910,17 +910,17 @@ fn the_unions_whose_verdicts_are_kept_are_those_a_compile_refuses() {
     assert!(kept_count > 0 && kept_count < rows.len());
 }
 
-/// The `variant_wide` fixture group is of a table read through its sorted
+/// The `tagged_union_wide` fixture group is of a table read through its sorted
 /// index: more values than are searched in order.
 #[test]
-fn the_wide_variant_fixture_is_past_the_linear_search() {
+fn the_wide_tagged_union_fixture_is_past_the_linear_search() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../src/test/fixtures/json/variant_wide/expected.json");
+        .join("../../src/test/fixtures/json/tagged_union_wide/expected.json");
     let expected: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
     let schema = Schema::from_json(&expected["schema"].to_string()).unwrap();
-    let SchemaNode::Variant(def) = schema.at(schema.root) else {
-        panic!("no variant");
+    let SchemaNode::TaggedUnion(def) = schema.at(schema.root) else {
+        panic!("no tagged_union");
     };
     assert!(def.table.len() > json::LINEAR_MAX);
 }

@@ -43,7 +43,7 @@ interface Expected {
 	unknown: [unknown, unknown];
 	literal: ['a', 'a'];
 	void: [void, void];
-	one_of: ['a' | 'b', 'a' | 'b'];
+	literals: ['a' | 'b', 'a' | 'b'];
 	optional: [string | undefined, string | undefined];
 	nullable: [string | null, string | null];
 	with_default: [string, string | undefined];
@@ -64,7 +64,7 @@ interface Expected {
 	array: [Array<string>, Array<string>];
 	union: [string | number, string | number];
 	memo_union: [string | number, string | number];
-	variant: [{ k: 'a' }, { k: 'a' }];
+	tagged_union: [{ k: 'a' }, { k: 'a' }];
 	pipe: [string, string];
 	pipe_check: [string, string];
 	pipe_steps: [string, string];
@@ -160,7 +160,7 @@ describe('inference by position', () => {
 			s.string
 		]);
 		expectTypeOf<s.Infer<typeof _Option>>().toEqualTypeOf<number | string>();
-		const _Variant = s.variant('k', [
+		const _TaggedUnion = s.tagged_union('k', [
 			s.object({
 				k: s.literal('a'),
 				n: s.pipe(
@@ -169,7 +169,7 @@ describe('inference by position', () => {
 				)
 			})
 		]);
-		expectTypeOf<s.Infer<typeof _Variant>>().toEqualTypeOf<{ k: 'a'; n: number }>();
+		expectTypeOf<s.Infer<typeof _TaggedUnion>>().toEqualTypeOf<{ k: 'a'; n: number }>();
 		// so a typo in the function is an error
 		s.object({
 			name: s.pipe(
@@ -194,7 +194,7 @@ describe('inference by position', () => {
 				{}
 			)
 		});
-		s.variant('k', [
+		s.tagged_union('k', [
 			// @ts-expect-error `v` is `unknown`
 			s.object({ k: s.literal('a'), a: s.check((v) => v.foo) })
 		]);
@@ -276,7 +276,7 @@ describe('inference by position', () => {
 			unknown: s.unknown,
 			literal: s.literal('a'),
 			void: s.void,
-			one_of: s.one_of(['a', 'b']),
+			literals: s.literals(['a', 'b']),
 			optional: s.optional(s.string),
 			nullable: s.nullable(s.string),
 			with_default: s.with_default(s.string, 'x'),
@@ -290,11 +290,11 @@ describe('inference by position', () => {
 			loose_object: s.loose_object({ a: s.string }),
 			object_with_rest: s.object_with_rest({ a: s.string }, s.number),
 			record: s.record(s.number),
-			keyed_record: s.keyed_record(s.one_of(['a', 'b']), s.number),
+			keyed_record: s.keyed_record(s.literals(['a', 'b']), s.number),
 			array: s.array(s.string),
 			union: s.union([s.string, s.number]),
 			memo_union: s.memo_union([s.string, s.number]),
-			variant: s.variant('k', [s.object({ k: s.literal('a') })]),
+			tagged_union: s.tagged_union('k', [s.object({ k: s.literal('a') })]),
 			pipe: s.pipe(s.string, s.min_length(1)),
 			pipe_check: s.pipe(
 				s.string,
@@ -338,7 +338,7 @@ describe('inference by position', () => {
 			unknown: s.unknown,
 			literal: s.literal('a'),
 			void: s.void,
-			one_of: s.one_of(['a', 'b']),
+			literals: s.literals(['a', 'b']),
 			optional: s.optional(s.string),
 			nullable: s.nullable(s.string),
 			with_default: s.with_default(s.string, 'x'),
@@ -352,11 +352,11 @@ describe('inference by position', () => {
 			loose_object: s.loose_object({ a: s.string }),
 			object_with_rest: s.object_with_rest({ a: s.string }, s.number),
 			record: s.record(s.number),
-			keyed_record: s.keyed_record(s.one_of(['a', 'b']), s.number),
+			keyed_record: s.keyed_record(s.literals(['a', 'b']), s.number),
 			array: s.array(s.string),
 			union: s.union([s.string, s.number]),
 			memo_union: s.memo_union([s.string, s.number]),
-			variant: s.variant('k', [s.object({ k: s.literal('a') })]),
+			tagged_union: s.tagged_union('k', [s.object({ k: s.literal('a') })]),
 			pipe: s.pipe(s.string, s.min_length(1)),
 			pipe_check: s.pipe(
 				s.string,
@@ -403,7 +403,7 @@ describe('inference by position', () => {
 			unknown: s.unknown,
 			literal: s.literal('a'),
 			void: s.void,
-			one_of: s.one_of(['a', 'b']),
+			literals: s.literals(['a', 'b']),
 			optional: s.optional(s.string),
 			nullable: s.nullable(s.string),
 			with_default: s.with_default(s.string, 'x'),
@@ -417,11 +417,11 @@ describe('inference by position', () => {
 			loose_object: s.loose_object({ a: s.string }),
 			object_with_rest: s.object_with_rest({ a: s.string }, s.number),
 			record: s.record(s.number),
-			keyed_record: s.keyed_record(s.one_of(['a', 'b']), s.number),
+			keyed_record: s.keyed_record(s.literals(['a', 'b']), s.number),
 			array: s.array(s.string),
 			union: s.union([s.string, s.number]),
 			memo_union: s.memo_union([s.string, s.number]),
-			variant: s.variant('k', [s.object({ k: s.literal('a') })]),
+			tagged_union: s.tagged_union('k', [s.object({ k: s.literal('a') })]),
 			pipe: s.pipe(s.string, s.min_length(1)),
 			pipe_check: s.pipe(
 				s.string,
@@ -465,7 +465,7 @@ describe('inference by position', () => {
 			unknown: s.unknown,
 			literal: s.literal('a'),
 			void: s.void,
-			one_of: s.one_of(['a', 'b']),
+			literals: s.literals(['a', 'b']),
 			optional: s.optional(s.string),
 			nullable: s.nullable(s.string),
 			with_default: s.with_default(s.string, 'x'),
@@ -479,11 +479,11 @@ describe('inference by position', () => {
 			loose_object: s.loose_object({ a: s.string }),
 			object_with_rest: s.object_with_rest({ a: s.string }, s.number),
 			record: s.record(s.number),
-			keyed_record: s.keyed_record(s.one_of(['a', 'b']), s.number),
+			keyed_record: s.keyed_record(s.literals(['a', 'b']), s.number),
 			array: s.array(s.string),
 			union: s.union([s.string, s.number]),
 			memo_union: s.memo_union([s.string, s.number]),
-			variant: s.variant('k', [s.object({ k: s.literal('a') })]),
+			tagged_union: s.tagged_union('k', [s.object({ k: s.literal('a') })]),
 			pipe: s.pipe(s.string, s.min_length(1)),
 			pipe_check: s.pipe(
 				s.string,
@@ -528,7 +528,7 @@ describe('inference by position', () => {
 				unknown: s.unknown,
 				literal: s.literal('a'),
 				void: s.void,
-				one_of: s.one_of(['a', 'b']),
+				literals: s.literals(['a', 'b']),
 				optional: s.optional(s.string),
 				nullable: s.nullable(s.string),
 				with_default: s.with_default(s.string, 'x'),
@@ -542,11 +542,11 @@ describe('inference by position', () => {
 				loose_object: s.loose_object({ a: s.string }),
 				object_with_rest: s.object_with_rest({ a: s.string }, s.number),
 				record: s.record(s.number),
-				keyed_record: s.keyed_record(s.one_of(['a', 'b']), s.number),
+				keyed_record: s.keyed_record(s.literals(['a', 'b']), s.number),
 				array: s.array(s.string),
 				union: s.union([s.string, s.number]),
 				memo_union: s.memo_union([s.string, s.number]),
-				variant: s.variant('k', [s.object({ k: s.literal('a') })]),
+				tagged_union: s.tagged_union('k', [s.object({ k: s.literal('a') })]),
 				pipe: s.pipe(s.string, s.min_length(1)),
 				pipe_check: s.pipe(
 					s.string,
@@ -592,7 +592,7 @@ describe('inference by position', () => {
 			unknown: s.object_with_rest({}, s.unknown),
 			literal: s.object_with_rest({}, s.literal('a')),
 			void: s.object_with_rest({}, s.void),
-			one_of: s.object_with_rest({}, s.one_of(['a', 'b'])),
+			literals: s.object_with_rest({}, s.literals(['a', 'b'])),
 			optional: s.object_with_rest({}, s.optional(s.string)),
 			nullable: s.object_with_rest({}, s.nullable(s.string)),
 			with_default: s.object_with_rest({}, s.with_default(s.string, 'x')),
@@ -612,11 +612,11 @@ describe('inference by position', () => {
 			loose_object: s.object_with_rest({}, s.loose_object({ a: s.string })),
 			object_with_rest: s.object_with_rest({}, s.object_with_rest({ a: s.string }, s.number)),
 			record: s.object_with_rest({}, s.record(s.number)),
-			keyed_record: s.object_with_rest({}, s.keyed_record(s.one_of(['a', 'b']), s.number)),
+			keyed_record: s.object_with_rest({}, s.keyed_record(s.literals(['a', 'b']), s.number)),
 			array: s.object_with_rest({}, s.array(s.string)),
 			union: s.object_with_rest({}, s.union([s.string, s.number])),
 			memo_union: s.object_with_rest({}, s.memo_union([s.string, s.number])),
-			variant: s.object_with_rest({}, s.variant('k', [s.object({ k: s.literal('a') })])),
+			tagged_union: s.object_with_rest({}, s.tagged_union('k', [s.object({ k: s.literal('a') })])),
 			pipe: s.object_with_rest({}, s.pipe(s.string, s.min_length(1))),
 			pipe_check: s.object_with_rest(
 				{},
@@ -684,7 +684,7 @@ describe('inference by position', () => {
 			unknown: s.union([s.unknown]),
 			literal: s.union([s.literal('a')]),
 			void: s.union([s.void]),
-			one_of: s.union([s.one_of(['a', 'b'])]),
+			literals: s.union([s.literals(['a', 'b'])]),
 			optional: s.union([s.optional(s.string)]),
 			nullable: s.union([s.nullable(s.string)]),
 			with_default: s.union([s.with_default(s.string, 'x')]),
@@ -698,11 +698,11 @@ describe('inference by position', () => {
 			loose_object: s.union([s.loose_object({ a: s.string })]),
 			object_with_rest: s.union([s.object_with_rest({ a: s.string }, s.number)]),
 			record: s.union([s.record(s.number)]),
-			keyed_record: s.union([s.keyed_record(s.one_of(['a', 'b']), s.number)]),
+			keyed_record: s.union([s.keyed_record(s.literals(['a', 'b']), s.number)]),
 			array: s.union([s.array(s.string)]),
 			union: s.union([s.union([s.string, s.number])]),
 			memo_union: s.union([s.memo_union([s.string, s.number])]),
-			variant: s.union([s.variant('k', [s.object({ k: s.literal('a') })])]),
+			tagged_union: s.union([s.tagged_union('k', [s.object({ k: s.literal('a') })])]),
 			pipe: s.union([s.pipe(s.string, s.min_length(1))]),
 			pipe_check: s.union([
 				s.pipe(
@@ -752,7 +752,7 @@ describe('inference by position', () => {
 			unknown: s.union([s.unknown]),
 			literal: s.union([s.literal('a')]),
 			void: s.union([s.void]),
-			one_of: s.union([s.one_of(['a', 'b'])]),
+			literals: s.union([s.literals(['a', 'b'])]),
 			optional: s.union([s.optional(s.string)]),
 			nullable: s.union([s.nullable(s.string)]),
 			with_default: s.union([s.with_default(s.string, 'x')]),
@@ -766,11 +766,11 @@ describe('inference by position', () => {
 			loose_object: s.union([s.loose_object({ a: s.string })]),
 			object_with_rest: s.union([s.object_with_rest({ a: s.string }, s.number)]),
 			record: s.union([s.record(s.number)]),
-			keyed_record: s.union([s.keyed_record(s.one_of(['a', 'b']), s.number)]),
+			keyed_record: s.union([s.keyed_record(s.literals(['a', 'b']), s.number)]),
 			array: s.union([s.array(s.string)]),
 			union: s.union([s.union([s.string, s.number])]),
 			memo_union: s.union([s.memo_union([s.string, s.number])]),
-			variant: s.union([s.variant('k', [s.object({ k: s.literal('a') })])]),
+			tagged_union: s.union([s.tagged_union('k', [s.object({ k: s.literal('a') })])]),
 			pipe: s.union([s.pipe(s.string, s.min_length(1))]),
 			pipe_check: s.union([
 				s.pipe(
@@ -811,8 +811,8 @@ describe('inference by position', () => {
 		expectTypeOf<Pairs<Fields<Defs<(typeof _O)['def']>, 0>>>().toEqualTypeOf<Expected>();
 	});
 
-	test('variant option entry', () => {
-		const _V = s.variant('k', [
+	test('tagged_union option entry', () => {
+		const _V = s.tagged_union('k', [
 			s.object({
 				k: s.literal('a'),
 				string: s.string,
@@ -822,7 +822,7 @@ describe('inference by position', () => {
 				unknown: s.unknown,
 				literal: s.literal('a'),
 				void: s.void,
-				one_of: s.one_of(['a', 'b']),
+				literals: s.literals(['a', 'b']),
 				optional: s.optional(s.string),
 				nullable: s.nullable(s.string),
 				with_default: s.with_default(s.string, 'x'),
@@ -836,11 +836,11 @@ describe('inference by position', () => {
 				loose_object: s.loose_object({ a: s.string }),
 				object_with_rest: s.object_with_rest({ a: s.string }, s.number),
 				record: s.record(s.number),
-				keyed_record: s.keyed_record(s.one_of(['a', 'b']), s.number),
+				keyed_record: s.keyed_record(s.literals(['a', 'b']), s.number),
 				array: s.array(s.string),
 				union: s.union([s.string, s.number]),
 				memo_union: s.memo_union([s.string, s.number]),
-				variant: s.variant('k', [s.object({ k: s.literal('a') })]),
+				tagged_union: s.tagged_union('k', [s.object({ k: s.literal('a') })]),
 				pipe: s.pipe(s.string, s.min_length(1)),
 				pipe_check: s.pipe(
 					s.string,
@@ -908,8 +908,8 @@ describe('inference by position', () => {
 				s.void,
 				s.check((v) => v !== undefined)
 			),
-			one_of: s.pipe(
-				s.one_of(['a', 'b']),
+			literals: s.pipe(
+				s.literals(['a', 'b']),
 				s.check((v) => v !== undefined)
 			),
 			optional: s.pipe(
@@ -965,7 +965,7 @@ describe('inference by position', () => {
 				s.check((v) => v !== undefined)
 			),
 			keyed_record: s.pipe(
-				s.keyed_record(s.one_of(['a', 'b']), s.number),
+				s.keyed_record(s.literals(['a', 'b']), s.number),
 				s.check((v) => v !== undefined)
 			),
 			array: s.pipe(
@@ -980,8 +980,8 @@ describe('inference by position', () => {
 				s.memo_union([s.string, s.number]),
 				s.check((v) => v !== undefined)
 			),
-			variant: s.pipe(
-				s.variant('k', [s.object({ k: s.literal('a') })]),
+			tagged_union: s.pipe(
+				s.tagged_union('k', [s.object({ k: s.literal('a') })]),
 				s.check((v) => v !== undefined)
 			),
 			pipe: s.pipe(
@@ -1309,9 +1309,9 @@ describe('inference by position', () => {
 		expectTypeOf<s.Infer<typeof _Literal>>().toEqualTypeOf<'abc'>();
 		const _Branded = s.pipe(s.brand(s.string, 'B'), s.regex(/a/));
 		expectTypeOf<s.Infer<typeof _Branded>>().toEqualTypeOf<s.Branded<string, 'B'>>();
-		const _Integer = s.pipe(s.one_of([1, 2]), s.integer);
+		const _Integer = s.pipe(s.literals([1, 2]), s.integer);
 		expectTypeOf<s.Infer<typeof _Integer>>().toEqualTypeOf<1 | 2>();
-		const _Safe = s.pipe(s.one_of([1, 2]), s.safe_integer);
+		const _Safe = s.pipe(s.literals([1, 2]), s.safe_integer);
 		expectTypeOf<s.Infer<typeof _Safe>>().toEqualTypeOf<1 | 2>();
 		const _Uuid = s.pipe(s.brand(s.string, 'B'), s.uuid, s.iso_datetime);
 		expectTypeOf<s.Infer<typeof _Uuid>>().toEqualTypeOf<s.Branded<string, 'B'>>();
@@ -1321,11 +1321,11 @@ describe('inference by position', () => {
 		);
 		expectTypeOf<s.Infer<typeof _Unknown>>().toEqualTypeOf<string>();
 		// through the steps after it, and as an entry
-		const _Steps = s.pipe(s.one_of([1, 2]), s.integer, s.min_value(0), s.max_value(9));
+		const _Steps = s.pipe(s.literals([1, 2]), s.integer, s.min_value(0), s.max_value(9));
 		expectTypeOf<s.Infer<typeof _Steps>>().toEqualTypeOf<1 | 2>();
 		const _Lengths = s.pipe(s.literal('abc'), s.min_length(1), s.regex(/a/));
 		expectTypeOf<s.Infer<typeof _Lengths>>().toEqualTypeOf<'abc'>();
-		const _Entry = s.object({ a: s.pipe(s.one_of([1, 2]), s.integer) });
+		const _Entry = s.object({ a: s.pipe(s.literals([1, 2]), s.integer) });
 		expectTypeOf<s.Infer<typeof _Entry>>().toEqualTypeOf<{ a: 1 | 2 }>();
 		// a `flavor` of a refinement is kept too
 		const _Flavored = s.pipe(s.flavor(s.number, 'F'), s.integer);
@@ -1337,9 +1337,9 @@ describe('inference by position', () => {
 		);
 		expectTypeOf<s.Infer<typeof _Transform>>().toEqualTypeOf<string>();
 		// a refinement under `message` or `meta` is a refinement still
-		const _Message = s.pipe(s.one_of([1, 2]), s.message(s.integer, 'm'));
+		const _Message = s.pipe(s.literals([1, 2]), s.message(s.integer, 'm'));
 		expectTypeOf<s.Infer<typeof _Message>>().toEqualTypeOf<1 | 2>();
-		const _Meta = s.pipe(s.one_of([1, 2]), meta(s.integer, {}));
+		const _Meta = s.pipe(s.literals([1, 2]), meta(s.integer, {}));
 		expectTypeOf<s.Infer<typeof _Meta>>().toEqualTypeOf<1 | 2>();
 		const _Both = s.pipe(
 			s.literal('abc'),
@@ -1364,7 +1364,7 @@ describe('inference by position', () => {
 		);
 		expectTypeOf<s.Infer<typeof _MessageTransform>>().toEqualTypeOf<number>();
 		// a `brand` or a `flavor` of one gives an action back, its output branded
-		const _BrandInteger = s.pipe(s.one_of([1, 2]), s.brand(s.integer, 'B'));
+		const _BrandInteger = s.pipe(s.literals([1, 2]), s.brand(s.integer, 'B'));
 		expectTypeOf<s.Infer<typeof _BrandInteger>>().toEqualTypeOf<s.Branded<number, 'B'>>();
 		// a `check` annotated wider still takes a value narrower than it says
 		const _Wider = s.pipe(
@@ -1429,7 +1429,7 @@ describe('inference by position', () => {
 		s.pipe(s.literal('abc'), s.regex(/a/), s.integer);
 		// a step that may be a refinement or not outputs its own type
 		const either = Math.random() < 0.5 ? s.integer : s.transform((v: number) => v * 2);
-		const _Either = s.pipe(s.one_of([1, 2]), either);
+		const _Either = s.pipe(s.literals([1, 2]), either);
 		expectTypeOf<s.Infer<typeof _Either>>().toEqualTypeOf<number>();
 		const either_schema =
 			Math.random() < 0.5
@@ -1438,7 +1438,7 @@ describe('inference by position', () => {
 						s.literal(1),
 						s.transform((): number => 5)
 					);
-		const _EitherSchema = s.pipe(s.one_of([1, 2]), either_schema);
+		const _EitherSchema = s.pipe(s.literals([1, 2]), either_schema);
 		expectTypeOf<s.Infer<typeof _EitherSchema>>().toEqualTypeOf<number>();
 		const takes_refinement = (_refinement: s.SchemaRefinement<string>) => {};
 		// @ts-expect-error a `transform` is not a refinement
@@ -1454,7 +1454,7 @@ describe('inference by position', () => {
 			unknown: s.optional(s.unknown),
 			literal: s.optional(s.literal('a')),
 			void: s.optional(s.void),
-			one_of: s.optional(s.one_of(['a', 'b'])),
+			literals: s.optional(s.literals(['a', 'b'])),
 			optional: s.optional(s.optional(s.string)),
 			nullable: s.optional(s.nullable(s.string)),
 			with_default: s.optional(s.with_default(s.string, 'x')),
@@ -1468,11 +1468,11 @@ describe('inference by position', () => {
 			loose_object: s.optional(s.loose_object({ a: s.string })),
 			object_with_rest: s.optional(s.object_with_rest({ a: s.string }, s.number)),
 			record: s.optional(s.record(s.number)),
-			keyed_record: s.optional(s.keyed_record(s.one_of(['a', 'b']), s.number)),
+			keyed_record: s.optional(s.keyed_record(s.literals(['a', 'b']), s.number)),
 			array: s.optional(s.array(s.string)),
 			union: s.optional(s.union([s.string, s.number])),
 			memo_union: s.optional(s.memo_union([s.string, s.number])),
-			variant: s.optional(s.variant('k', [s.object({ k: s.literal('a') })])),
+			tagged_union: s.optional(s.tagged_union('k', [s.object({ k: s.literal('a') })])),
 			pipe: s.optional(s.pipe(s.string, s.min_length(1))),
 			pipe_check: s.optional(
 				s.pipe(
@@ -1522,7 +1522,7 @@ describe('inference by position', () => {
 			unknown: s.nullable(s.unknown),
 			literal: s.nullable(s.literal('a')),
 			void: s.nullable(s.void),
-			one_of: s.nullable(s.one_of(['a', 'b'])),
+			literals: s.nullable(s.literals(['a', 'b'])),
 			optional: s.nullable(s.optional(s.string)),
 			nullable: s.nullable(s.nullable(s.string)),
 			with_default: s.nullable(s.with_default(s.string, 'x')),
@@ -1536,11 +1536,11 @@ describe('inference by position', () => {
 			loose_object: s.nullable(s.loose_object({ a: s.string })),
 			object_with_rest: s.nullable(s.object_with_rest({ a: s.string }, s.number)),
 			record: s.nullable(s.record(s.number)),
-			keyed_record: s.nullable(s.keyed_record(s.one_of(['a', 'b']), s.number)),
+			keyed_record: s.nullable(s.keyed_record(s.literals(['a', 'b']), s.number)),
 			array: s.nullable(s.array(s.string)),
 			union: s.nullable(s.union([s.string, s.number])),
 			memo_union: s.nullable(s.memo_union([s.string, s.number])),
-			variant: s.nullable(s.variant('k', [s.object({ k: s.literal('a') })])),
+			tagged_union: s.nullable(s.tagged_union('k', [s.object({ k: s.literal('a') })])),
 			pipe: s.nullable(s.pipe(s.string, s.min_length(1))),
 			pipe_check: s.nullable(
 				s.pipe(
@@ -1590,7 +1590,7 @@ describe('inference by position', () => {
 			unknown: s.with_default(s.unknown, nothing),
 			literal: s.with_default(s.literal('a'), nothing),
 			void: s.with_default(s.void, nothing),
-			one_of: s.with_default(s.one_of(['a', 'b']), nothing),
+			literals: s.with_default(s.literals(['a', 'b']), nothing),
 			optional: s.with_default(s.optional(s.string), nothing),
 			nullable: s.with_default(s.nullable(s.string), nothing),
 			with_default: s.with_default(s.with_default(s.string, 'x'), nothing),
@@ -1610,11 +1610,11 @@ describe('inference by position', () => {
 			loose_object: s.with_default(s.loose_object({ a: s.string }), nothing),
 			object_with_rest: s.with_default(s.object_with_rest({ a: s.string }, s.number), nothing),
 			record: s.with_default(s.record(s.number), nothing),
-			keyed_record: s.with_default(s.keyed_record(s.one_of(['a', 'b']), s.number), nothing),
+			keyed_record: s.with_default(s.keyed_record(s.literals(['a', 'b']), s.number), nothing),
 			array: s.with_default(s.array(s.string), nothing),
 			union: s.with_default(s.union([s.string, s.number]), nothing),
 			memo_union: s.with_default(s.memo_union([s.string, s.number]), nothing),
-			variant: s.with_default(s.variant('k', [s.object({ k: s.literal('a') })]), nothing),
+			tagged_union: s.with_default(s.tagged_union('k', [s.object({ k: s.literal('a') })]), nothing),
 			pipe: s.with_default(s.pipe(s.string, s.min_length(1)), nothing),
 			pipe_check: s.with_default(
 				s.pipe(
@@ -1682,7 +1682,7 @@ describe('inference by position', () => {
 			unknown: s.with_default_fn(s.unknown, () => nothing),
 			literal: s.with_default_fn(s.literal('a'), () => nothing),
 			void: s.with_default_fn(s.void, () => nothing),
-			one_of: s.with_default_fn(s.one_of(['a', 'b']), () => nothing),
+			literals: s.with_default_fn(s.literals(['a', 'b']), () => nothing),
 			optional: s.with_default_fn(s.optional(s.string), () => nothing),
 			nullable: s.with_default_fn(s.nullable(s.string), () => nothing),
 			with_default: s.with_default_fn(s.with_default(s.string, 'x'), () => nothing),
@@ -1706,13 +1706,16 @@ describe('inference by position', () => {
 			),
 			record: s.with_default_fn(s.record(s.number), () => nothing),
 			keyed_record: s.with_default_fn(
-				s.keyed_record(s.one_of(['a', 'b']), s.number),
+				s.keyed_record(s.literals(['a', 'b']), s.number),
 				() => nothing
 			),
 			array: s.with_default_fn(s.array(s.string), () => nothing),
 			union: s.with_default_fn(s.union([s.string, s.number]), () => nothing),
 			memo_union: s.with_default_fn(s.memo_union([s.string, s.number]), () => nothing),
-			variant: s.with_default_fn(s.variant('k', [s.object({ k: s.literal('a') })]), () => nothing),
+			tagged_union: s.with_default_fn(
+				s.tagged_union('k', [s.object({ k: s.literal('a') })]),
+				() => nothing
+			),
 			pipe: s.with_default_fn(s.pipe(s.string, s.min_length(1)), () => nothing),
 			pipe_check: s.with_default_fn(
 				s.pipe(
@@ -1780,7 +1783,7 @@ describe('inference by position', () => {
 			unknown: s.optional(s.unknown),
 			literal: s.optional(s.literal('a')),
 			void: s.optional(s.void),
-			one_of: s.optional(s.one_of(['a', 'b'])),
+			literals: s.optional(s.literals(['a', 'b'])),
 			optional: s.optional(s.optional(s.string)),
 			nullable: s.optional(s.nullable(s.string)),
 			with_default: s.optional(s.with_default(s.string, 'x')),
@@ -1794,11 +1797,11 @@ describe('inference by position', () => {
 			loose_object: s.optional(s.loose_object({ a: s.string })),
 			object_with_rest: s.optional(s.object_with_rest({ a: s.string }, s.number)),
 			record: s.optional(s.record(s.number)),
-			keyed_record: s.optional(s.keyed_record(s.one_of(['a', 'b']), s.number)),
+			keyed_record: s.optional(s.keyed_record(s.literals(['a', 'b']), s.number)),
 			array: s.optional(s.array(s.string)),
 			union: s.optional(s.union([s.string, s.number])),
 			memo_union: s.optional(s.memo_union([s.string, s.number])),
-			variant: s.optional(s.variant('k', [s.object({ k: s.literal('a') })])),
+			tagged_union: s.optional(s.tagged_union('k', [s.object({ k: s.literal('a') })])),
 			pipe: s.optional(s.pipe(s.string, s.min_length(1))),
 			pipe_check: s.optional(
 				s.pipe(
@@ -1848,7 +1851,7 @@ describe('inference by position', () => {
 			unknown: s.with_default(s.unknown, nothing),
 			literal: s.with_default(s.literal('a'), nothing),
 			void: s.with_default(s.void, nothing),
-			one_of: s.with_default(s.one_of(['a', 'b']), nothing),
+			literals: s.with_default(s.literals(['a', 'b']), nothing),
 			optional: s.with_default(s.optional(s.string), nothing),
 			nullable: s.with_default(s.nullable(s.string), nothing),
 			with_default: s.with_default(s.with_default(s.string, 'x'), nothing),
@@ -1868,11 +1871,11 @@ describe('inference by position', () => {
 			loose_object: s.with_default(s.loose_object({ a: s.string }), nothing),
 			object_with_rest: s.with_default(s.object_with_rest({ a: s.string }, s.number), nothing),
 			record: s.with_default(s.record(s.number), nothing),
-			keyed_record: s.with_default(s.keyed_record(s.one_of(['a', 'b']), s.number), nothing),
+			keyed_record: s.with_default(s.keyed_record(s.literals(['a', 'b']), s.number), nothing),
 			array: s.with_default(s.array(s.string), nothing),
 			union: s.with_default(s.union([s.string, s.number]), nothing),
 			memo_union: s.with_default(s.memo_union([s.string, s.number]), nothing),
-			variant: s.with_default(s.variant('k', [s.object({ k: s.literal('a') })]), nothing),
+			tagged_union: s.with_default(s.tagged_union('k', [s.object({ k: s.literal('a') })]), nothing),
 			pipe: s.with_default(s.pipe(s.string, s.min_length(1)), nothing),
 			pipe_check: s.with_default(
 				s.pipe(
@@ -1940,7 +1943,7 @@ describe('inference by position', () => {
 			unknown: s.array(s.unknown),
 			literal: s.array(s.literal('a')),
 			void: s.array(s.void),
-			one_of: s.array(s.one_of(['a', 'b'])),
+			literals: s.array(s.literals(['a', 'b'])),
 			optional: s.array(s.optional(s.string)),
 			nullable: s.array(s.nullable(s.string)),
 			with_default: s.array(s.with_default(s.string, 'x')),
@@ -1954,11 +1957,11 @@ describe('inference by position', () => {
 			loose_object: s.array(s.loose_object({ a: s.string })),
 			object_with_rest: s.array(s.object_with_rest({ a: s.string }, s.number)),
 			record: s.array(s.record(s.number)),
-			keyed_record: s.array(s.keyed_record(s.one_of(['a', 'b']), s.number)),
+			keyed_record: s.array(s.keyed_record(s.literals(['a', 'b']), s.number)),
 			array: s.array(s.array(s.string)),
 			union: s.array(s.union([s.string, s.number])),
 			memo_union: s.array(s.memo_union([s.string, s.number])),
-			variant: s.array(s.variant('k', [s.object({ k: s.literal('a') })])),
+			tagged_union: s.array(s.tagged_union('k', [s.object({ k: s.literal('a') })])),
 			pipe: s.array(s.pipe(s.string, s.min_length(1))),
 			pipe_check: s.array(
 				s.pipe(
@@ -2008,7 +2011,7 @@ describe('inference by position', () => {
 			unknown: s.array(s.unknown),
 			literal: s.array(s.literal('a')),
 			void: s.array(s.void),
-			one_of: s.array(s.one_of(['a', 'b'])),
+			literals: s.array(s.literals(['a', 'b'])),
 			optional: s.array(s.optional(s.string)),
 			nullable: s.array(s.nullable(s.string)),
 			with_default: s.array(s.with_default(s.string, 'x')),
@@ -2022,11 +2025,11 @@ describe('inference by position', () => {
 			loose_object: s.array(s.loose_object({ a: s.string })),
 			object_with_rest: s.array(s.object_with_rest({ a: s.string }, s.number)),
 			record: s.array(s.record(s.number)),
-			keyed_record: s.array(s.keyed_record(s.one_of(['a', 'b']), s.number)),
+			keyed_record: s.array(s.keyed_record(s.literals(['a', 'b']), s.number)),
 			array: s.array(s.array(s.string)),
 			union: s.array(s.union([s.string, s.number])),
 			memo_union: s.array(s.memo_union([s.string, s.number])),
-			variant: s.array(s.variant('k', [s.object({ k: s.literal('a') })])),
+			tagged_union: s.array(s.tagged_union('k', [s.object({ k: s.literal('a') })])),
 			pipe: s.array(s.pipe(s.string, s.min_length(1))),
 			pipe_check: s.array(
 				s.pipe(
@@ -2076,7 +2079,7 @@ describe('inference by position', () => {
 			unknown: s.record(s.unknown),
 			literal: s.record(s.literal('a')),
 			void: s.record(s.void),
-			one_of: s.record(s.one_of(['a', 'b'])),
+			literals: s.record(s.literals(['a', 'b'])),
 			optional: s.record(s.optional(s.string)),
 			nullable: s.record(s.nullable(s.string)),
 			with_default: s.record(s.with_default(s.string, 'x')),
@@ -2090,11 +2093,11 @@ describe('inference by position', () => {
 			loose_object: s.record(s.loose_object({ a: s.string })),
 			object_with_rest: s.record(s.object_with_rest({ a: s.string }, s.number)),
 			record: s.record(s.record(s.number)),
-			keyed_record: s.record(s.keyed_record(s.one_of(['a', 'b']), s.number)),
+			keyed_record: s.record(s.keyed_record(s.literals(['a', 'b']), s.number)),
 			array: s.record(s.array(s.string)),
 			union: s.record(s.union([s.string, s.number])),
 			memo_union: s.record(s.memo_union([s.string, s.number])),
-			variant: s.record(s.variant('k', [s.object({ k: s.literal('a') })])),
+			tagged_union: s.record(s.tagged_union('k', [s.object({ k: s.literal('a') })])),
 			pipe: s.record(s.pipe(s.string, s.min_length(1))),
 			pipe_check: s.record(
 				s.pipe(
@@ -2144,7 +2147,7 @@ describe('inference by position', () => {
 			unknown: s.lazy(() => s.unknown),
 			literal: s.lazy(() => s.literal('a')),
 			void: s.lazy(() => s.void),
-			one_of: s.lazy(() => s.one_of(['a', 'b'])),
+			literals: s.lazy(() => s.literals(['a', 'b'])),
 			optional: s.lazy(() => s.optional(s.string)),
 			nullable: s.lazy(() => s.nullable(s.string)),
 			with_default: s.lazy(() => s.with_default(s.string, 'x')),
@@ -2158,11 +2161,11 @@ describe('inference by position', () => {
 			loose_object: s.lazy(() => s.loose_object({ a: s.string })),
 			object_with_rest: s.lazy(() => s.object_with_rest({ a: s.string }, s.number)),
 			record: s.lazy(() => s.record(s.number)),
-			keyed_record: s.lazy(() => s.keyed_record(s.one_of(['a', 'b']), s.number)),
+			keyed_record: s.lazy(() => s.keyed_record(s.literals(['a', 'b']), s.number)),
 			array: s.lazy(() => s.array(s.string)),
 			union: s.lazy(() => s.union([s.string, s.number])),
 			memo_union: s.lazy(() => s.memo_union([s.string, s.number])),
-			variant: s.lazy(() => s.variant('k', [s.object({ k: s.literal('a') })])),
+			tagged_union: s.lazy(() => s.tagged_union('k', [s.object({ k: s.literal('a') })])),
 			pipe: s.lazy(() => s.pipe(s.string, s.min_length(1))),
 			pipe_check: s.lazy(() =>
 				s.pipe(
@@ -2212,7 +2215,7 @@ describe('inference by position', () => {
 			unknown: s.lazy(() => s.unknown),
 			literal: s.lazy(() => s.literal('a')),
 			void: s.lazy(() => s.void),
-			one_of: s.lazy(() => s.one_of(['a', 'b'])),
+			literals: s.lazy(() => s.literals(['a', 'b'])),
 			optional: s.lazy(() => s.optional(s.string)),
 			nullable: s.lazy(() => s.nullable(s.string)),
 			with_default: s.lazy(() => s.with_default(s.string, 'x')),
@@ -2226,11 +2229,11 @@ describe('inference by position', () => {
 			loose_object: s.lazy(() => s.loose_object({ a: s.string })),
 			object_with_rest: s.lazy(() => s.object_with_rest({ a: s.string }, s.number)),
 			record: s.lazy(() => s.record(s.number)),
-			keyed_record: s.lazy(() => s.keyed_record(s.one_of(['a', 'b']), s.number)),
+			keyed_record: s.lazy(() => s.keyed_record(s.literals(['a', 'b']), s.number)),
 			array: s.lazy(() => s.array(s.string)),
 			union: s.lazy(() => s.union([s.string, s.number])),
 			memo_union: s.lazy(() => s.memo_union([s.string, s.number])),
-			variant: s.lazy(() => s.variant('k', [s.object({ k: s.literal('a') })])),
+			tagged_union: s.lazy(() => s.tagged_union('k', [s.object({ k: s.literal('a') })])),
 			pipe: s.lazy(() => s.pipe(s.string, s.min_length(1))),
 			pipe_check: s.lazy(() =>
 				s.pipe(
@@ -2280,7 +2283,7 @@ describe('inference by position', () => {
 			unknown: s.message(s.unknown, 'm'),
 			literal: s.message(s.literal('a'), 'm'),
 			void: s.message(s.void, 'm'),
-			one_of: s.message(s.one_of(['a', 'b']), 'm'),
+			literals: s.message(s.literals(['a', 'b']), 'm'),
 			optional: s.message(s.optional(s.string), 'm'),
 			nullable: s.message(s.nullable(s.string), 'm'),
 			with_default: s.message(s.with_default(s.string, 'x'), 'm'),
@@ -2300,11 +2303,11 @@ describe('inference by position', () => {
 			loose_object: s.message(s.loose_object({ a: s.string }), 'm'),
 			object_with_rest: s.message(s.object_with_rest({ a: s.string }, s.number), 'm'),
 			record: s.message(s.record(s.number), 'm'),
-			keyed_record: s.message(s.keyed_record(s.one_of(['a', 'b']), s.number), 'm'),
+			keyed_record: s.message(s.keyed_record(s.literals(['a', 'b']), s.number), 'm'),
 			array: s.message(s.array(s.string), 'm'),
 			union: s.message(s.union([s.string, s.number]), 'm'),
 			memo_union: s.message(s.memo_union([s.string, s.number]), 'm'),
-			variant: s.message(s.variant('k', [s.object({ k: s.literal('a') })]), 'm'),
+			tagged_union: s.message(s.tagged_union('k', [s.object({ k: s.literal('a') })]), 'm'),
 			pipe: s.message(s.pipe(s.string, s.min_length(1)), 'm'),
 			pipe_check: s.message(
 				s.pipe(
@@ -2372,7 +2375,7 @@ describe('inference by position', () => {
 			unknown: s.message(s.unknown, 'm'),
 			literal: s.message(s.literal('a'), 'm'),
 			void: s.message(s.void, 'm'),
-			one_of: s.message(s.one_of(['a', 'b']), 'm'),
+			literals: s.message(s.literals(['a', 'b']), 'm'),
 			optional: s.message(s.optional(s.string), 'm'),
 			nullable: s.message(s.nullable(s.string), 'm'),
 			with_default: s.message(s.with_default(s.string, 'x'), 'm'),
@@ -2392,11 +2395,11 @@ describe('inference by position', () => {
 			loose_object: s.message(s.loose_object({ a: s.string }), 'm'),
 			object_with_rest: s.message(s.object_with_rest({ a: s.string }, s.number), 'm'),
 			record: s.message(s.record(s.number), 'm'),
-			keyed_record: s.message(s.keyed_record(s.one_of(['a', 'b']), s.number), 'm'),
+			keyed_record: s.message(s.keyed_record(s.literals(['a', 'b']), s.number), 'm'),
 			array: s.message(s.array(s.string), 'm'),
 			union: s.message(s.union([s.string, s.number]), 'm'),
 			memo_union: s.message(s.memo_union([s.string, s.number]), 'm'),
-			variant: s.message(s.variant('k', [s.object({ k: s.literal('a') })]), 'm'),
+			tagged_union: s.message(s.tagged_union('k', [s.object({ k: s.literal('a') })]), 'm'),
 			pipe: s.message(s.pipe(s.string, s.min_length(1)), 'm'),
 			pipe_check: s.message(
 				s.pipe(
@@ -3023,18 +3026,18 @@ describe('empty object schemas', () => {
 		const _Loose = s.loose_object({});
 		// the shared types, unspecialized
 		expectTypeOf<s.Infer<typeof _Loose>>().toEqualTypeOf<
-			s.SchemaObjectOutput<NoEntries> & Record<string, unknown>
+			s.SchemaEntriesOutput<NoEntries> & Record<string, unknown>
 		>();
 		expectTypeOf<s.InferInput<typeof _Loose>>().toEqualTypeOf<
-			s.SchemaObjectInput<NoEntries> & Record<string, unknown>
+			s.SchemaEntriesInput<NoEntries> & Record<string, unknown>
 		>();
 		expectTypeOf<s.Infer<typeof _Loose>>().not.toEqualTypeOf<Record<string, never>>();
 		const _Rest = s.object_with_rest({}, s.number);
 		expectTypeOf<s.Infer<typeof _Rest>>().toEqualTypeOf<
-			s.SchemaObjectOutput<NoEntries> & Record<string, number>
+			s.SchemaEntriesOutput<NoEntries> & Record<string, number>
 		>();
 		expectTypeOf<s.InferInput<typeof _Rest>>().toEqualTypeOf<
-			s.SchemaObjectInput<NoEntries> & Record<string, number>
+			s.SchemaEntriesInput<NoEntries> & Record<string, number>
 		>();
 		const _RestKeyed = s.object_with_rest({ a: s.string }, s.number);
 		expectTypeOf<s.Infer<typeof _RestKeyed>>().toEqualTypeOf<
@@ -3050,7 +3053,7 @@ describe('empty object schemas', () => {
 		expectTypeOf<s.Infer<typeof _Strip>>().toEqualTypeOf<{ a: string }>();
 		expectTypeOf<s.InferInput<typeof _Strip>>().toEqualTypeOf<{ a: string }>();
 		// the entries of a bare `SchemaEntries` have keys
-		expectTypeOf<s.Infer<s.Schema<s.SchemaStrictObjectOutput<s.SchemaEntries>>>>().toEqualTypeOf<
+		expectTypeOf<s.Infer<s.Schema<s.SchemaObjectOutput<s.SchemaEntries>>>>().toEqualTypeOf<
 			Record<string, unknown>
 		>();
 	});
@@ -3097,7 +3100,7 @@ describe('empty object schemas', () => {
 		expectTypeOf<s.InferInput<typeof _Stripped>>().toEqualTypeOf<{ x: string }>();
 		const _Loose = s.loose_object(Empty.def);
 		expectTypeOf<s.Infer<typeof _Loose>>().toEqualTypeOf<
-			s.SchemaObjectOutput<NoEntries> & Record<string, unknown>
+			s.SchemaEntriesOutput<NoEntries> & Record<string, unknown>
 		>();
 		// omitting every key leaves an empty object
 		const Single = s.object({ a: s.string });
@@ -3190,8 +3193,8 @@ describe('object types of entries typed by hand', () => {
 	test('a known key is read in a generic function', () => {
 		type Known = { error: typeof s.string };
 		const read = <T extends s.SchemaEntries>(
-			o: s.SchemaObjectOutput<Known & T>,
-			i: s.SchemaObjectInput<Known & T>,
+			o: s.SchemaEntriesOutput<Known & T>,
+			i: s.SchemaEntriesInput<Known & T>,
 			l: s.Infer<s.LooseObjectSchema<Known & T>>
 		): [string, string, string] => {
 			expectTypeOf(o.error).toEqualTypeOf<string>();
@@ -3201,7 +3204,7 @@ describe('object types of entries typed by hand', () => {
 		};
 		assert.deepEqual(read({ error: 'e' }, { error: 'e' }, { error: 'e' }), ['e', 'e', 'e']);
 		// through entries constrained to have it
-		const constrained = <T extends Known>(o: s.SchemaObjectOutput<T>): string => {
+		const constrained = <T extends Known>(o: s.SchemaEntriesOutput<T>): string => {
 			expectTypeOf(o.error).toEqualTypeOf<string>();
 			return o.error;
 		};
@@ -3209,7 +3212,7 @@ describe('object types of entries typed by hand', () => {
 		// an entry that is itself a type parameter is read as `unknown`, as whether its key is
 		// optional waits on it
 		const parameter = <S extends s.Schema<string>, T extends s.SchemaEntries>(
-			o: s.SchemaObjectOutput<{ error: S } & T>
+			o: s.SchemaEntriesOutput<{ error: S } & T>
 		): unknown => {
 			expectTypeOf(o.error).toEqualTypeOf<unknown>();
 			return o.error;
@@ -3327,13 +3330,13 @@ describe('the keys of a keyed_record', () => {
 	});
 
 	test('a finite key set has every key optional', () => {
-		const _OneOf = s.keyed_record(s.one_of(['a', 'b']), s.number);
-		expectTypeOf<s.Infer<typeof _OneOf>>().toEqualTypeOf<KeysAB>();
-		expectTypeOf<s.InferInput<typeof _OneOf>>().toEqualTypeOf<KeysAB>();
+		const _Literals = s.keyed_record(s.literals(['a', 'b']), s.number);
+		expectTypeOf<s.Infer<typeof _Literals>>().toEqualTypeOf<KeysAB>();
+		expectTypeOf<s.InferInput<typeof _Literals>>().toEqualTypeOf<KeysAB>();
 		const _Literal = s.keyed_record(s.literal('x'), s.string);
 		expectTypeOf<s.Infer<typeof _Literal>>().toEqualTypeOf<{ x?: string }>();
 		// a default of the value is not of the key
-		const _Default = s.keyed_record(s.one_of(['a', 'b']), s.with_default(s.number, 0));
+		const _Default = s.keyed_record(s.literals(['a', 'b']), s.with_default(s.number, 0));
 		expectTypeOf<s.Infer<typeof _Default>>().toEqualTypeOf<KeysAB>();
 		expectTypeOf<s.InferInput<typeof _Default>>().toEqualTypeOf<{
 			a?: number | undefined;
@@ -3356,9 +3359,9 @@ describe('the keys of a keyed_record', () => {
 	});
 
 	test('a literal key with a brand or a flavor loses it, as a property name carries none', () => {
-		const _Branded = s.keyed_record(s.brand(s.one_of(['a', 'b']), 'L'), s.number);
+		const _Branded = s.keyed_record(s.brand(s.literals(['a', 'b']), 'L'), s.number);
 		expectTypeOf<s.Infer<typeof _Branded>>().toEqualTypeOf<KeysAB>();
-		const _Flavored = s.keyed_record(s.flavor(s.one_of(['a', 'b']), 'L'), s.number);
+		const _Flavored = s.keyed_record(s.flavor(s.literals(['a', 'b']), 'L'), s.number);
 		expectTypeOf<s.Infer<typeof _Flavored>>().toEqualTypeOf<KeysAB>();
 		const _Literal = s.keyed_record(s.brand(s.literal('x'), 'L'), s.string);
 		expectTypeOf<s.Infer<typeof _Literal>>().toEqualTypeOf<{ x?: string }>();

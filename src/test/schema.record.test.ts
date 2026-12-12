@@ -109,7 +109,7 @@ describe('keyed_record', () => {
 	});
 
 	test('the expected text is the key schema’s', () => {
-		assert.deepEqual(summary(s.keyed_record(s.one_of(['a', 'b']), s.number), { c: 1 }), [
+		assert.deepEqual(summary(s.keyed_record(s.literals(['a', 'b']), s.number), { c: 1 }), [
 			['invalid_key', ['c'], '"a" | "b"']
 		]);
 		assert.deepEqual(summary(s.keyed_record(s.literal('x'), s.number), { y: 1 }), [
@@ -206,7 +206,7 @@ describe('keyed_record', () => {
 	});
 
 	test('a finite key set needs no key', () => {
-		const R = s.keyed_record(s.one_of(['a', 'b']), s.number);
+		const R = s.keyed_record(s.literals(['a', 'b']), s.number);
 		for (const input of [{}, { a: 1 }, { b: 2, a: 1 }]) {
 			assert.strictEqual(s.parse_or_throw(R, input), input);
 		}
@@ -214,7 +214,7 @@ describe('keyed_record', () => {
 		assert.deepEqual(Object.keys(s.parse_or_throw(R, { b: 2, a: 1 })), ['b', 'a']);
 		assert.deepEqual(summary(R, { a: 1, c: 3 }), [['invalid_key', ['c'], '"a" | "b"']]);
 		// a value that may be missing is not filled in for a key that isn't there
-		const D = s.keyed_record(s.one_of(['a', 'b']), s.with_default(s.number, 0));
+		const D = s.keyed_record(s.literals(['a', 'b']), s.with_default(s.number, 0));
 		assert.deepEqual(s.parse_or_throw(D, { a: undefined }), { a: 0 });
 		assert.deepEqual(s.parse_or_throw(D, {}), {});
 	});

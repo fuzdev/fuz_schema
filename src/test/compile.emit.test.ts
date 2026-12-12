@@ -73,11 +73,11 @@ describe('a written guard gives what is gives', () => {
 			g: s.pipe(s.string, s.iso_datetime),
 			h: s.pipe(s.string, s.to_integer(), s.safe_integer),
 			i: s.pipe(s.string, s.to_lower_case),
-			j: s.one_of(['a', 1]),
+			j: s.literals(['a', 1]),
 			k: s.literal('k'),
 			l: s.lazy(() => s.array(s.record(s.keyed_record(s.string, s.number)))),
 			m: s.union([s.loose_object({ x: s.number }), s.strip_object({ y: s.number })]),
-			n: s.variant('t', [s.object({ t: s.literal('a') }), s.object({ t: s.literal('b') })]),
+			n: s.tagged_union('t', [s.object({ t: s.literal('a') }), s.object({ t: s.literal('b') })]),
 			o: s.object_with_rest({ p: s.string }, s.number)
 		});
 		const every_input = {
@@ -140,7 +140,7 @@ describe('a written guard gives what is gives', () => {
 			'bigint',
 			'unknown',
 			'literal',
-			'one_of',
+			'literals',
 			'optional',
 			'nullable',
 			'with_default',
@@ -153,7 +153,7 @@ describe('a written guard gives what is gives', () => {
 			'keyed_record',
 			'array',
 			'union',
-			'variant',
+			'tagged_union',
 			'pipe',
 			'min_length',
 			'max_length',
@@ -200,7 +200,7 @@ describe('a written guard gives what is gives', () => {
 				if (rng.chance(0.3)) values.push(NaN, 12n, null, -0);
 				const defined = values.slice();
 				if (rng.chance(0.3)) values.push(undefined);
-				return [s.one_of(values), () => rng.pick(defined)];
+				return [s.literals(values), () => rng.pick(defined)];
 			}
 			case 8:
 				return [s.literal(rng.pick(['a', 1, true, null, 5n])), () => undefined];
@@ -259,7 +259,10 @@ describe('a written guard gives what is gives', () => {
 				return [s.union([s.string, node, s.array(s.number)]), valid];
 			case 5: {
 				const tagged = (tag: string): s.AnySchema => s.object({ t: s.literal(tag), of: node });
-				return [s.variant('t', [tagged('a'), tagged('b')] as any), () => ({ t: 'b', of: valid() })];
+				return [
+					s.tagged_union('t', [tagged('a'), tagged('b')] as any),
+					() => ({ t: 'b', of: valid() })
+				];
 			}
 			default: {
 				// a recursive schema, its union a `memo_union`
@@ -428,7 +431,7 @@ describe('what a written module is', () => {
 			name: s.string,
 			id: s.pipe(s.string, s.uuid),
 			n: s.pipe(s.string, s.to_integer(), s.min_value(1)),
-			kind: s.one_of(Array.from({ length: 14 }, (_, i) => 'k' + i)),
+			kind: s.literals(Array.from({ length: 14 }, (_, i) => 'k' + i)),
 			tags: s.array(s.pipe(s.string, s.regex(/^[a-z]+$/))),
 			tree: s.lazy(() => s.memo_union([s.string, s.array(s.number)]))
 		});
@@ -572,10 +575,10 @@ export const wrong: string = is_user(1);
 });
 
 describe('the order captured values are written in', () => {
-	test('a long one_of under unions and wrappers is one Set, however deep', () => {
+	test('a long literals under unions and wrappers is one Set, however deep', () => {
 		const values = Array.from({ length: 20 }, (_, i) => 'v' + i);
-		let options: s.AnySchema = s.one_of(values);
-		let wrapped: s.AnySchema = s.one_of(values);
+		let options: s.AnySchema = s.literals(values);
+		let wrapped: s.AnySchema = s.literals(values);
 		for (let i = 0; i < 4; i++) {
 			options = s.union([options, s.object({ ['k' + i]: s.number })]);
 			wrapped = s.optional(s.nullable(wrapped));
@@ -588,9 +591,9 @@ describe('the order captured values are written in', () => {
 		}
 	});
 
-	test('a value the text of a long one_of captures is written before the Set that holds it', async () => {
+	test('a value the text of a long literals captures is written before the Set that holds it', async () => {
 		// outside `SchemaLiteral`: a schema the module imports, held as a value
-		const schema = s.one_of([...Array.from({ length: 13 }, (_, i) => i), s.uuid as any]);
+		const schema = s.literals([...Array.from({ length: 13 }, (_, i) => i), s.uuid as any]);
 		const text = to_guard_source(schema, 'guard');
 		assert.include(
 			text,
@@ -663,7 +666,7 @@ describe('the name a guard is exported under', () => {
 		const schema = s.object({
 			id: s.pipe(s.string, s.uuid),
 			tags: s.array(s.pipe(s.string, s.regex(/^[a-z]+$/))),
-			one: s.one_of(Array.from({ length: 14 }, (_, i) => i)),
+			one: s.literals(Array.from({ length: 14 }, (_, i) => i)),
 			n: s.pipe(s.string, s.to_integer())
 		});
 		const valid = { id: UUID, tags: ['a'], one: 3, n: '4' };
@@ -820,11 +823,11 @@ describe('a regex is written as its pattern and its flags', () => {
 		);
 	});
 
-	test("a regex that is a value of a literal or a one_of, and no regex's pattern, is refused", () => {
+	test("a regex that is a value of a literal or a literals, and no regex's pattern, is refused", () => {
 		const re = /x/;
 		for (const [schema, kind, path] of [
 			[s.literal(re as any), 'literal', '/'],
-			[s.one_of([...Array.from({ length: 13 }, (_, i) => 'v' + i), re] as any), 'one_of', '/']
+			[s.literals([...Array.from({ length: 13 }, (_, i) => 'v' + i), re] as any), 'literals', '/']
 		] as const) {
 			assert.throws(
 				() => to_guard_source(schema as any, 'guard'),
@@ -877,15 +880,15 @@ describe('what has no text is refused, by its kind and where it is', () => {
 			],
 			[own, 'own', '/'],
 			// a discriminator that is no `literal` has no text as a `case`: refused
-			// as the variant's, and not at the entry its option's body emitted last
+			// as the tagged union's, and not at the entry its option's body emitted last
 			[
 				s.object({
-					v: s.variant('t', [
+					v: s.tagged_union('t', [
 						s.object({ t: s.literal('a'), x: s.string }),
-						s.object({ t: s.one_of(['b', 'c']), y: s.number })
+						s.object({ t: s.literals(['b', 'c']), y: s.number })
 					])
 				}),
-				'variant',
+				'tagged_union',
 				'/def/v'
 			],
 			[s.object({ a: s.nullable(own) }), 'own', '/def/a/def/schema'],
@@ -898,7 +901,7 @@ describe('what has no text is refused, by its kind and where it is', () => {
 			[s.pipe(with_rest, with_rest), 'object_with_rest', '/def/0'],
 			// and a default that is no primitive, where the next step is given it
 			[s.pipe(s.with_default(s.array(s.string), []), s.min_length(0)), 'with_default', '/def/0'],
-			[s.pipe(s.string, s.to_lower_case, s.one_of([{} as any, 'a'])), 'one_of', '/def/2']
+			[s.pipe(s.string, s.to_lower_case, s.literals([{} as any, 'a'])), 'literals', '/def/2']
 		];
 		for (const [schema, kind, path] of cases) {
 			assert.throws(() => to_guard_source(schema, 'guard'), refusal(kind, path));

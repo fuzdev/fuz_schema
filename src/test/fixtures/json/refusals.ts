@@ -196,8 +196,8 @@ export const JSON_REFUSALS: ReadonlyArray<JsonRefusal> = [
 	},
 	{
 		name: 'ill_formed_value',
-		schema: s.one_of(['a', '\udc00']),
-		document: doc('{"kind":"one_of","def":["a","\\udc00"]}'),
+		schema: s.literals(['a', '\udc00']),
+		document: doc('{"kind":"literals","def":["a","\\udc00"]}'),
 		refused: 'json_lone_surrogate',
 		message: '`literal` at /schema/def/1: a string that is not well-formed Unicode'
 	},
@@ -259,43 +259,44 @@ export const JSON_REFUSALS: ReadonlyArray<JsonRefusal> = [
 			'`loose_object` at /schema/def/__proto__: the entry is named like a member of Object.prototype'
 	},
 	{
-		name: 'prototype_key_of_a_variant_with_no_options',
-		schema: by_hand('variant', { key: 'toString', options: [] }),
-		document: doc('{"kind":"variant","def":{"key":"toString","options":[]}}'),
+		name: 'prototype_key_of_a_tagged_union_with_no_options',
+		schema: by_hand('tagged_union', { key: 'toString', options: [] }),
+		document: doc('{"kind":"tagged_union","def":{"key":"toString","options":[]}}'),
 		refused: 'prototype_key',
-		message: '`variant` at /schema/def/key: the key is named like a member of Object.prototype'
+		message: '`tagged_union` at /schema/def/key: the key is named like a member of Object.prototype'
 	},
 	{
-		name: 'ill_formed_variant_key',
-		schema: by_hand('variant', { key: '\ud800', options: [] }),
-		document: doc('{"kind":"variant","def":{"key":"\\ud800","options":[]}}'),
+		name: 'ill_formed_tagged_union_key',
+		schema: by_hand('tagged_union', { key: '\ud800', options: [] }),
+		document: doc('{"kind":"tagged_union","def":{"key":"\\ud800","options":[]}}'),
 		refused: 'json_lone_surrogate',
-		message: '`variant` at /schema/def/key: its key is a string that is not well-formed Unicode'
+		message:
+			'`tagged_union` at /schema/def/key: its key is a string that is not well-formed Unicode'
 	},
 	{
-		name: 'variant_option_not_an_object',
-		schema: by_hand('variant', { key: 'k', options: [s.string] }),
-		document: doc(`{"kind":"variant","def":{"key":"k","options":[${STRING}]}}`),
-		refused: 'variant_option',
-		message: '`variant` at /schema/def/options/0: an option must be an object schema'
+		name: 'tagged_union_option_not_an_object',
+		schema: by_hand('tagged_union', { key: 'k', options: [s.string] }),
+		document: doc(`{"kind":"tagged_union","def":{"key":"k","options":[${STRING}]}}`),
+		refused: 'tagged_union_option',
+		message: '`tagged_union` at /schema/def/options/0: an option must be an object schema'
 	},
 	{
-		name: 'variant_option_with_no_literal',
-		schema: by_hand('variant', { key: 'k', options: [s.object({ k: s.string })] }),
+		name: 'tagged_union_option_with_no_literal',
+		schema: by_hand('tagged_union', { key: 'k', options: [s.object({ k: s.string })] }),
 		document: doc(
-			`{"kind":"variant","def":{"key":"k","options":[{"kind":"object","def":{"k":${STRING}}}]}}`
+			`{"kind":"tagged_union","def":{"key":"k","options":[{"kind":"object","def":{"k":${STRING}}}]}}`
 		),
-		refused: 'variant_discriminator',
-		message: '`variant` at /schema/def/options/0: an option needs a `literal` entry at "k"'
+		refused: 'tagged_union_discriminator',
+		message: '`tagged_union` at /schema/def/options/0: an option needs a `literal` entry at "k"'
 	},
 	{
-		name: 'variant_option_with_no_key',
-		schema: by_hand('variant', { key: 'k', options: [s.object({ a: s.literal('a') })] }),
+		name: 'tagged_union_option_with_no_key',
+		schema: by_hand('tagged_union', { key: 'k', options: [s.object({ a: s.literal('a') })] }),
 		document: doc(
-			'{"kind":"variant","def":{"key":"k","options":[{"kind":"object","def":{"a":{"kind":"literal","def":"a"}}}]}}'
+			'{"kind":"tagged_union","def":{"key":"k","options":[{"kind":"object","def":{"a":{"kind":"literal","def":"a"}}}]}}'
 		),
-		refused: 'variant_discriminator',
-		message: '`variant` at /schema/def/options/0: an option needs a `literal` entry at "k"'
+		refused: 'tagged_union_discriminator',
+		message: '`tagged_union` at /schema/def/options/0: an option needs a `literal` entry at "k"'
 	},
 	{
 		name: 'empty_pipe',

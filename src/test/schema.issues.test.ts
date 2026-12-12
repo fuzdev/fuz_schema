@@ -24,7 +24,7 @@ describe('a revoked Proxy', () => {
 		s.string,
 		s.number,
 		s.literal('a'),
-		s.one_of(['a', 1]),
+		s.literals(['a', 1]),
 		s.nullable(s.string),
 		s.union([s.string, s.number]),
 		s.pipe(s.string, s.min_length(1))
@@ -343,22 +343,22 @@ describe('issues', () => {
 		['an array item', s.array(s.number), [SECRET]],
 		['a union', s.union([s.number, s.boolean]), SECRET],
 		[
-			'a variant discriminator',
-			s.variant('kind', [s.object({ kind: s.literal('a') })]),
+			'a tagged_union discriminator',
+			s.tagged_union('kind', [s.object({ kind: s.literal('a') })]),
 			{
 				kind: SECRET
 			}
 		],
 		[
-			'a variant option',
-			s.variant('kind', [s.object({ kind: s.literal('a'), x: s.number })]),
+			'a tagged_union option',
+			s.tagged_union('kind', [s.object({ kind: s.literal('a'), x: s.number })]),
 			{
 				kind: 'a',
 				x: SECRET
 			}
 		],
 		['a literal', s.literal('x'), SECRET],
-		['a one_of', s.one_of(['x', 'y']), SECRET],
+		['a literals', s.literals(['x', 'y']), SECRET],
 		['an action', s.pipe(s.string, s.max_length(3)), SECRET],
 		['a regex', s.pipe(s.string, s.regex(/^\d+$/)), SECRET],
 		[
@@ -386,7 +386,7 @@ describe('issues', () => {
 	];
 
 	test('a path is outermost first at every depth, through every container', () => {
-		const Leaf = s.variant('t', [
+		const Leaf = s.tagged_union('t', [
 			s.object({ t: s.literal('a'), v: s.string }),
 			s.object({ t: s.literal('b'), v: s.number })
 		]);
@@ -408,7 +408,7 @@ describe('issues', () => {
 				['record', ['list', 0]],
 				['strip_object', ['list', 1, 'k']],
 				['string', ['list', 1, 'm', 'inner', 'leaves', 0, 'v']],
-				['variant', ['list', 1, 'm', 'inner', 'leaves', 1, 't']],
+				['tagged_union', ['list', 1, 'm', 'inner', 'leaves', 1, 't']],
 				['number', ['list', 1, 'm', 'inner', 'leaves', 2, 'v']],
 				['unknown_key', ['list', 1, 'm', 'inner', 'leaves', 2, 'w']]
 			]
@@ -539,7 +539,7 @@ describe('issues', () => {
 			[s.max_value(0), Infinity, 'expected <= 0, received Infinity'],
 			[s.literal(1), NaN, 'expected 1, received NaN'],
 			[s.literal(Infinity), -Infinity, 'expected Infinity, received -Infinity'],
-			[s.one_of([1, 'a']), Infinity, 'expected 1 | "a", received Infinity'],
+			[s.literals([1, 'a']), Infinity, 'expected 1 | "a", received Infinity'],
 			[s.union([s.string, s.number]), NaN, 'expected string | number, received NaN'],
 			[s.array(s.number), [1, NaN], '1: expected number, received NaN'],
 			[s.object({ a: s.number }), { a: -Infinity }, 'a: expected number, received -Infinity'],
@@ -548,7 +548,7 @@ describe('issues', () => {
 			[s.object({}), Infinity, 'expected object, received Infinity'],
 			[s.check(() => false, 'finite'), NaN, 'expected finite, received NaN'],
 			[
-				s.variant('k', [s.object({ k: s.literal('a') })]),
+				s.tagged_union('k', [s.object({ k: s.literal('a') })]),
 				{ k: NaN },
 				'k: expected "a", received NaN'
 			],
@@ -796,7 +796,7 @@ describe('get_issue_value', () => {
 			name: s.string,
 			tags: s.array(s.string),
 			by_id: s.record(s.object({ n: s.number })),
-			shape: s.variant('kind', [s.object({ kind: s.literal('a') })]),
+			shape: s.tagged_union('kind', [s.object({ kind: s.literal('a') })]),
 			either: s.union([s.string, s.number])
 		});
 		const nested = { n: 'x' };
@@ -837,7 +837,7 @@ describe('get_issue_value', () => {
 		assert.strictEqual(issues_of(U, { a: {} })[0]!.kind, 'missing_key');
 		assert.deepEqual(issues_of(U, { a: {} })[0]!.path, ['a', 'name']);
 		assert.deepEqual(value_of(U, { a: {} }), { ok: true, value: undefined });
-		const V = s.variant('kind', [s.object({ kind: s.literal('a') })]);
+		const V = s.tagged_union('kind', [s.object({ kind: s.literal('a') })]);
 		assert.deepEqual(issues_of(V, {})[0]!.path, ['kind']);
 		assert.deepEqual(value_of(V, {}), { ok: true, value: undefined });
 		// a hole in an array
@@ -1037,8 +1037,8 @@ describe('get_issue_value', () => {
 		}
 	});
 
-	test('refuses a discriminator the variant read through the prototype', () => {
-		const V = s.variant('kind', [s.object({ kind: s.literal('a') })]);
+	test('refuses a discriminator the tagged_union read through the prototype', () => {
+		const V = s.tagged_union('kind', [s.object({ kind: s.literal('a') })]);
 		const input = Object.create({ kind: 'line' });
 		const issue = issues_of(V, input)[0]!;
 		assert.deepEqual([issue.path, issue.received], [['kind'], 'string']);
@@ -1082,7 +1082,7 @@ describe('format_issue_with_value', () => {
 		issues_of(schema, input).map((issue) => s.format_issue_with_value(issue, input));
 
 	test('writes a string that failed in place of its type, as JSON', () => {
-		const Kind = s.object({ kind: s.one_of(['function', 'variable']) });
+		const Kind = s.object({ kind: s.literals(['function', 'variable']) });
 		assert.deepEqual(format(Kind, { kind: 'funtion' }), [
 			'kind: expected "function" | "variable", received "funtion"'
 		]);

@@ -250,12 +250,12 @@ export const DIFFERENTIAL_UNRULED: Partial<Record<ConformanceDifferencesRow, str
 		'the generator makes no `to_integer`, a step that changes the value, which the rules read as only a `map` does: the conformance matrix holds its grammar, and the JSON Schema differential its documents',
 	'to_integer, -0':
 		'the generator makes no `to_integer`, a step that changes the value, which the rules read as only a `map` does: the conformance matrix holds what a `-0` gives',
-	'variant, a one_of discriminator':
-		'the generator gives every option of a `variant` a `literal` discriminator: the conformance matrix holds what one that is no `literal` does',
-	'variant, an optional(literal) discriminator':
-		'the generator gives every option of a `variant` a `literal` discriminator: the conformance matrix holds what one that is no `literal` does',
-	'variant, an optional(literal) discriminator, key missing':
-		'the generator gives every option of a `variant` a `literal` discriminator: the conformance matrix holds what one that is no `literal` does',
+	'tagged_union, a literals discriminator':
+		'the generator gives every option of a `tagged_union` a `literal` discriminator: the conformance matrix holds what one that is no `literal` does',
+	'tagged_union, an optional(literal) discriminator':
+		'the generator gives every option of a `tagged_union` a `literal` discriminator: the conformance matrix holds what one that is no `literal` does',
+	'tagged_union, an optional(literal) discriminator, key missing':
+		'the generator gives every option of a `tagged_union` a `literal` discriminator: the conformance matrix holds what one that is no `literal` does',
 	'array of strings, a hundred and one items wrong':
 		'the generated inputs are small: over eight seeds of a hundred thousand cases none failed more than fourteen times, short of the hundred'
 };
@@ -340,7 +340,7 @@ export const is_bare_transform = (spec: DifferentialSpec): boolean =>
 
 /**
  * The schemas a value is shaped by, past every wrapper: the objects, records
- * and arrays, every option of a union and of a variant.
+ * and arrays, every option of a union and of a tagged_union.
  */
 export const structures = (
 	spec: DifferentialSpec,
@@ -354,7 +354,7 @@ export const structures = (
 		case 'array':
 			out.push(spec);
 			break;
-		case 'variant':
+		case 'tagged_union':
 			out.push(...spec.of);
 			break;
 		case 'union':
@@ -397,9 +397,9 @@ const entry_positions = (
 
 type ObjectInput = DifferentialInput & { t: 'obj' };
 
-// the option of a variant that the input names
-const variant_option = (
-	spec: DifferentialSpec & { t: 'variant' },
+// the option of a tagged union that the input names
+const tagged_union_option = (
+	spec: DifferentialSpec & { t: 'tagged_union' },
 	value: unknown
 ): DifferentialObjectSpec | undefined =>
 	is_object(value)
@@ -430,7 +430,7 @@ type RewriteArray = (
 
 /**
  * `at` applied to each object input, the structure it is at, and its path,
- * children first: through the option of a variant the input names, and through
+ * children first: through the option of a tagged union the input names, and through
  * every option of a union. The input is returned as it is where nothing
  * changed.
  */
@@ -453,8 +453,8 @@ const rewrite_structure = (
 	path: DifferentialPath,
 	array_at: RewriteArray | null
 ): DifferentialInput => {
-	if (spec.t === 'variant') {
-		const option = variant_option(spec, materialize_input(input));
+	if (spec.t === 'tagged_union') {
+		const option = tagged_union_option(spec, materialize_input(input));
 		return option ? rewrite_input(option, input, at, path, array_at) : input;
 	}
 	if (spec.t === 'union') {
@@ -1166,7 +1166,7 @@ const same_array = (
 };
 
 /**
- * Where a path goes in a schema, the input's value along it picking a variant's
+ * Where a path goes in a schema, the input's value along it picking a tagged union's
  * option: the depth of the first union it reaches, if any, and the schemas at
  * that depth, or at its end.
  */
@@ -1182,8 +1182,8 @@ export const walk_path = (
 		const add = (s2: DifferentialSpec): boolean => {
 			chain.push(s2);
 			if (s2.t === 'union') return true;
-			if (s2.t === 'variant') {
-				const option = variant_option(s2, value);
+			if (s2.t === 'tagged_union') {
+				const option = tagged_union_option(s2, value);
 				return option ? add(option) : s2.of.some(add);
 			}
 			if (WRAPPERS.has(s2.t)) return add((s2 as { of: DifferentialSpec }).of);

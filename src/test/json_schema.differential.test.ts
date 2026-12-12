@@ -54,10 +54,12 @@ describe('the JSON Schema differential', () => {
 				any.compared.output > report.compared.output,
 				`${any.compared.output} outputs with 'any'`
 			);
-			// variants zod refuses are made, one whose discriminator is no literal among them
+			// tagged unions zod refuses are made, one whose discriminator is no literal among them
 			assert.ok(
-				Object.keys(report.refusals).some((line) => line.startsWith('cannot express `variant`')),
-				'no variant refused'
+				Object.keys(report.refusals).some((line) =>
+					line.startsWith('cannot express `tagged_union`')
+				),
+				'no tagged_union refused'
 			);
 		}, 30_000);
 	}

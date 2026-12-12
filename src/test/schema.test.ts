@@ -125,11 +125,11 @@ describe('primitives', () => {
 		}
 	});
 
-	test('an infinity is still a literal, a one_of value, and a bound', () => {
+	test('an infinity is still a literal, a literals value, and a bound', () => {
 		assert(s.is(s.literal(Infinity), Infinity));
 		assert(!s.is(s.literal(Infinity), -Infinity));
 		assert(!s.is(s.literal(Infinity), Number.MAX_VALUE));
-		assert(s.is(s.one_of([Infinity, -Infinity]), -Infinity));
+		assert(s.is(s.literals([Infinity, -Infinity]), -Infinity));
 		assert(s.is(s.union([s.number, s.literal(Infinity)]), Infinity));
 		assert(!s.is(s.union([s.number, s.literal(Infinity)]), -Infinity));
 		// a bound is not a value that is validated
@@ -144,16 +144,16 @@ describe('primitives', () => {
 		);
 	});
 
-	test('literal and one_of', () => {
+	test('literal and literals', () => {
 		assert(s.is(s.literal('a'), 'a'));
 		assert(!s.is(s.literal('a'), 'b'));
 		assert(s.is(s.literal(null), null));
-		assert(s.is(s.one_of(['a', 'b']), 'b'));
+		assert(s.is(s.literals(['a', 'b']), 'b'));
 		assert.strictEqual(issues_of(s.literal(1n), 2n)[0]!.expected, '1');
 		assert.strictEqual(issues_of(s.literal('a'), 'b')[0]!.expected, '"a"');
-		assert.strictEqual(issues_of(s.one_of([1, 'a', null]), 2)[0]!.expected, '1 | "a" | null');
-		assert.deepEqual(issues_of(s.one_of(['a', 'b']), 'c'), [
-			{ kind: 'one_of', expected: '"a" | "b"', received: 'string', path: [], message: undefined }
+		assert.strictEqual(issues_of(s.literals([1, 'a', null]), 2)[0]!.expected, '1 | "a" | null');
+		assert.deepEqual(issues_of(s.literals(['a', 'b']), 'c'), [
+			{ kind: 'literals', expected: '"a" | "b"', received: 'string', path: [], message: undefined }
 		]);
 	});
 
@@ -214,11 +214,11 @@ describe('primitives', () => {
 		for (const value of [0, 1, 'NaN', null, undefined, 1n, true]) {
 			assert(!s.is(s.literal(value), NaN), inspect(value));
 		}
-		assert(s.is(s.one_of([1, NaN]), NaN));
+		assert(s.is(s.literals([1, NaN]), NaN));
 	});
 
 	test('a literal of either zero matches both, and the output is the input', () => {
-		for (const schema of [s.literal(0), s.literal(-0), s.one_of([0, 1]), s.one_of([-0, 1])]) {
+		for (const schema of [s.literal(0), s.literal(-0), s.literals([0, 1]), s.literals([-0, 1])]) {
 			for (const value of [0, -0]) {
 				const result = s.parse(schema, value);
 				assert(result.ok);
@@ -229,7 +229,7 @@ describe('primitives', () => {
 		assert.strictEqual(issues_of(s.literal(-0), 1)[0]!.expected, '0');
 	});
 
-	test('a one_of matches what includes finds, wherever the value is in the list', () => {
+	test('a literals matches what includes finds, wherever the value is in the list', () => {
 		const inputs = [0, -0, 1, NaN, '', 'a', 'NaN', null, undefined, false, true, 1n, {}, [], [NaN]];
 		const lists: Array<Array<s.SchemaLiteral>> = [
 			[],
@@ -251,7 +251,7 @@ describe('primitives', () => {
 			Array.from({ length: 20 }, (_, i) => i)
 		];
 		for (const values of lists) {
-			const schema = s.one_of(values);
+			const schema = s.literals(values);
 			for (const input of inputs) {
 				const result = s.parse(schema, input);
 				assert.strictEqual(result.ok, values.includes(input as any), inspect([values, input]));
@@ -260,14 +260,14 @@ describe('primitives', () => {
 			}
 		}
 		// an empty list matches nothing, `undefined` included, inside an object and out
-		assert(!s.is(s.one_of([]), undefined));
-		assert(!s.is(s.array(s.one_of([])), new Array(1)));
-		assert(!s.is(s.object({ a: s.one_of([]) }), { a: undefined }));
-		assert(!s.is(s.object({ a: s.one_of([]) }), {}));
+		assert(!s.is(s.literals([]), undefined));
+		assert(!s.is(s.array(s.literals([])), new Array(1)));
+		assert(!s.is(s.object({ a: s.literals([]) }), { a: undefined }));
+		assert(!s.is(s.object({ a: s.literals([]) }), {}));
 	});
 
-	test('variant finds an option by a NaN literal, and by either zero', () => {
-		const V = s.variant('t', [
+	test('tagged_union finds an option by a NaN literal, and by either zero', () => {
+		const V = s.tagged_union('t', [
 			s.object({ t: s.literal(NaN), a: s.string }),
 			s.object({ t: s.literal(0), b: s.string })
 		]);
@@ -280,7 +280,13 @@ describe('primitives', () => {
 			{ kind: 'string', expected: 'string', received: 'number', path: ['a'], message: undefined }
 		]);
 		assert.deepEqual(issues_of(V, { t: 1 }), [
-			{ kind: 'variant', expected: 'NaN | 0', received: 'number', path: ['t'], message: undefined }
+			{
+				kind: 'tagged_union',
+				expected: 'NaN | 0',
+				received: 'number',
+				path: ['t'],
+				message: undefined
+			}
 		]);
 	});
 });
@@ -487,7 +493,7 @@ describe('def', () => {
 		bigint: s.bigint,
 		unknown: s.unknown,
 		literal: s.literal('a'),
-		one_of: s.one_of(values),
+		literals: s.literals(values),
 		optional: s.optional(s.string),
 		nullable: s.nullable(s.string),
 		with_default: s.with_default(s.string, 'd'),
@@ -501,7 +507,7 @@ describe('def', () => {
 		keyed_record: s.keyed_record(s.string, s.number),
 		array: s.array(s.string),
 		union: s.union(options),
-		variant: s.variant('kind', [Circle]),
+		tagged_union: s.tagged_union('kind', [Circle]),
 		pipe: s.pipe(s.string, step),
 		min_length: s.min_length(1),
 		max_length: s.max_length(2),
@@ -542,7 +548,7 @@ describe('def', () => {
 			bigint: undefined,
 			unknown: undefined,
 			literal: 'a',
-			one_of: values,
+			literals: values,
 			optional: { schema: s.string },
 			nullable: { schema: s.string },
 			with_default: { schema: s.string, value: 'd' },
@@ -556,7 +562,7 @@ describe('def', () => {
 			keyed_record: { key: s.string, value: s.number },
 			array: s.string,
 			union: options,
-			variant: { key: 'kind', options: [Circle] },
+			tagged_union: { key: 'kind', options: [Circle] },
 			pipe: [s.string, step],
 			min_length: 1,
 			max_length: 2,
@@ -576,10 +582,10 @@ describe('def', () => {
 			assert.deepEqual<unknown>(by_kind[kind].def, expected[kind], kind);
 		}
 		// what was given is held as it is, not copied
-		assert.strictEqual(by_kind.one_of.def, values);
+		assert.strictEqual(by_kind.literals.def, values);
 		assert.strictEqual(by_kind.object.def, entries);
 		assert.strictEqual(by_kind.union.def, options);
-		assert.strictEqual(by_kind.variant.def.options[0], Circle);
+		assert.strictEqual(by_kind.tagged_union.def.options[0], Circle);
 		assert.strictEqual(by_kind.lazy.def, lazy_get);
 		assert.strictEqual(by_kind.regex.def, pattern);
 		assert.strictEqual(by_kind.check.def, check_fn);
@@ -614,8 +620,8 @@ describe('def', () => {
 		}
 	});
 
-	test('variant finds its literals through message, flavor, and brand', () => {
-		const V = s.variant('kind', [
+	test('tagged_union finds its literals through message, flavor, and brand', () => {
+		const V = s.tagged_union('kind', [
 			s.message(s.object({ kind: s.message(s.literal('a'), 'x'), n: s.number }), 'y'),
 			s.strip_object({ kind: s.flavor(s.literal('b'), 'B') }),
 			s.loose_object({ kind: s.brand(s.literal(3), 'C') })
@@ -655,7 +661,7 @@ describe('def', () => {
 					case 'union':
 					case 'pipe':
 						return [...schema.def];
-					case 'variant':
+					case 'tagged_union':
 						return [...schema.def.options];
 					default:
 						return [];
@@ -675,7 +681,7 @@ describe('def', () => {
 			kind: 'leaf' | 'branch';
 			children?: Array<Tree>;
 		}
-		const Tree: s.Schema<Tree> = s.variant('kind', [
+		const Tree: s.Schema<Tree> = s.tagged_union('kind', [
 			s.object({ kind: s.literal('leaf') }),
 			s.object({
 				kind: s.literal('branch'),
@@ -684,7 +690,7 @@ describe('def', () => {
 		]);
 		assert(s.is_schema(Tree));
 		assert.deepEqual(kinds_of(Tree), [
-			'variant',
+			'tagged_union',
 			'object',
 			'literal',
 			'object',
@@ -779,7 +785,7 @@ describe('types', () => {
 		const _User = s.strip_object({
 			name: s.string,
 			age: s.optional(s.number),
-			role: s.with_default(s.one_of(['user', 'admin']), 'user'),
+			role: s.with_default(s.literals(['user', 'admin']), 'user'),
 			tags: s.array(s.string)
 		});
 		expectTypeOf<s.Infer<typeof _User>>().toEqualTypeOf<{
@@ -845,7 +851,7 @@ describe('types', () => {
 		s.pipe(s.bigint, s.max_value(0));
 	});
 
-	test('infers through pipe, union, and variant', () => {
+	test('infers through pipe, union, and tagged_union', () => {
 		const _Length = s.pipe(
 			s.string,
 			s.min_length(1),
@@ -857,7 +863,7 @@ describe('types', () => {
 		const _U = s.union([s.string, s.literal(1), s.nullable(s.boolean)]);
 		expectTypeOf<s.Infer<typeof _U>>().toEqualTypeOf<string | 1 | boolean | null>();
 
-		const _Shape = s.variant('kind', [
+		const _Shape = s.tagged_union('kind', [
 			s.object({ kind: s.literal('circle'), radius: s.number }),
 			s.object({ kind: s.literal('square'), size: s.number })
 		]);
@@ -1061,8 +1067,8 @@ describe('types', () => {
 		expectTypeOf<s.Infer<typeof _f_lazy>>().toEqualTypeOf<F | null>();
 		const _f_union = s.flavor(s.union([s.string, s.literal(null), s.literal(undefined)]), 'N');
 		expectTypeOf<s.Infer<typeof _f_union>>().toEqualTypeOf<F | null | undefined>();
-		const _f_one_of = s.flavor(s.one_of(['a', null]), 'N');
-		expectTypeOf<s.Infer<typeof _f_one_of>>().toEqualTypeOf<s.Flavored<'a', 'N'> | null>();
+		const _f_literals = s.flavor(s.literals(['a', null]), 'N');
+		expectTypeOf<s.Infer<typeof _f_literals>>().toEqualTypeOf<s.Flavored<'a', 'N'> | null>();
 		const _f_pipe = s.flavor(
 			s.pipe(
 				s.nullable(s.string),
@@ -1092,8 +1098,8 @@ describe('types', () => {
 		expectTypeOf<s.Infer<typeof _b_lazy>>().toEqualTypeOf<B | null>();
 		const _b_union = s.brand(s.union([s.string, s.literal(null), s.literal(undefined)]), 'N');
 		expectTypeOf<s.Infer<typeof _b_union>>().toEqualTypeOf<B | null | undefined>();
-		const _b_one_of = s.brand(s.one_of(['a', null]), 'N');
-		expectTypeOf<s.Infer<typeof _b_one_of>>().toEqualTypeOf<s.Branded<'a', 'N'> | null>();
+		const _b_literals = s.brand(s.literals(['a', null]), 'N');
+		expectTypeOf<s.Infer<typeof _b_literals>>().toEqualTypeOf<s.Branded<'a', 'N'> | null>();
 		const _b_pipe = s.brand(
 			s.pipe(
 				s.nullable(s.string),
@@ -1250,7 +1256,7 @@ describe('types', () => {
 				case 'literal':
 					expectTypeOf(schema.def).toEqualTypeOf<s.SchemaLiteral>();
 					break;
-				case 'one_of':
+				case 'literals':
 					expectTypeOf(schema.def).toEqualTypeOf<ReadonlyArray<s.SchemaLiteral>>();
 					break;
 				case 'optional':
@@ -1289,7 +1295,7 @@ describe('types', () => {
 				case 'pipe':
 					expectTypeOf(schema.def).toEqualTypeOf<ReadonlyArray<s.SchemaNode>>();
 					break;
-				case 'variant':
+				case 'tagged_union':
 					expectTypeOf(schema.def.key).toEqualTypeOf<string>();
 					expectTypeOf(schema.def.options).toEqualTypeOf<
 						ReadonlyArray<s.SchemaNode<'object' | 'loose_object' | 'strip_object'>>
@@ -1334,9 +1340,9 @@ describe('types', () => {
 			readonly schema: typeof s.number;
 			readonly value: number;
 		}>();
-		const _OneOf = s.one_of(['a', 'b']);
-		expectTypeOf(_OneOf.kind).toEqualTypeOf<'one_of'>();
-		expectTypeOf(_OneOf.def).toEqualTypeOf<readonly ['a', 'b']>();
+		const _Literals = s.literals(['a', 'b']);
+		expectTypeOf(_Literals.kind).toEqualTypeOf<'literals'>();
+		expectTypeOf(_Literals.def).toEqualTypeOf<readonly ['a', 'b']>();
 		// a typed schema is a node of its kind, and of no other
 		expectTypeOf(_Optional).toExtend<s.SchemaNode<'optional'>>();
 		expectTypeOf(_Optional).toExtend<s.SchemaNode>();
@@ -1363,26 +1369,26 @@ describe('types', () => {
 		narrow(s.string, s.string, s.string);
 	});
 
-	test('variant does not take a wrapper or an object_with_rest for an option', () => {
+	test('tagged_union does not take a wrapper or an object_with_rest for an option', () => {
 		const Circle = s.object({ kind: s.literal('circle') });
 		// @ts-expect-error a wrapper's def is not an object schema's entries
-		assert.throws(() => s.variant('kind', [s.optional(Circle)]));
+		assert.throws(() => s.tagged_union('kind', [s.optional(Circle)]));
 		// @ts-expect-error nor is it when the key is the one a wrapper has
-		s.variant('schema', [s.nullable(s.literal('a'))]);
+		s.tagged_union('schema', [s.nullable(s.literal('a'))]);
 		// nor a default's, when its value is of type `any` or is a schema
 		const Any = s.unknown as s.Schema<any>;
 		// @ts-expect-error a value of type `any` is not a schema's entries
-		assert.throws(() => s.variant('kind', [s.with_default(Any, 1)]), TypeError);
+		assert.throws(() => s.tagged_union('kind', [s.with_default(Any, 1)]), TypeError);
 		const OfSchema = s.unknown as s.Schema<s.Schema<'x', 'x', 'literal', 'x'>>;
 		// @ts-expect-error a value that is a schema is not one either
-		s.variant('value', [s.with_default(OfSchema, s.literal('x'))]);
+		s.tagged_union('value', [s.with_default(OfSchema, s.literal('x'))]);
 		// @ts-expect-error nor is the wrapped schema, under its key
-		s.variant('schema', [s.with_default(OfSchema, s.literal('x'))]);
+		s.tagged_union('schema', [s.with_default(OfSchema, s.literal('x'))]);
 		// @ts-expect-error nor a `make` that returns `any`
-		assert.throws(() => s.variant('kind', [s.with_default_fn(Any, () => 1)]), TypeError);
+		assert.throws(() => s.tagged_union('kind', [s.with_default_fn(Any, () => 1)]), TypeError);
 		// nor an `object_with_rest`'s, when its entries are of type `any`
 		// @ts-expect-error its `rest` is not an entry
-		s.variant('rest', [s.object_with_rest({} as any, s.literal('a'))]);
+		s.tagged_union('rest', [s.object_with_rest({} as any, s.literal('a'))]);
 	});
 
 	test('the object, key, and entry of run are optional, and a key is optional where a missing one matches', () => {

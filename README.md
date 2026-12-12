@@ -21,7 +21,7 @@ import * as s from '@fuzdev/fuz_schema/schema.ts';
 const User = s.object({
 	name: s.pipe(s.string, s.min_length(1)),
 	age: s.optional(s.number),
-	role: s.with_default(s.one_of(['user', 'admin']), 'user')
+	role: s.with_default(s.literals(['user', 'admin']), 'user')
 });
 type User = s.Infer<typeof User>;
 type UserInput = s.InferInput<typeof User>; // what a parse takes: `role` may be left out
@@ -153,7 +153,7 @@ The library refuses a hazard it can see at no one's cost:
   where `received` is the type of the value that failed, not the value, and `path` the keys to it:
   a Valibot issue holds the value, as its `input` and in each item of its path.
   `format_issue` writes the text.
-- **`variant` dispatches by map**, not by scanning its options, so each option's discriminator is a `literal`.
+- **`tagged_union` dispatches by map**, not by scanning its options, so each option's discriminator is a `literal`.
 
 ### What copy-on-write gives up
 
@@ -184,9 +184,9 @@ The input is never mutated, and `strip_object` still drops unknown keys.
 | A string's length, to `min_length` and `max_length` | UTF-16 code units | UTF-16 code units | a surrogate pair counts as one |
 | A default | the value it was given, shared by every output it fills, not run through the schema | what its schema makes of it | a copy, not run through the schema |
 | An unknown key, to `object` | refused: `strip_object` drops it, and `loose_object` keeps it | dropped | dropped |
-| An array, to an object schema, `record`, `keyed_record`, or `variant` | refused | taken as an object | refused |
-| A `variant` option whose discriminator is a `one_of` or an `optional` | never picked, and the types don't refuse it | picked | picked |
-| Two `variant` options with one value | the later is picked | both tried | throws on its first parse |
+| An array, to an object schema, `record`, `keyed_record`, or `tagged_union` | refused | taken as an object | refused |
+| A `tagged_union` option whose discriminator is a `literals` or an `optional` | never picked, and the types don't refuse it | picked | picked |
+| Two `tagged_union` options with one value | the later is picked | both tried | throws on its first parse |
 | A recursive `union` | walks a node's children once for each option that reads them | the same | walks them once |
 | The issues of a failing parse | the first hundred | every one | every one |
 | `parse` | returns a result, and `parse_or_throw` throws | throws, and `safeParse` returns a result | throws, and `safeParse` returns a result |
@@ -207,8 +207,8 @@ Three of these catch ported code:
 | `object` | `object` | `strip_object` |
 | `looseObject` | `looseObject` | `loose_object` |
 | `objectWithRest` | `.catchall()` | `object_with_rest` |
-| `picklist` | `enum` | `one_of` |
-| `variant` | `discriminatedUnion` | `variant` |
+| `picklist` | `enum` | `literals` |
+| `tagged_union` | `discriminatedUnion` | `tagged_union` |
 | `optional(schema, value)` | `.default(value)` | `with_default`, whose value is not run through the schema |
 | `optional(schema, () => value)` | `.default(() => value)` | `with_default_fn`, for an array or object |
 | `record(string(), value)` | `record(string(), value)` | `record(value)` |
@@ -240,18 +240,18 @@ Everything in this table is a named export of `schema.ts`, used through a namesp
 
 | | |
 |---|---|
-| primitives | `string`, `number`, `boolean`, `bigint`, `unknown`, `literal`, `one_of`, `void` |
+| primitives | `string`, `number`, `boolean`, `bigint`, `unknown`, `literal`, `literals`, `void` |
 | wrappers | `optional`, `nullable`, `with_default`, `with_default_fn`, `lazy`, `message` |
 | nominal | `flavor`, `brand` |
-| containers | `object`, `loose_object`, `strip_object`, `object_with_rest`, `record`, `keyed_record`, `array`, `union`, `memo_union`, `variant` |
+| containers | `object`, `loose_object`, `strip_object`, `object_with_rest`, `record`, `keyed_record`, `array`, `union`, `memo_union`, `tagged_union` |
 | pipe and actions | `pipe`, `check`, `check_at`, `transform`, `to_lower_case`, `to_integer`, `regex`, `min_length`, `max_length`, `min_value`, `max_value`, `integer`, `safe_integer` |
 | formats | `uuid`, `iso_datetime` |
 | entry points | `parse`, `parse_or_throw`, `is` |
 | issues | `format_issue`, `format_issue_with_value`, `get_issue_value`, `SchemaError`, `fail` |
 | introspection | `is_schema`, `is_memo_union`, `SchemaNode`, `SchemaKind`, `SchemaDef`, `SchemaDefs`, `SchemaOfKind` |
 | types | `Infer`, `InferInput`, `Schema`, `AnySchema`, `SchemaContext`, `SchemaAction`, `SchemaRefinement`, `SchemaIssue`, `SchemaResult`, `Flavored`, `Branded` |
-| types of the schemas | `ObjectSchema`, `StripObjectSchema`, `LooseObjectSchema`, `ObjectWithRestSchema`, `ArraySchema`, `RecordSchema`, `KeyedRecordSchema`, `UnionSchema`, `VariantSchema`, `OptionalSchema`, `NullableSchema`, `WithDefaultSchema`, `WithUndefinedDefaultSchema`, `WithDefaultFnSchema`, `WithUndefinedDefaultFnSchema`, `LazySchema`, `PipeSchema`, `BrandSchema`, `FlavorSchema`, `LiteralSchema`, `OneOfSchema`, `StringSchema`, `NumberSchema`, `BooleanSchema`, `BigintSchema`, `UnknownSchema`, `VoidSchema` |
-| types to name a schema's | `SchemaEntries`, `SchemaStrictObjectOutput`, `SchemaStrictObjectInput`, `SchemaStripObjectInput`, `SchemaObjectOutput`, `SchemaObjectInput`, `SchemaKeyedRecord` |
+| types of the schemas | `ObjectSchema`, `StripObjectSchema`, `LooseObjectSchema`, `ObjectWithRestSchema`, `ArraySchema`, `RecordSchema`, `KeyedRecordSchema`, `UnionSchema`, `TaggedUnionSchema`, `OptionalSchema`, `NullableSchema`, `WithDefaultSchema`, `WithUndefinedDefaultSchema`, `WithDefaultFnSchema`, `WithUndefinedDefaultFnSchema`, `LazySchema`, `PipeSchema`, `BrandSchema`, `FlavorSchema`, `LiteralSchema`, `LiteralsSchema`, `StringSchema`, `NumberSchema`, `BooleanSchema`, `BigintSchema`, `UnknownSchema`, `VoidSchema` |
+| types to name a schema's | `SchemaEntries`, `SchemaObjectOutput`, `SchemaObjectInput`, `SchemaStripObjectInput`, `SchemaEntriesOutput`, `SchemaEntriesInput`, `SchemaKeyedRecord` |
 
 `parse` returns `{ok: true, value}` or `{ok: false, issues}`.
 `parse_or_throw` returns the value or throws a `SchemaError` listing the first ten of its issues and how many more failures there were.
@@ -271,7 +271,7 @@ interface Tree {
 	kind: 'leaf' | 'branch';
 	// ...
 }
-const Tree: s.Schema<Tree> = s.variant('kind', [
+const Tree: s.Schema<Tree> = s.tagged_union('kind', [
 	s.object({kind: s.literal('leaf'), value: s.number}),
 	s.object({kind: s.literal('branch'), children: s.array(s.lazy(() => Tree))})
 ]);
@@ -316,10 +316,10 @@ with `key`, a schema of strings whose output becomes the output's key:
 const Scores = s.keyed_record(s.pipe(s.string, s.regex(/^[a-z]+$/)), s.number); // Record<string, number>
 const Uuid = s.brand(s.pipe(s.string, s.uuid, s.to_lower_case), 'Uuid');
 const Counts = s.keyed_record(Uuid, s.number); // Record<Uuid, number>, each key lowercase
-const Limits = s.keyed_record(s.one_of(['cpu', 'memory']), s.number); // {cpu?: number; memory?: number}
+const Limits = s.keyed_record(s.literals(['cpu', 'memory']), s.number); // {cpu?: number; memory?: number}
 ```
 
-No key is required, so a `one_of` or `literal` key types each key as optional, as Valibot's `record` of a `picklist` and Zod's `partialRecord` do.
+No key is required, so a `literals` or `literal` key types each key as optional, as Valibot's `record` of a `picklist` and Zod's `partialRecord` do.
 A key that `key` refuses is an `invalid_key` issue at that key, and `value` isn't run on its value.
 When two keys give the same key, like `A` and `a` under `to_lower_case`, the output has the last one's value in the first one's place,
 and a key that gives `__proto__` is left out: [`docs/design.md`](docs/design.md#records) has the rest.
@@ -333,7 +333,7 @@ A key the input lacks reads as `undefined`, so it fails unless its entry accepts
 `optional`, `with_default`, and `with_default_fn` do, which is how a key is made optional,
 and so does a `nullable`, a `lazy`, or a `union` that reaches one of them, as in Zod; Valibot needs the key under each.
 
-`unknown`, `literal(undefined)` (and so `s.void`), and a `one_of` with `undefined` among its values
+`unknown`, `literal(undefined)` (and so `s.void`), and a `literals` with `undefined` among its values
 accept `undefined` and still need their key, own or inherited, as in Valibot and Zod:
 `{}` doesn't match `s.object({a: s.unknown})` and `{a: undefined}` does.
 They need it under `nullable`, `lazy`, `message`, a `union`, and at the start of a `pipe` too,
@@ -356,7 +356,7 @@ takes time exponential in the input's depth, since each option walks them again:
 with two such options the time doubles with each level. Valibot's does the same, and Zod's `union` walks them once, see [`docs/design.md`](docs/design.md#unions-and-recursion).
 On untrusted input of that shape:
 
-- use `variant`, or
+- use `tagged_union`, or
 - put the `literal` entries that tell the options apart first in each option, if there are any, or
 - use `memo_union`, a `union` that keeps, for one parse, what it gave each object or array it was probed with,
   so it's asked about each once
@@ -418,9 +418,9 @@ const UserEntries = {kind: s.literal('user'), name: s.string, age: s.optional(s.
 export interface UserSchema extends s.ObjectSchema<typeof UserEntries> {}
 export const User: UserSchema = s.object(UserEntries);
 
-// a variant of named options needs no annotation: its declaration is
-// `s.VariantSchema<"kind", readonly [UserSchema, BotSchema]>`
-export const Actor = s.variant('kind', [User, Bot]);
+// a tagged union of named options needs no annotation: its declaration is
+// `s.TaggedUnionSchema<"kind", readonly [UserSchema, BotSchema]>`
+export const Actor = s.tagged_union('kind', [User, Bot]);
 
 // a pipe's output is written out wherever it is held, even one its steps leave as it was:
 // name the output, then the pipe
@@ -443,7 +443,7 @@ and writes out one that has no name:
 ```ts
 export interface User extends s.Infer<typeof User> {}
 // or from the entries, and the input too
-export interface UserInput extends s.SchemaStrictObjectInput<typeof UserEntries> {}
+export interface UserInput extends s.SchemaObjectInput<typeof UserEntries> {}
 ```
 
 The name is for your own annotations: a parse of `User` is still typed by the written-out output.
@@ -641,7 +641,7 @@ const mismatched_es = mismatched.ok ? [] : mismatched.issues.map(translate_es);
 The catalogue reads `expected` as the library writes it, which doesn't tell everything apart:
 
 - a bound is a number inside the text, `length >= 3` or `<= 10`
-- a bigint is written without its `n`, so `one_of([1n, 1])` expects `1 | 1`, and `-0` is written `0`, in a literal and in a bound
+- a bigint is written without its `n`, so `literals([1n, 1])` expects `1 | 1`, and `-0` is written `0`, in a literal and in a bound
 - a `regex` expects the text it was given or its pattern, and a `check` the text it was given or `check`:
   the author's words, which a catalogue can translate only by using them as a key
 
@@ -752,8 +752,8 @@ whose output type is `unknown`.
 `introspect.ts` has the walks you'd otherwise write:
 
 - `unwrap_schema` goes through `optional`, `nullable`, `with_default`, `with_default_fn`, `pipe`, and `lazy`
-- `get_schema_meta` finds a key on the outermost layer that has it
-- `find_schema_meta` finds every value of a key on any schema a value can reach, `{structural: true}` for containers' children too, reading each schema once so a recursion ends
+- `resolve_schema_meta` finds a key on the outermost layer that has it
+- `collect_schema_meta` finds every value of a key on any schema a value can reach, `{structural: true}` for containers' children too, reading each schema once so a recursion ends
 - `get_schema_entries` reads an object schema's entries under its wrappers
 - `get_schema_fields` reads each entry with its default and description, never calling a `with_default_fn`'s function
 - `format_schema_type` renders the type a schema accepts, for help output
@@ -791,8 +791,8 @@ and as an object entry `meta(s.optional(...), ...)` still makes the key optional
 - Calling `meta` on a schema that has metadata merges the two, the new keys winning.
 - `get_meta` reads the object it is given and nothing inside it.
   For `s.optional(Port)` that is `undefined`, and `get_meta(schema.def.schema)` finds it:
-  metadata on a nested schema is reached by [walking](#introspection). `get_schema_meta` walks the layers,
-  and `find_schema_meta` every schema a value can reach.
+  metadata on a nested schema is reached by [walking](#introspection). `resolve_schema_meta` walks the layers,
+  and `collect_schema_meta` every schema a value can reach.
 - `flavor` and `brand` return the schema itself, so its metadata is still there.
   `message` builds a new schema and carries the metadata over, the same object,
   so `meta` goes inside or outside it alike, and one outside merges as on any schema.

@@ -49,8 +49,8 @@ fn schemas() -> Vec<(&'static str, Schema)> {
             b.nullable(piped)
         }),
         ("literal", |b| b.literal("a")),
-        ("one_of", |b| {
-            b.one_of([
+        ("literals", |b| {
+            b.literals([
                 SchemaLiteral::from(1),
                 SchemaLiteral::Null,
                 SchemaLiteral::from("a"),
@@ -145,24 +145,24 @@ fn schemas() -> Vec<(&'static str, Schema)> {
             let second = b.object([("a", string), ("b", number)]);
             b.union([numbers, first, strings, second])
         }),
-        ("union_of_variant", |b| {
+        ("union_of_tagged_union", |b| {
             let x = b.literal("x");
             let number = b.number();
             let option = b.object([("a", x), ("b", number)]);
-            let variant = b.variant("a", [option]);
-            let items = b.array(variant);
-            b.union([number, variant, items])
+            let tagged_union = b.tagged_union("a", [option]);
+            let items = b.array(tagged_union);
+            b.union([number, tagged_union, items])
         }),
-        // a variant among options that could take an object too, so the
-        // object is read whole before the variant sees its discriminator
-        ("union_of_variant_and_object", |b| {
+        // a tagged union among options that could take an object too, so the
+        // object is read whole before the tagged union sees its discriminator
+        ("union_of_tagged_union_and_object", |b| {
             let x = b.literal("x");
             let number = b.number();
             let option = b.object([("a", x), ("b", number)]);
-            let variant = b.variant("a", [option]);
+            let tagged_union = b.tagged_union("a", [option]);
             let loose = b.loose_object([("b", number)]);
-            let items = b.array(variant);
-            b.union([variant, loose, items])
+            let items = b.array(tagged_union);
+            b.union([tagged_union, loose, items])
         }),
         // more entries than are searched in order
         ("wide", |b| {
@@ -198,13 +198,13 @@ fn schemas() -> Vec<(&'static str, Schema)> {
             b.define(lazy, union);
             lazy
         }),
-        ("variant", |b| {
+        ("tagged_union", |b| {
             let x = b.literal("x");
             let one = b.literal(1);
             let number = b.number();
             let first = b.object([("a", x), ("b", number)]);
             let second = b.loose_object([("a", one)]);
-            b.variant("a", [first, second])
+            b.tagged_union("a", [first, second])
         }),
         ("string_pipe", |b| {
             let string = b.string();
@@ -354,7 +354,7 @@ const TEXTS: &[(&str, Mark)] = &[
     (r#"{"\u0062":"s","a":1}"#, Mark::Same),
     (r#"{"\"":1,"a":1}"#, Mark::Same),
     (r#"{"a\u0000":1,"a":1}"#, Mark::Same),
-    // a variant's discriminator after the other keys, in and out of an array
+    // a tagged union's discriminator after the other keys, in and out of an array
     (r#"[{"b":2,"a":"x"}]"#, Mark::Same),
     (r#"[{"b":2,"a":"y"}]"#, Mark::Same),
     (r#"{"b":"2","a":"x"}"#, Mark::Same),
@@ -559,7 +559,7 @@ fn the_evaluators_agree_on_a_large_text() {
         let id = b.pipe([number, integer]);
         let short = b.max_length(8.0);
         let name = b.pipe([string, short]);
-        let tag = b.one_of([
+        let tag = b.literals([
             SchemaLiteral::from("a"),
             SchemaLiteral::from("b"),
             SchemaLiteral::from("c"),

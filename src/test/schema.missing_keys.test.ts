@@ -249,21 +249,26 @@ describe('missing keys', () => {
 		['pipe of an optional unknown', s.pipe(s.optional(s.unknown), passes), true, true],
 		// a step of a `pipe` after its first is handed neither
 		['pipe with unknown as an action', s.pipe(s.optional(s.unknown), s.unknown), true, true],
-		// a `literal` of `undefined` and a `one_of` with it look for their key as
+		// a `literal` of `undefined` and a `literals` with it look for their key as
 		// `unknown` does, as the entry and wherever they are handed the object
 		['undefined literal', s.literal(undefined), false, true],
 		['void', s.void, false, true],
 		['optional void', s.optional(s.void), true, true],
-		['one_of with undefined', s.one_of(['x', undefined]), false, true],
-		['one_of of undefined alone', s.one_of([undefined]), false, true],
+		['literals with undefined', s.literals(['x', undefined]), false, true],
+		['literals of undefined alone', s.literals([undefined]), false, true],
 		['flavor undefined literal', s.flavor(s.literal(undefined), 'F'), false, true],
-		['brand one_of with undefined', s.brand(s.one_of(['x', undefined]), 'B'), false, true],
+		['brand literals with undefined', s.brand(s.literals(['x', undefined]), 'B'), false, true],
 		['nullable undefined literal', s.nullable(s.literal(undefined)), false, true],
-		['nullable one_of with undefined', s.nullable(s.one_of(['x', undefined])), false, true],
+		['nullable literals with undefined', s.nullable(s.literals(['x', undefined])), false, true],
 		['lazy undefined literal', s.lazy(() => s.literal(undefined)), false, true],
-		['lazy one_of with undefined', s.lazy(() => s.one_of(['x', undefined])), false, true],
+		['lazy literals with undefined', s.lazy(() => s.literals(['x', undefined])), false, true],
 		['pipe of an undefined literal', s.pipe(s.literal(undefined), accepts), false, true],
-		['pipe of a one_of with undefined', s.pipe(s.one_of(['x', undefined]), accepts), false, true],
+		[
+			'pipe of a literals with undefined',
+			s.pipe(s.literals(['x', undefined]), accepts),
+			false,
+			true
+		],
 		[
 			'nullable lazy pipe of an undefined literal',
 			s.nullable(s.lazy(() => s.pipe(s.literal(undefined), accepts))),
@@ -279,8 +284,8 @@ describe('missing keys', () => {
 			{ ...MISSING_KEY, message: 'm' }
 		],
 		[
-			'message one_of with undefined',
-			s.message(s.one_of(['x', undefined]), 'm'),
+			'message literals with undefined',
+			s.message(s.literals(['x', undefined]), 'm'),
 			false,
 			true,
 			undefined,
@@ -303,8 +308,8 @@ describe('missing keys', () => {
 			union_issue('string | undefined')
 		],
 		[
-			'union with a one_of with undefined',
-			s.union([s.number, s.one_of(['x', undefined])]),
+			'union with a literals with undefined',
+			s.union([s.number, s.literals(['x', undefined])]),
 			false,
 			true,
 			undefined,
@@ -320,10 +325,10 @@ describe('missing keys', () => {
 		],
 		// an `optional` or a `with_default` takes the `undefined` first
 		['optional undefined literal', s.optional(s.literal(undefined)), true, true],
-		['optional one_of with undefined', s.optional(s.one_of(['x', undefined])), true, true],
+		['optional literals with undefined', s.optional(s.literals(['x', undefined])), true, true],
 		[
-			'with_default one_of with undefined',
-			s.with_default(s.one_of(['x', undefined]), 'x'),
+			'with_default literals with undefined',
+			s.with_default(s.literals(['x', undefined]), 'x'),
 			true,
 			true,
 			'x'
@@ -356,7 +361,7 @@ describe('missing keys', () => {
 		for (const factory of factories) {
 			for (const [name, entry, missing, undefined_value, filled, issue] of cases) {
 				const O = factory({ a: entry });
-				const V = s.variant('kind', [factory({ kind: s.literal('k'), a: entry })]);
+				const V = s.tagged_union('kind', [factory({ kind: s.literal('k'), a: entry })]);
 				const inputs: Array<[schema: s.AnySchema, input: Record<string, unknown>]> = [
 					[O, {}],
 					[V, { kind: 'k' }]
@@ -429,7 +434,7 @@ describe('missing keys', () => {
 		}
 	});
 
-	test('a literal of undefined and a one_of with it need their key, as unknown does', () => {
+	test('a literal of undefined and a literals with it need their key, as unknown does', () => {
 		const literal_issue: s.SchemaIssue = {
 			kind: 'literal',
 			expected: 'undefined',
@@ -437,8 +442,8 @@ describe('missing keys', () => {
 			path: ['a'],
 			message: undefined
 		};
-		const one_of_issue: s.SchemaIssue = {
-			kind: 'one_of',
+		const literals_issue: s.SchemaIssue = {
+			kind: 'literals',
 			expected: '"x" | undefined',
 			received: 'string',
 			path: ['a'],
@@ -446,7 +451,7 @@ describe('missing keys', () => {
 		};
 		for (const factory of factories) {
 			const L = factory({ a: s.literal(undefined) });
-			const O = factory({ a: s.one_of(['x', undefined]) });
+			const O = factory({ a: s.literals(['x', undefined]) });
 			for (const schema of [L, O]) {
 				const at = `${schema.kind}: ${schema.def.a.kind}`;
 				// missing
@@ -489,9 +494,13 @@ describe('missing keys', () => {
 			const present: unknown = { a: 'x' };
 			assert.strictEqual(s.parse_or_throw(O, present), present);
 			assert(!s.is(O, { a: 'y' }));
-			assert.deepEqual(issues_of(O, { a: 'y' }), [one_of_issue]);
+			assert.deepEqual(issues_of(O, { a: 'y' }), [literals_issue]);
 			// in the order of the entries, before an unknown key, and a probe builds nothing
-			const Three = factory({ a: s.string, b: s.literal(undefined), c: s.one_of([1, undefined]) });
+			const Three = factory({
+				a: s.string,
+				b: s.literal(undefined),
+				c: s.literals([1, undefined])
+			});
 			assert.deepEqual(
 				issues_of(Three, { a: 1 }).map((issue) => [issue.kind, issue.path]),
 				[
@@ -523,9 +532,9 @@ describe('missing keys', () => {
 		]);
 	});
 
-	test('a one_of needs its key wherever undefined is among its values', () => {
+	test('a literals needs its key wherever undefined is among its values', () => {
 		for (const factory of factories) {
-			const First = factory({ a: s.one_of([undefined, 'x']) });
+			const First = factory({ a: s.literals([undefined, 'x']) });
 			assert.strictEqual(First.def.a.run.length, 4);
 			assert(!s.is(First, {}));
 			assert.deepEqual(issues_of(First, {}), [MISSING_KEY]);
@@ -537,16 +546,16 @@ describe('missing keys', () => {
 		}
 	});
 
-	test('a literal of undefined and a one_of with it outside an object accept undefined', () => {
+	test('a literal of undefined and a literals with it outside an object accept undefined', () => {
 		const schemas: Array<[schema: s.AnySchema, input: unknown]> = [
 			[s.literal(undefined), undefined],
-			[s.one_of(['x', undefined]), undefined],
+			[s.literals(['x', undefined]), undefined],
 			[s.array(s.literal(undefined)), [undefined]],
 			// a hole, which is no key of the array
 			[s.array(s.literal(undefined)), new Array(1)],
-			[s.array(s.one_of(['x', undefined])), new Array(1)],
+			[s.array(s.literals(['x', undefined])), new Array(1)],
 			[s.record(s.literal(undefined)), { a: undefined }],
-			[s.record(s.one_of(['x', undefined])), { a: undefined }],
+			[s.record(s.literals(['x', undefined])), { a: undefined }],
 			[s.union([s.string, s.literal(undefined)]), undefined],
 			[
 				s.pipe(
@@ -555,7 +564,7 @@ describe('missing keys', () => {
 				),
 				undefined
 			],
-			[s.message(s.one_of(['x', undefined]), 'm'), undefined],
+			[s.message(s.literals(['x', undefined]), 'm'), undefined],
 			[s.nullable(s.literal(undefined)), undefined],
 			[s.lazy(() => s.literal(undefined)), undefined]
 		];
@@ -567,18 +576,18 @@ describe('missing keys', () => {
 		}
 		// and called as anything but an object schema calls them
 		const ctx: s.SchemaContext = { issues: undefined, fails: 0, probe: false };
-		const bare: Array<s.AnySchema> = [s.literal(undefined), s.one_of([undefined])];
+		const bare: Array<s.AnySchema> = [s.literal(undefined), s.literals([undefined])];
 		for (const schema of bare) assert.strictEqual(schema.run(undefined, ctx), undefined);
 		assert.strictEqual(ctx.fails, 0);
 	});
 
-	test('only a literal of undefined and a one_of with it take the object and the key', () => {
+	test('only a literal of undefined and a literals with it take the object and the key', () => {
 		assert.strictEqual(s.literal(undefined).run.length, 4);
-		assert.strictEqual(s.one_of(['x', undefined]).run.length, 4);
-		assert.strictEqual(s.one_of([undefined]).run.length, 4);
+		assert.strictEqual(s.literals(['x', undefined]).run.length, 4);
+		assert.strictEqual(s.literals([undefined]).run.length, 4);
 		// so the schemas that pass them on do around either
 		assert.strictEqual(s.nullable(s.literal(undefined)).run.length, 4);
-		assert.strictEqual(s.union([s.string, s.one_of(['x', undefined])]).run.length, 4);
+		assert.strictEqual(s.union([s.string, s.literals(['x', undefined])]).run.length, 4);
 		assert.strictEqual(
 			s.pipe(
 				s.literal(undefined),
@@ -596,9 +605,9 @@ describe('missing keys', () => {
 			s.literal(null),
 			s.literal(false),
 			s.literal(''),
-			s.one_of(['x', 'y']),
-			s.one_of([null, 0, '', false, NaN]),
-			s.one_of([])
+			s.literals(['x', 'y']),
+			s.literals([null, 0, '', false, NaN]),
+			s.literals([])
 		]) {
 			assert.strictEqual(schema.run.length, 2, String(schema.def));
 			assert.strictEqual(s.nullable(schema).run.length, 2, String(schema.def));
@@ -615,9 +624,9 @@ describe('missing keys', () => {
 		}
 	});
 
-	test('a variant option whose discriminator is a literal of undefined needs the key', () => {
+	test('a tagged_union option whose discriminator is a literal of undefined needs the key', () => {
 		for (const factory of factories) {
-			const V = s.variant('t', [
+			const V = s.tagged_union('t', [
 				factory({ t: s.literal(undefined), x: s.string }),
 				factory({ t: s.literal('b') })
 			]);
@@ -642,11 +651,14 @@ describe('missing keys', () => {
 			}
 			const other: unknown = { t: 'b' };
 			assert.strictEqual(s.parse_or_throw(V, other), other);
-			// with no such option a missing key is the variant's own issue, as it was
-			const W = s.variant('t', [factory({ t: s.literal('a') }), factory({ t: s.literal('b') })]);
+			// with no such option a missing key is the tagged union's own issue, as it was
+			const W = s.tagged_union('t', [
+				factory({ t: s.literal('a') }),
+				factory({ t: s.literal('b') })
+			]);
 			assert.deepEqual(issues_of(W, {}), [
 				{
-					kind: 'variant',
+					kind: 'tagged_union',
 					expected: '"a" | "b"',
 					received: 'undefined',
 					path: ['t'],

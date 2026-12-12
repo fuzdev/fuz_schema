@@ -1,12 +1,12 @@
 import * as s from '#lib/schema.ts';
 import type { JsonFixture } from '../json_test_helpers.ts';
 
-const shape = s.variant('t', [
+const shape = s.tagged_union('t', [
 	s.object({ t: s.literal('a'), n: s.number }),
 	s.loose_object({ t: s.literal('b') })
 ]);
 
-// a variant that is not the root: its objects are the values of a record
+// a tagged union that is not the root: its objects are the values of a record
 export const fixture: JsonFixture = {
 	schema: s.array(s.nullable(s.record(shape))),
 	cases: {

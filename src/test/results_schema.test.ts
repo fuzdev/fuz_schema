@@ -485,7 +485,7 @@ describe('parse_benchmark_data', () => {
 });
 
 describe('order_keys_by_schema', () => {
-	test("puts every object's keys in the schema's order, through a variant and a cell", () => {
+	test("puts every object's keys in the schema's order, through a tagged_union and a cell", () => {
 		const results = load_fixture();
 		const reversed = <T extends object>(o: T): T =>
 			Object.fromEntries(Object.entries(o).reverse()) as T;

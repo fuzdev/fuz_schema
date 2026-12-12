@@ -29,7 +29,7 @@ const EVERY_KIND: [(&str, &str, &str); 28] = [
     (r#"{"kind":"unknown"}"#, "[null]", ""),
     (r#"{"kind":"literal","def":"a"}"#, r#""a""#, r#""b""#),
     (
-        r#"{"kind":"one_of","def":["a",1,null,false]}"#,
+        r#"{"kind":"literals","def":["a",1,null,false]}"#,
         "null",
         "true",
     ),
@@ -80,7 +80,7 @@ const EVERY_KIND: [(&str, &str, &str); 28] = [
         "null",
     ),
     (
-        r#"{"kind":"variant","def":{"key":"kind","options":[{"kind":"object","def":{"kind":{"kind":"literal","def":"a"}}}]}}"#,
+        r#"{"kind":"tagged_union","def":{"key":"kind","options":[{"kind":"object","def":{"kind":{"kind":"literal","def":"a"}}}]}}"#,
         r#"{"kind":"a"}"#,
         r#"{"kind":"b"}"#,
     ),
@@ -374,12 +374,12 @@ fn a_malformed_document_is_refused() {
             "/defs/a~0b~1c/def",
         ),
         (
-            r#"{"schema":{"kind":"one_of"}}"#,
+            r#"{"schema":{"kind":"literals"}}"#,
             malformed("a `def`, an array of literals"),
             "/schema",
         ),
         (
-            r#"{"schema":{"kind":"one_of","def":"a"}}"#,
+            r#"{"schema":{"kind":"literals","def":"a"}}"#,
             malformed("an array of literals"),
             "/schema/def",
         ),
@@ -449,22 +449,22 @@ fn a_malformed_document_is_refused() {
             "/schema/def/1",
         ),
         (
-            r#"{"schema":{"kind":"variant","def":{"key":"k"}}}"#,
+            r#"{"schema":{"kind":"tagged_union","def":{"key":"k"}}}"#,
             malformed("an object with a `key` and `options`"),
             "/schema/def",
         ),
         (
-            r#"{"schema":{"kind":"variant","def":{"key":1,"options":[]}}}"#,
+            r#"{"schema":{"kind":"tagged_union","def":{"key":1,"options":[]}}}"#,
             malformed("a string"),
             "/schema/def/key",
         ),
         (
-            r#"{"schema":{"kind":"variant","def":{"key":"k","options":{}}}}"#,
+            r#"{"schema":{"kind":"tagged_union","def":{"key":"k","options":{}}}}"#,
             malformed("an array of object schemas"),
             "/schema/def/options",
         ),
         (
-            r#"{"schema":{"kind":"variant","def":{"key":"k","options":[],"x":1}}}"#,
+            r#"{"schema":{"kind":"tagged_union","def":{"key":"k","options":[],"x":1}}}"#,
             unexpected("x"),
             "/schema/def/x",
         ),
@@ -524,7 +524,7 @@ fn what_is_not_portable_is_refused() {
         ),
         (r#"{"schema":{"kind":"literal","def":[]}}"#, "/schema/def"),
         (
-            r#"{"schema":{"kind":"one_of","def":[1,{"undefined":true}]}}"#,
+            r#"{"schema":{"kind":"literals","def":[1,{"undefined":true}]}}"#,
             "/schema/def/1",
         ),
     ] {
@@ -552,12 +552,12 @@ fn what_the_builder_refuses_has_a_path_into_the_document() {
                 "/schema/def/__proto__",
             ),
             (
-                r#"{"schema":{"kind":"variant","def":{"key":"toString","options":[]}}}"#.to_owned(),
+                r#"{"schema":{"kind":"tagged_union","def":{"key":"toString","options":[]}}}"#.to_owned(),
                 SchemaBuildErrorKind::PrototypeKey { key: "toString".into() },
                 "/schema/def/key",
             ),
             (
-                r#"{"schema":{"kind":"variant","def":{"key":"toString","options":[{"kind":"object","def":{"toString":{"kind":"literal","def":"a"}}}]}}}"#.to_owned(),
+                r#"{"schema":{"kind":"tagged_union","def":{"key":"toString","options":[{"kind":"object","def":{"toString":{"kind":"literal","def":"a"}}}]}}}"#.to_owned(),
                 SchemaBuildErrorKind::PrototypeKey { key: "toString".into() },
                 "/schema/def/options/0/def/toString",
             ),
@@ -627,13 +627,13 @@ fn what_the_builder_refuses_has_a_path_into_the_document() {
                 "/defs/a",
             ),
             (
-                format!(r#"{{"schema":{{"kind":"variant","def":{{"key":"k","options":[{string}]}}}}}}"#),
-                SchemaBuildErrorKind::VariantOption { kind: SchemaKind::String },
+                format!(r#"{{"schema":{{"kind":"tagged_union","def":{{"key":"k","options":[{string}]}}}}}}"#),
+                SchemaBuildErrorKind::TaggedUnionOption { kind: SchemaKind::String },
                 "/schema/def/options/0",
             ),
             (
-                format!(r#"{{"schema":{{"kind":"variant","def":{{"key":"k","options":[{{"kind":"object","def":{{"k":{string}}}}}]}}}}}}"#),
-                SchemaBuildErrorKind::VariantDiscriminator { key: "k".into() },
+                format!(r#"{{"schema":{{"kind":"tagged_union","def":{{"key":"k","options":[{{"kind":"object","def":{{"k":{string}}}}}]}}}}}}"#),
+                SchemaBuildErrorKind::TaggedUnionDiscriminator { key: "k".into() },
                 "/schema/def/options/0",
             ),
             (

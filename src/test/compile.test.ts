@@ -216,7 +216,7 @@ describe('what the hand table does not draw', () => {
 				[() => JSON.parse('{"__proto__":"x","z":2}'), () => ({ z: undefined })]
 			],
 			[
-				s.variant('__proto__', [
+				s.tagged_union('__proto__', [
 					s.loose_object({ ['__proto__']: s.literal('x'), a: s.with_default(s.number, 1) })
 				]),
 				[() => JSON.parse('{"__proto__":"x"}'), () => ({})]
@@ -227,7 +227,7 @@ describe('what the hand table does not draw', () => {
 		}
 	});
 
-	test('a one_of of more values than are tested one by one, with undefined and NaN among them', () => {
+	test('a literals of more values than are tested one by one, with undefined and NaN among them', () => {
 		for (const size of [11, 12, 13, 14, 30]) {
 			const values: Array<s.SchemaLiteral> = [
 				...Array.from({ length: size - 2 }, (_, i) => 'v' + i),
@@ -244,15 +244,15 @@ describe('what the hand table does not draw', () => {
 				() => ({ a: null })
 			];
 			for (const schema of [
-				s.object({ a: s.one_of(values) }),
-				s.loose_object({ a: s.nullable(s.one_of(values)) }),
-				s.object({ a: s.one_of(values.slice(0, -1)) }),
-				s.strip_object({ a: s.with_default(s.one_of(values.slice(0, -2)), 'v1') })
+				s.object({ a: s.literals(values) }),
+				s.loose_object({ a: s.nullable(s.literals(values)) }),
+				s.object({ a: s.literals(values.slice(0, -1)) }),
+				s.strip_object({ a: s.with_default(s.literals(values.slice(0, -2)), 'v1') })
 			]) {
 				assert.deepEqual(find_compile_differences(schema, inputs), [], `${size} values`);
 			}
 			assert.deepEqual(
-				find_compile_differences(s.one_of(values), [() => undefined, () => NaN, () => 'm']),
+				find_compile_differences(s.literals(values), [() => undefined, () => NaN, () => 'm']),
 				[]
 			);
 		}
@@ -434,7 +434,7 @@ describe('what is declared to differ from the interpreter', () => {
 	test('a def is read as it is when the schema is compiled', () => {
 		// not guarded: nothing writes to a schema after it is made
 		const values = ['a'];
-		const Values = s.one_of(values);
+		const Values = s.literals(values);
 		values.push('b');
 		assert.isFalse(s.is(Values, 'b'));
 		assert.isTrue(compile_guard(Values)('b'));

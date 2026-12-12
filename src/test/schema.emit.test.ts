@@ -109,24 +109,24 @@ test(
 );
 
 // nested exported schemas with no annotation, one of every factory: an object
-// in an array in a variant in an object
+// in an array in a tagged union in an object
 const NESTED = `import * as s from '../lib/schema.ts';
 export const Doc = s.object({
 	id: s.brand(s.pipe(s.string, s.uuid, s.to_lower_case), 'Uuid'),
 	slug: s.flavor(s.pipe(s.string, s.min_length(1)), 'Slug'),
 	title: s.optional(s.string),
 	parent: s.nullable(s.number),
-	role: s.with_default(s.one_of(['user', 'admin']), 'user'),
+	role: s.with_default(s.literals(['user', 'admin']), 'user'),
 	tags: s.with_default_fn(s.array(s.string), () => []),
 	counts: s.record(s.number),
-	scores: s.keyed_record(s.one_of(['a', 'b']), s.number),
+	scores: s.keyed_record(s.literals(['a', 'b']), s.number),
 	port: s.pipe(s.string, s.to_integer({ unsigned: true }), s.max_value(65535)),
 	value: s.union([s.number, s.boolean, s.literal(null)]),
 	memo: s.memo_union([s.string, s.bigint]),
 	data: s.unknown,
 	nothing: s.optional(s.void),
 	blocks: s.array(
-		s.variant('kind', [
+		s.tagged_union('kind', [
 			s.object({ kind: s.literal('text'), body: s.strip_object({ text: s.string }) }),
 			s.object({
 				kind: s.literal('list'),
@@ -152,7 +152,7 @@ const NAMED_SCHEMA_TYPES = new Set([
 	'UnknownSchema',
 	'LiteralSchema',
 	'VoidSchema',
-	'OneOfSchema',
+	'LiteralsSchema',
 	'OptionalSchema',
 	'NullableSchema',
 	'WithDefaultSchema',
@@ -170,7 +170,7 @@ const NAMED_SCHEMA_TYPES = new Set([
 	'KeyedRecordSchema',
 	'ArraySchema',
 	'UnionSchema',
-	'VariantSchema',
+	'TaggedUnionSchema',
 	'PipeSchema',
 	'SchemaAction',
 	'SchemaRefinement'
@@ -252,7 +252,7 @@ const BotEntries = { kind: s.literal('bot'), owner: User };
 export interface BotSchema extends s.ObjectSchema<typeof BotEntries> {}
 export const Bot: BotSchema = s.object(BotEntries);
 export const Holder = s.object({ user: User, users: s.array(User) });
-export const Actor = s.variant('kind', [User, Bot]);
+export const Actor = s.tagged_union('kind', [User, Bot]);
 `);
 		assert.include(
 			emitted,
@@ -261,7 +261,7 @@ export const Actor = s.variant('kind', [User, Bot]);
 		);
 		assert.include(
 			emitted,
-			'export declare const Actor: s.VariantSchema<"kind", readonly [UserSchema, BotSchema]>;',
+			'export declare const Actor: s.TaggedUnionSchema<"kind", readonly [UserSchema, BotSchema]>;',
 			emitted
 		);
 		assert.notMatch(emitted, /\bSchema<|Object(?:Output|Input)/, emitted);

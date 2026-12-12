@@ -180,7 +180,7 @@ pub enum SchemaBuildErrorKind {
     UnsupportedLiteral,
     /// A number that is not finite, as a literal or a bound.
     NonFiniteNumber,
-    /// An entry, or the key of a `variant`, named like a member of
+    /// An entry, or the key of a `tagged_union`, named like a member of
     /// `Object.prototype`, which the TypeScript library reads through the
     /// prototype.
     PrototypeKey {
@@ -222,13 +222,13 @@ pub enum SchemaBuildErrorKind {
         /// The action.
         kind: SchemaKind,
     },
-    /// A `variant` option that is not an object schema.
-    VariantOption {
+    /// A `tagged_union` option that is not an object schema.
+    TaggedUnionOption {
         /// The kind found.
         kind: SchemaKind,
     },
-    /// A `variant` option with no `literal` entry at the discriminator.
-    VariantDiscriminator {
+    /// A `tagged_union` option with no `literal` entry at the discriminator.
+    TaggedUnionDiscriminator {
         /// The discriminator.
         key: Box<str>,
     },
@@ -295,11 +295,17 @@ impl fmt::Display for SchemaBuildErrorKind {
                 write!(f, "`{kind}` is not for the type of value this pipe has")
             }
             Self::ActionOutsidePipe { kind } => write!(f, "`{kind}` outside a pipe"),
-            Self::VariantOption { kind } => {
-                write!(f, "a variant option must be an object schema, not `{kind}`")
+            Self::TaggedUnionOption { kind } => {
+                write!(
+                    f,
+                    "a tagged_union option must be an object schema, not `{kind}`"
+                )
             }
-            Self::VariantDiscriminator { key } => {
-                write!(f, "a variant option needs a `literal` entry at {key:?}")
+            Self::TaggedUnionDiscriminator { key } => {
+                write!(
+                    f,
+                    "a tagged_union option needs a `literal` entry at {key:?}"
+                )
             }
             Self::UnresolvedLazy { name } => write!(f, "no schema is defined as {name:?}"),
             Self::UndefinedLazy => f.write_str("a lazy that was never defined"),

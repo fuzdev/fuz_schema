@@ -15,7 +15,7 @@ use crate::schema::SchemaKind;
 /// product of the input's size and its depth. A key of the text is one copy
 /// shared by the issues under it, `PathSegment::Key`, so the cap bounds the
 /// steps of the paths and the text bounds the bytes of its keys in them. What
-/// an issue holds of the schema, a key of a missing entry or of a `variant`'s
+/// an issue holds of the schema, a key of a missing entry or of a `tagged_union`'s
 /// discriminator and its `expected` text, is the schema's, an issue each.
 pub const MAX_ISSUES: usize = 100;
 
@@ -194,8 +194,8 @@ pub enum SchemaIssueKind {
     Bigint,
     /// `literal`.
     Literal,
-    /// `one_of`.
-    OneOf,
+    /// `literals`.
+    Literals,
     /// `object`.
     Object,
     /// `loose_object`.
@@ -208,8 +208,8 @@ pub enum SchemaIssueKind {
     Array,
     /// `union`.
     Union,
-    /// `variant`.
-    Variant,
+    /// `tagged_union`.
+    TaggedUnion,
     /// `min_length`.
     MinLength,
     /// `max_length`.
@@ -242,14 +242,14 @@ impl SchemaIssueKind {
         Self::Boolean,
         Self::Bigint,
         Self::Literal,
-        Self::OneOf,
+        Self::Literals,
         Self::Object,
         Self::LooseObject,
         Self::StripObject,
         Self::Record,
         Self::Array,
         Self::Union,
-        Self::Variant,
+        Self::TaggedUnion,
         Self::MinLength,
         Self::MaxLength,
         Self::MinValue,
@@ -270,14 +270,14 @@ impl SchemaIssueKind {
             Self::Boolean => "boolean",
             Self::Bigint => "bigint",
             Self::Literal => "literal",
-            Self::OneOf => "one_of",
+            Self::Literals => "literals",
             Self::Object => "object",
             Self::LooseObject => "loose_object",
             Self::StripObject => "strip_object",
             Self::Record => "record",
             Self::Array => "array",
             Self::Union => "union",
-            Self::Variant => "variant",
+            Self::TaggedUnion => "tagged_union",
             Self::MinLength => "min_length",
             Self::MaxLength => "max_length",
             Self::MinValue => "min_value",
@@ -301,14 +301,14 @@ impl SchemaIssueKind {
             SchemaKind::Boolean => Some(Self::Boolean),
             SchemaKind::Bigint => Some(Self::Bigint),
             SchemaKind::Literal => Some(Self::Literal),
-            SchemaKind::OneOf => Some(Self::OneOf),
+            SchemaKind::Literals => Some(Self::Literals),
             SchemaKind::Object => Some(Self::Object),
             SchemaKind::LooseObject => Some(Self::LooseObject),
             SchemaKind::StripObject => Some(Self::StripObject),
             SchemaKind::Record => Some(Self::Record),
             SchemaKind::Array => Some(Self::Array),
             SchemaKind::Union => Some(Self::Union),
-            SchemaKind::Variant => Some(Self::Variant),
+            SchemaKind::TaggedUnion => Some(Self::TaggedUnion),
             SchemaKind::MinLength => Some(Self::MinLength),
             SchemaKind::MaxLength => Some(Self::MaxLength),
             SchemaKind::MinValue => Some(Self::MinValue),
@@ -362,14 +362,14 @@ mod tests {
             SchemaIssueKind::Boolean => 2,
             SchemaIssueKind::Bigint => 3,
             SchemaIssueKind::Literal => 4,
-            SchemaIssueKind::OneOf => 5,
+            SchemaIssueKind::Literals => 5,
             SchemaIssueKind::Object => 6,
             SchemaIssueKind::LooseObject => 7,
             SchemaIssueKind::StripObject => 8,
             SchemaIssueKind::Record => 9,
             SchemaIssueKind::Array => 10,
             SchemaIssueKind::Union => 11,
-            SchemaIssueKind::Variant => 12,
+            SchemaIssueKind::TaggedUnion => 12,
             SchemaIssueKind::MinLength => 13,
             SchemaIssueKind::MaxLength => 14,
             SchemaIssueKind::MinValue => 15,

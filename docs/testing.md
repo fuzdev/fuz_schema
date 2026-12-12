@@ -148,7 +148,7 @@ without its entry. For a review, run it deeper:
 
 ```bash
 npm run differential -- --seed 1 --seed 2 --count 200000
-npm run differential -- --focus variant --count 50000 --neither
+npm run differential -- --focus tagged_union --count 50000 --neither
 ```
 
 `--seed` defaults to a random one, which it prints. `--focus <kind>` generates a kind
@@ -207,7 +207,7 @@ triggers it, and its rewritten document may differ only by a `default` and keys
 taken out of the `required` of a schema in it. A `transform` that gives
 `undefined` is explained by the parse of the same input with each `transform`
 giving a value instead: that output must differ and the original document take
-it. Its `variant` schemas go past what the generator makes for Zod: a
+it. Its `tagged_union` schemas go past what the generator makes for Zod: a
 discriminator shadowed, `0` beside `-0`, or no `literal`. Each schema is written
 again with `unrepresentable: 'any'`, which `{}` loosens past exactness, and held
 one way: the document takes every input `is` takes and every output of `parse`.
@@ -254,7 +254,7 @@ generated JSON groups and a tenth as many of the `to_integer` family.
   last in others, so both happen. A third is wide objects of a consumer's
   kind: many entries, each with a `check`, a `transform`, or a `regex` of its
   own, defaults beside them, nested `strip_object`s, one schema under two
-  keys, a union handed its key, and a `one_of` on either side of the size
+  keys, a union handed its key, and a `literals` on either side of the size
   where its test changes form.
 - **`src/test/compile.test.ts`** has what a generator doesn't draw. A hand
   table: the formats, `to_lower_case`, `to_integer`, every wrapper a missing
@@ -268,7 +268,7 @@ generated JSON groups and a tenth as many of the `to_integer` family.
   which is the library's.
 - **`src/test/compile.source.test.ts`** has what a compile reads and emits. A
   schema frozen to its last `def`, which compiles. What is refused and its
-  text, and the depth it follows a schema to. A hostile key, literal, `one_of`
+  text, and the depth it follows a schema to. A hostile key, literal, `literals`
   value, default, bound, and regex source, each shown to stay data. The
   source of a schema held in many places, which grows by a constant a level.
   A trailing `to_lower_case` a guard leaves out when a `string` step makes
@@ -323,7 +323,7 @@ generated JSON groups and a tenth as many of the `to_integer` family.
   and with either of those two, in a schema written by hand, a `lastIndex` of
   the module's own. A `Proxy`
   of a regex written as it says, as strings whatever it says, and a regex
-  that is no `regex`'s pattern refused. A value the text of a long `one_of`
+  that is no `regex`'s pattern refused. A value the text of a long `literals`
   captures, written before the `Set` that holds it. Every refusal's text,
   with the kind and the path, and a `library` that is no string refused. A
   format action handed the value and a probing context, by a stand-in for

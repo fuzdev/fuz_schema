@@ -31,7 +31,7 @@
 							}
 						},
 						"k\"q": {
-							"kind": "variant",
+							"kind": "tagged_union",
 							"def": {
 								"key": "type",
 								"options": [
@@ -57,7 +57,7 @@
 							}
 						},
 						"é": {
-							"kind": "one_of",
+							"kind": "literals",
 							"def": [
 								null,
 								"b",
@@ -167,7 +167,7 @@
 					"formatted": "c.0: expected object, received array"
 				},
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "object",
 					"received": "null",
 					"path": [
@@ -231,7 +231,7 @@
 					"formatted": "c.0: expected object, received undefined"
 				},
 				{
-					"kind": "one_of",
+					"kind": "literals",
 					"expected": "null | \"b\" | false",
 					"received": "undefined",
 					"path": [
@@ -424,7 +424,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "object",
 					"received": "undefined",
 					"path": [
@@ -518,7 +518,7 @@
 					"formatted": "c.0.\"é\": expected object, received undefined"
 				},
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "object",
 					"received": "null",
 					"path": [
@@ -567,7 +567,7 @@
 					"formatted": "c.0.\"k\\\"q\": expected string, received number"
 				},
 				{
-					"kind": "one_of",
+					"kind": "literals",
 					"expected": "null | \"b\" | false",
 					"received": "object",
 					"path": [
@@ -725,7 +725,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "1e+21 | \"\"",
 					"received": "undefined",
 					"path": [
@@ -753,7 +753,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "object",
 					"received": "undefined",
 					"path": [
@@ -763,7 +763,7 @@
 					"formatted": "c.\"k\\\"q\": expected object, received undefined"
 				},
 				{
-					"kind": "one_of",
+					"kind": "literals",
 					"expected": "null | \"b\" | false",
 					"received": "array",
 					"path": [

@@ -207,7 +207,7 @@ export interface SchemaDefs {
 	/** The value matched. */
 	literal: SchemaLiteral;
 	/** The values matched, in the order given. */
-	one_of: ReadonlyArray<SchemaLiteral>;
+	literals: ReadonlyArray<SchemaLiteral>;
 	optional: { readonly schema: SchemaNode };
 	nullable: { readonly schema: SchemaNode };
 	/** `value` replaces `undefined`, and is returned as it is. */
@@ -238,7 +238,7 @@ export interface SchemaDefs {
 	/** The options, in the order they are tried. */
 	union: ReadonlyArray<SchemaNode>;
 	/** `key` is the discriminator, a `literal` entry of every one of `options`. */
-	variant: {
+	tagged_union: {
 		readonly key: string;
 		readonly options: ReadonlyArray<SchemaNode<'object' | 'loose_object' | 'strip_object'>>;
 	};
@@ -355,7 +355,7 @@ export interface SchemaAction<
 /**
  * An action whose `run` returns the value it is given or fails, so a `pipe`
  * types the step's output as the output of the step before it:
- * `pipe(one_of([1, 2]), integer)` outputs `1 | 2`, where `integer` alone is a
+ * `pipe(literals([1, 2]), integer)` outputs `1 | 2`, where `integer` alone is a
  * `number`. Every action the library makes but `transform`, `to_lower_case`,
  * and `to_integer`, which change the value, is typed as one.
  * `message` and `meta` give one back for one. `brand` and `flavor` give a
@@ -483,7 +483,7 @@ type EntryGivesUndefined<T, O> = [SchemaEntryTakesMissing<T>] extends [true]
  * parsed. `loose_object` outputs this and `Record<string, unknown>`.
  * Distributes over a union of entries, one output for each.
  *
- * Exported with `SchemaObjectInput` and the three types below so a consumer
+ * Exported with `SchemaEntriesInput` and the three types below so a consumer
  * can name the output and input of a schema it exports, as an interface that
  * extends one, which keeps the declaration emitted for the schema to
  * references.
@@ -500,7 +500,7 @@ type EntryGivesUndefined<T, O> = [SchemaEntryTakesMissing<T>] extends [true]
 // from a union indexed by that `string`.
 // Distributed first, as each half of a union of entries would distribute on
 // its own and the intersection cross them
-export type SchemaObjectOutput<T extends SchemaEntries> = T extends unknown
+export type SchemaEntriesOutput<T extends SchemaEntries> = T extends unknown
 	? Flatten<
 			{
 				-readonly [
@@ -518,10 +518,10 @@ export type SchemaObjectOutput<T extends SchemaEntries> = T extends unknown
  * The input of an object schema with the entries `T`, each key optional
  * where a missing key can match its entry, and none `readonly`.
  * `loose_object` takes this and `Record<string, unknown>`. Distributes over
- * a union of entries as `SchemaObjectOutput` does.
+ * a union of entries as `SchemaEntriesOutput` does.
  */
-// mapped, decided, and distributed for the reasons `SchemaObjectOutput` is
-export type SchemaObjectInput<T extends SchemaEntries> = T extends unknown
+// mapped, decided, and distributed for the reasons `SchemaEntriesOutput` is
+export type SchemaEntriesInput<T extends SchemaEntries> = T extends unknown
 	? Flatten<
 			{
 				-readonly [
@@ -536,36 +536,36 @@ export type SchemaObjectInput<T extends SchemaEntries> = T extends unknown
 	: never;
 
 /**
- * The output of `object` and `strip_object`: `SchemaObjectOutput` of the
+ * The output of `object` and `strip_object`: `SchemaEntriesOutput` of the
  * entries, or `Record<string, never>` where there are none, as both output an
  * object with no keys then, and `{}` is any value but `null` and `undefined`.
  * Distributes over a union of entries, as `keyof` of a union is only the shared keys.
  */
-export type SchemaStrictObjectOutput<T extends SchemaEntries> = T extends unknown
+export type SchemaObjectOutput<T extends SchemaEntries> = T extends unknown
 	? [keyof T] extends [never]
 		? Record<string, never>
-		: SchemaObjectOutput<T>
+		: SchemaEntriesOutput<T>
 	: never;
 
 /**
- * The input of `object`: `SchemaObjectInput` of the entries, or
+ * The input of `object`: `SchemaEntriesInput` of the entries, or
  * `Record<string, never>` where there are none, as it then refuses every key.
  */
-export type SchemaStrictObjectInput<T extends SchemaEntries> = T extends unknown
+export type SchemaObjectInput<T extends SchemaEntries> = T extends unknown
 	? [keyof T] extends [never]
 		? Record<string, never>
-		: SchemaObjectInput<T>
+		: SchemaEntriesInput<T>
 	: never;
 
 /**
- * The input of `strip_object`: `SchemaObjectInput` of the entries, or
+ * The input of `strip_object`: `SchemaEntriesInput` of the entries, or
  * `Record<string, unknown>` where there are none, as it then takes any object
  * that isn't an array and drops each of its keys.
  */
 export type SchemaStripObjectInput<T extends SchemaEntries> = T extends unknown
 	? [keyof T] extends [never]
 		? Record<string, unknown>
-		: SchemaObjectInput<T>
+		: SchemaEntriesInput<T>
 	: never;
 
 /**
@@ -574,7 +574,7 @@ export type SchemaStripObjectInput<T extends SchemaEntries> = T extends unknown
  */
 export type SchemaResult<T> = { ok: true; value: T } | { ok: false; issues: Array<SchemaIssue> };
 
-/** A value `literal` and `one_of` match: any primitive but a symbol. */
+/** A value `literal` and `literals` match: any primitive but a symbol. */
 export type SchemaLiteral = string | number | bigint | boolean | null | undefined;
 
 //
@@ -944,7 +944,7 @@ export const string: StringSchema = {
  * `JSON.parse` reads `1e999` as, and `JSON.stringify` writes one back as
  * `null`. An integer of any size is a finite number, see `integer`.
  *
- * Only `number` is about which numbers: a `literal` or a `one_of` of an
+ * Only `number` is about which numbers: a `literal` or a `literals` of an
  * infinity still matches it, and a bound of `min_value` or `max_value` may
  * be one.
  */
@@ -996,7 +996,7 @@ export const unknown: UnknownSchema = {
 };
 
 // what an option adds to a union's `expected`, named as `received` names a
-// value: any object schema `object`, a `literal` or a `one_of` each value as
+// value: any object schema `object`, a `literal` or a `literals` each value as
 // `format_literals` writes it, a union its options', at any depth, a `pipe`
 // what its first schema adds, a wrapper what its schema adds, and a `nullable`
 // `null` after that, and any other schema its kind. The object schemas come
@@ -1006,15 +1006,15 @@ export const unknown: UnknownSchema = {
 // as it is. The values are written here and not by a call of
 // `format_literals`, and the parts are joined in `union`, which measured fewer
 // bytes in a union's bundle. One test of the kind gives `object` for the
-// library's object schemas, `record`, `keyed_record`, and `variant`, and for no
+// library's object schemas, `record`, `keyed_record`, and `tagged_union`, and for no
 // other kind of the library, in fewer bytes than a comparison for each.
-// `kind.includes('object')` would name a `record` and a `variant` by their
+// `kind.includes('object')` would name a `record` and a `tagged_union` by their
 // kind. A kind defined outside the library whose name holds `object`,
-// `record`, or `variant`, as `object_id` or `invariant`, is `object` too
+// `record`, or `tagged_union`, as `object_id` or `invariant`, is `object` too
 const describe_option = ({ kind, def }: AnySchema): string | Array<string> =>
-	/object|record|variant/.test(kind)
+	/object|record|tagged_union/.test(kind)
 		? 'object'
-		: kind === 'literal' || kind === 'one_of'
+		: kind === 'literal' || kind === 'literals'
 			? [def].flat().map((v) => (typeof v === 'string' ? JSON.stringify(v) : String(v)))
 			: kind === 'union'
 				? (def as Array<AnySchema>).flatMap(describe_option)
@@ -1100,11 +1100,11 @@ const void_: VoidSchema = {
 };
 export { void_ as void };
 
-/** The type of `one_of(values)`, where `T` is the type of `values`. */
-export interface OneOfSchema<T extends ReadonlyArray<SchemaLiteral>> extends Schema<
+/** The type of `literals(values)`, where `T` is the type of `values`. */
+export interface LiteralsSchema<T extends ReadonlyArray<SchemaLiteral>> extends Schema<
 	T[number],
 	T[number],
-	'one_of',
+	'literals',
 	T
 > {}
 
@@ -1119,7 +1119,9 @@ export interface OneOfSchema<T extends ReadonlyArray<SchemaLiteral>> extends Sch
  * array as it is at the first failure.
  */
 // @__NO_SIDE_EFFECTS__
-export const one_of = <const T extends ReadonlyArray<SchemaLiteral>>(values: T): OneOfSchema<T> => {
+export const literals = <const T extends ReadonlyArray<SchemaLiteral>>(
+	values: T
+): LiteralsSchema<T> => {
 	let expected: string | undefined;
 	// built once here and kept in the closure, so `def` stays the array. `has`
 	// matches as `includes` does, `NaN` included, in a time the length doesn't
@@ -1128,7 +1130,7 @@ export const one_of = <const T extends ReadonlyArray<SchemaLiteral>>(values: T):
 	const set = new Set(values);
 	const first = values.length ? values[0] : NaN;
 	return {
-		kind: 'one_of',
+		kind: 'literals',
 		def: values,
 		// two closures chosen once here, as in `literal`
 		run: set.has(undefined)
@@ -1139,11 +1141,11 @@ export const one_of = <const T extends ReadonlyArray<SchemaLiteral>>(values: T):
 							: v
 						: v === first || set.has(v)
 							? v
-							: fail(ctx, 'one_of', v, (expected ??= format_literals(values)))
+							: fail(ctx, 'literals', v, (expected ??= format_literals(values)))
 			: (v, ctx) =>
 					v === first || set.has(v)
 						? v
-						: fail(ctx, 'one_of', v, (expected ??= format_literals(values)))
+						: fail(ctx, 'literals', v, (expected ??= format_literals(values)))
 	};
 };
 
@@ -1694,8 +1696,8 @@ export const brand: {
  * so the declaration of a schema that holds it refers to it by that name.
  */
 export interface ObjectSchema<T extends SchemaEntries> extends Schema<
-	SchemaStrictObjectOutput<T>,
-	SchemaStrictObjectInput<T>,
+	SchemaObjectOutput<T>,
+	SchemaObjectInput<T>,
 	'object',
 	T
 > {}
@@ -1705,7 +1707,7 @@ export interface ObjectSchema<T extends SchemaEntries> extends Schema<
  * The output is the input itself when no entry changed.
  *
  * A key the input lacks reads as `undefined`, so it fails unless its entry
- * accepts that. `unknown`, `literal(undefined)`, and a `one_of` with
+ * accepts that. `unknown`, `literal(undefined)`, and a `literals` with
  * `undefined` among its values accept `undefined` and still need their key,
  * failing as a `missing_key` without it. This holds for the entries of the
  * other object schemas too.
@@ -1742,8 +1744,8 @@ export const object = <T extends SchemaEntries>(entries: T): ObjectSchema<T> => 
  * extended to name an exported schema as `ObjectSchema` is.
  */
 export interface LooseObjectSchema<T extends SchemaEntries> extends Schema<
-	SchemaObjectOutput<T> & Record<string, unknown>,
-	SchemaObjectInput<T> & Record<string, unknown>,
+	SchemaEntriesOutput<T> & Record<string, unknown>,
+	SchemaEntriesInput<T> & Record<string, unknown>,
 	'loose_object',
 	T
 > {}
@@ -1830,8 +1832,8 @@ export interface SchemaObjectWithRestDef<T extends SchemaEntries, R extends Sche
  * `ObjectSchema` is.
  */
 export interface ObjectWithRestSchema<T extends SchemaEntries, R extends Schema> extends Schema<
-	SchemaObjectOutput<T> & Record<string, Infer<R>>,
-	SchemaObjectInput<T> & Record<string, InferInput<R>>,
+	SchemaEntriesOutput<T> & Record<string, Infer<R>>,
+	SchemaEntriesInput<T> & Record<string, InferInput<R>>,
 	'object_with_rest',
 	SchemaObjectWithRestDef<T, R>
 > {}
@@ -1854,9 +1856,9 @@ export interface ObjectWithRestSchema<T extends SchemaEntries, R extends Schema>
  *   `__proto__` key. A copy has the schema's keys first, as `object` copies
  *   them, then the other own keys in the input's order.
  *
- * `variant` can't take it as an option: its types refuse one, as its `def` is
+ * `tagged_union` can't take it as an option: its types refuse one, as its `def` is
  * not the entries. One forced through by a cast has its discriminator looked
- * up in that `def`, so `variant` throws when it is made, or is made and takes
+ * up in that `def`, so `tagged_union` throws when it is made, or is made and takes
  * the discriminator's values from that `def`, not from the entries.
  *
  * @param rest - the schema of the value of every own key that isn't an entry
@@ -1922,7 +1924,7 @@ export const object_with_rest = <T extends SchemaEntries, R extends Schema>(
  * extended to name an exported schema as `ObjectSchema` is.
  */
 export interface StripObjectSchema<T extends SchemaEntries> extends Schema<
-	SchemaStrictObjectOutput<T>,
+	SchemaObjectOutput<T>,
 	SchemaStripObjectInput<T>,
 	'strip_object',
 	T
@@ -2077,7 +2079,7 @@ type SchemaKeyedRecordKeys<K> = K extends unknown
  * every string, or a branded or flavored one, and every key optional where `K`
  * is a set of literals, as `keyed_record` needs no key. A literal key loses a
  * brand or a flavor, as a property name can't carry one:
- * `keyed_record(brand(one_of(['a', 'b']), 'L'), number)` outputs
+ * `keyed_record(brand(literals(['a', 'b']), 'L'), number)` outputs
  * `{a?: number; b?: number}`, where `keyed_record(Uuid, number)` outputs
  * `Record<Uuid, number>`. Only this library's marks are taken off: a literal
  * intersected with any other type is no property name, and gives no key.
@@ -2113,7 +2115,7 @@ export interface KeyedRecordSchema<
  * `keyed_record(pipe(string, regex(/^[a-z]+$/)), number)` matches `{a: 1}`
  * and refuses `{A: 1}`, at the key `A`.
  *
- * - No key is needed: a `one_of` or a `literal` key types the output's keys
+ * - No key is needed: a `literals` or a `literal` key types the output's keys
  *   as optional, and an object without them matches.
  * - What `key` gives is the output's key, so `pipe(string, to_lower_case)`
  *   writes `{A: 1}` as `{a: 1}`. Two keys that give one, as `a` and `A` there,
@@ -2239,12 +2241,12 @@ export interface UnionSchema<T extends ReadonlyArray<Schema>> extends Schema<
  * appears: a union among them by its own options, at any depth, a `pipe` by
  * its first schema, a `nullable` by its schema's and then `null`, an
  * `optional`, a `with_default`, or a `with_default_fn` by its schema's, a
- * `literal` or a `one_of` by each of its values as they write them, any object
- * schema, a `record`, a `keyed_record`, and a `variant` included, as
+ * `literal` or a `literals` by each of its values as they write them, any object
+ * schema, a `record`, a `keyed_record`, and a `tagged_union` included, as
  * `object`, and any other schema by its kind, but a kind defined outside the
- * library whose name holds `object`, `record`, or `variant`, which is `object`
+ * library whose name holds `object`, `record`, or `tagged_union`, which is `object`
  * too. So
- * `union([number, union([nullable(string), pipe(one_of(['a', 'b']), check(..)), loose_object({})])])`
+ * `union([number, union([nullable(string), pipe(literals(['a', 'b']), check(..)), loose_object({})])])`
  * expects `number | string | null | "a" | "b" | object`, and a union with
  * nothing to name, as `union([])` has, expects `''`.
  *
@@ -2270,7 +2272,7 @@ export interface UnionSchema<T extends ReadonlyArray<Schema>> extends Schema<
  * A recursive union whose options walk a node's children before an entry
  * tells them apart takes time exponential in the input's depth, as each
  * option walks them again at every level: with two such options the time
- * doubles with each level. On untrusted input of that shape use `variant`,
+ * doubles with each level. On untrusted input of that shape use `tagged_union`,
  * which dispatches on a `literal` discriminator, put each option's `literal`
  * entries first, or use `memo_union`.
  */
@@ -2363,7 +2365,7 @@ export const union = <const T extends ReadonlyArray<Schema>>(options: T): UnionS
  * Use it where two options could take the same object or array and reach a
  * `lazy` without a `literal` entry telling them apart first, as in
  * `lazy(() => memo_union([object({args: array(Node), op: literal('a')}), ...]))`.
- * `variant` is the cheaper way out when the options have a `literal`
+ * `tagged_union` is the cheaper way out when the options have a `literal`
  * discriminator, and so is putting first in each option the `literal`
  * entries that tell the options apart.
  * The memo is in the union that tries the options again, so on a chain of
@@ -2478,18 +2480,18 @@ export const is_memo_union = (schema: AnySchema): boolean =>
 	]?.has(schema.def);
 
 /**
- * The type of `variant(key, options)`, where `TKey` is the type of `key` and
- * `T` of `options`. A `variant` over exported object schemas whose types have
+ * The type of `tagged_union(key, options)`, where `TKey` is the type of `key` and
+ * `T` of `options`. A `tagged_union` over exported object schemas whose types have
  * names, as `ObjectSchema` gives them, needs no annotation of its own: its
  * declaration names its options.
  */
-export interface VariantSchema<
+export interface TaggedUnionSchema<
 	TKey extends string,
 	T extends ReadonlyArray<Schema<any, any, string, SchemaEntries>>
 > extends Schema<
 	Infer<T[number]>,
 	InferInput<T[number]>,
-	'variant',
+	'tagged_union',
 	{ readonly key: TKey; readonly options: T }
 > {}
 
@@ -2504,24 +2506,24 @@ export interface VariantSchema<
  * @param key - the discriminator, which must be a `literal` entry in every option
  */
 // @__NO_SIDE_EFFECTS__
-export const variant = <
+export const tagged_union = <
 	TKey extends string,
 	const T extends ReadonlyArray<Schema<any, any, string, SchemaEntries>>
 >(
 	key: TKey,
 	options: T
-): VariantSchema<TKey, T> => {
+): TaggedUnionSchema<TKey, T> => {
 	const by_value: Map<unknown, AnySchema> = new Map();
 	for (const option of options) by_value.set(option.def[key]!.def, option);
 	let expected: string | undefined;
 	return {
-		kind: 'variant',
+		kind: 'tagged_union',
 		def: { key, options },
 		run: (value, ctx) => {
-			if (not_object(value)) return fail(ctx, 'variant', value, 'object');
+			if (not_object(value)) return fail(ctx, 'tagged_union', value, 'object');
 			const option = by_value.get(value[key]);
 			if (option) return option.run(value, ctx);
-			fail_at(ctx, 'variant', value, (expected ??= format_literals(by_value.keys())), key);
+			fail_at(ctx, 'tagged_union', value, (expected ??= format_literals(by_value.keys())), key);
 			return value;
 		}
 	};
@@ -2581,7 +2583,7 @@ interface PipeStep<TInput, TOutput, TRefines> {
 
 // what a step given `TInput` outputs: `TInput` itself, for a refinement. The
 // fold is of the pipe's output only: each step is given the declared output of
-// the step before it, so in `pipe(one_of([1, 2]), integer, check(...))` the
+// the step before it, so in `pipe(literals([1, 2]), integer, check(...))` the
 // `check` is given a `number` and the pipe outputs `1 | 2`, and a `flavor` of a
 // step after `integer` flavors that `number`
 type PipeStepOutput<TInput, TOutput, TRefines> = [TRefines] extends [true] ? TInput : TOutput;
@@ -2821,7 +2823,7 @@ export const max_value = <T extends number | bigint>(
  * Fails a number that isn't an integer: one with a fraction, and alone `NaN`
  * and the infinities too. An integer past the safe range passes, as it is an
  * integer: `safe_integer` is the stricter test. In a `pipe` its output is
- * the type of the step before it: `pipe(one_of([1, 2]), integer)` gives `1 | 2`.
+ * the type of the step before it: `pipe(literals([1, 2]), integer)` gives `1 | 2`.
  */
 export const integer: SchemaRefinement<number, number, 'integer', undefined> = {
 	kind: 'integer',

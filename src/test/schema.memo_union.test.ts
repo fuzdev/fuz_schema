@@ -562,7 +562,7 @@ describe('is_memo_union', () => {
 		for (const schema of [
 			s.string,
 			s.literal('x'),
-			s.one_of(['a']),
+			s.literals(['a']),
 			s.object({}),
 			s.pipe(s.string, s.min_length(1))
 		]) {

@@ -322,11 +322,11 @@ impl<'a> Loader<'a> {
                 let literal = self.at("def", |loader| loader.literal(def))?;
                 Ok(self.builder.literal(literal))
             }
-            SchemaKind::OneOf => {
+            SchemaKind::Literals => {
                 self.with_def(def, "a `def`, an array of literals", |loader, def| {
                     let values = loader.array(def, "an array of literals")?;
                     let literals = loader.each(values, Self::literal)?;
-                    Ok(loader.builder.one_of(literals))
+                    Ok(loader.builder.literals(literals))
                 })
             }
             SchemaKind::Optional | SchemaKind::Nullable => {
@@ -404,7 +404,7 @@ impl<'a> Loader<'a> {
                     })
                 })
             }
-            SchemaKind::Variant => {
+            SchemaKind::TaggedUnion => {
                 self.with_def(def, "a `def` with a `key` and `options`", |loader, def| {
                     let expected = "an object with a `key` and `options`";
                     let def = loader.object(def, expected)?;
@@ -418,7 +418,7 @@ impl<'a> Loader<'a> {
                         let options = loader.array(options, "an array of object schemas")?;
                         loader.each(options, Self::node)
                     })?;
-                    Ok(loader.builder.variant(key.clone(), options))
+                    Ok(loader.builder.tagged_union(key.clone(), options))
                 })
             }
             SchemaKind::MinLength => self.bound(def, SchemaBuilder::min_length),

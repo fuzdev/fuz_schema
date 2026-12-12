@@ -53,6 +53,7 @@ import { create_repos_status } from './repos_status/repos_status_fuz_schema.ts';
 import { create_package_json } from './package_json/package_json_fuz_schema.ts';
 import { create_bench_results } from './bench_results/bench_results_fuz_schema.ts';
 import { create_fuz_app } from './fuz_app/fuz_app_fuz_schema.ts';
+import { to_current_lib } from './renamed_exports.ts';
 
 export type SchemaLib = typeof schema_lib;
 
@@ -79,12 +80,6 @@ const to_object = (s: SchemaLib): ObjectFactory =>
 
 const to_strip_object = (s: SchemaLib): ObjectFactory =>
 	'strip_object' in s ? s.strip_object : (s as unknown as { object: ObjectFactory }).object;
-
-type OneOfFactory = (values: ReadonlyArray<schema_lib.SchemaLiteral>) => schema_lib.AnySchema;
-
-// and this so a baseline from before `picklist` was renamed `one_of` can still be graded
-const to_one_of = (s: SchemaLib): OneOfFactory =>
-	'one_of' in s ? s.one_of : (s as unknown as { picklist: OneOfFactory }).picklist;
 
 export interface Case {
 	name: string;
@@ -353,7 +348,10 @@ const real: CaseGroup = (s) => {
 		host: s.string,
 		port: s.with_default(s.pipe(s.number, s.integer, s.min_value(1), s.max_value(65535)), 8080),
 		tls: s.optional(to_object(s)({ cert: s.string, key: s.string })),
-		log_level: s.with_default(to_one_of(s)(['debug', 'info', 'warn', 'error']), 'info'),
+		log_level: s.with_default(
+			to_current_lib(s).literals(['debug', 'info', 'warn', 'error']),
+			'info'
+		),
 		retries: s.with_default(s.pipe(s.number, s.integer, s.min_value(0)), 3),
 		timeout_ms: s.optional(s.number),
 		allow: s.with_default(s.array(s.string), []),
@@ -367,7 +365,7 @@ const real: CaseGroup = (s) => {
 	});
 	const form = { name: 'ada lovelace', email: 'ada@example.com', age: 36, newsletter: true };
 	const Account = create_account(s);
-	const Event = s.variant('type', [
+	const Event = to_current_lib(s).tagged_union('type', [
 		to_object(s)({
 			type: s.literal('click'),
 			at: s.number,
@@ -398,14 +396,17 @@ const real: CaseGroup = (s) => {
 		];
 	// a process's environment: every value a string, most keys not the schema's
 	const Env = to_strip_object(s)({
-		NODE_ENV: to_one_of(s)(['development', 'test', 'production']),
+		NODE_ENV: to_current_lib(s).literals(['development', 'test', 'production']),
 		PORT: s.pipe(
 			s.string,
 			s.regex(/^\d+$/),
 			s.transform((v: string) => Number(v))
 		),
 		DATABASE_URL: s.string,
-		LOG_LEVEL: s.with_default(to_one_of(s)(['debug', 'info', 'warn', 'error']), 'info'),
+		LOG_LEVEL: s.with_default(
+			to_current_lib(s).literals(['debug', 'info', 'warn', 'error']),
+			'info'
+		),
 		DEBUG: s.optional(s.string)
 	});
 	return [
@@ -848,7 +849,7 @@ const create: CaseGroup = (s) => [
 			email: s.string,
 			active: s.boolean,
 			score: s.optional(s.number),
-			role: to_one_of(s)(['member', 'admin', 'owner'])
+			role: to_current_lib(s).literals(['member', 'admin', 'owner'])
 		})
 	),
 	// an entity as an app writes one: nested objects, an array, optional and
@@ -876,7 +877,7 @@ const create: CaseGroup = (s) => [
 			email: s.string,
 			active: s.boolean,
 			score: s.optional(s.number),
-			role: to_one_of(s)(['member', 'admin', 'owner'])
+			role: to_current_lib(s).literals(['member', 'admin', 'owner'])
 		})
 	),
 	// built on its own, as a baseline may lack `loose_object`
@@ -890,7 +891,7 @@ const create: CaseGroup = (s) => [
 					email: s.string,
 					active: s.boolean,
 					score: s.optional(s.number),
-					role: to_one_of(s)(['member', 'admin', 'owner'])
+					role: to_current_lib(s).literals(['member', 'admin', 'owner'])
 				})
 			)
 	},
@@ -947,8 +948,8 @@ const create: CaseGroup = (s) => [
 			to_object(s)({ type: s.literal('scroll'), dy: s.number })
 		])
 	),
-	to_create_case(s, 'create/variant/valid', () =>
-		s.variant('type', [
+	to_create_case(s, 'create/tagged_union/valid', () =>
+		to_current_lib(s).tagged_union('type', [
 			to_object(s)({ type: s.literal('click'), x: s.number, y: s.number }),
 			to_object(s)({ type: s.literal('key'), key: s.string }),
 			to_object(s)({ type: s.literal('scroll'), dy: s.number })
@@ -1113,7 +1114,7 @@ const each: CaseGroup = (s) => {
 	const Name = create_name(s);
 	const Age = create_age(s);
 	const primitives = s.union([s.string, s.number, s.boolean]);
-	const Shape = s.variant(
+	const Shape = to_current_lib(s).tagged_union(
 		'kind',
 		range(10).map((i) => to_object(s)({ kind: s.literal(`k${i}`), value: s.number }))
 	);
@@ -1128,10 +1129,14 @@ const each: CaseGroup = (s) => {
 		of('number/valid', s.number, 42),
 		of('number_fractional/valid', s.number, 3.25),
 		of('literal/valid', s.literal('a'), 'a'),
-		of('one_of_20_first/valid', to_one_of(s)(range(20)), 0),
-		of('one_of_20_last/valid', to_one_of(s)(range(20)), 19),
-		of('one_of_5_strings_first/valid', to_one_of(s)(['a', 'b', 'c', 'd', 'e']), 'a'),
-		of('one_of_5_strings_last/valid', to_one_of(s)(['a', 'b', 'c', 'd', 'e']), 'e'),
+		of('literals_20_first/valid', to_current_lib(s).literals(range(20)), 0),
+		of('literals_20_last/valid', to_current_lib(s).literals(range(20)), 19),
+		of(
+			'literals_5_strings_first/valid',
+			to_current_lib(s).literals(['a', 'b', 'c', 'd', 'e']),
+			'a'
+		),
+		of('literals_5_strings_last/valid', to_current_lib(s).literals(['a', 'b', 'c', 'd', 'e']), 'e'),
 		of('optional_present/valid', s.optional(s.string), 'x'),
 		of('nullable_null/valid', s.nullable(s.string), null),
 		of(
@@ -1221,7 +1226,7 @@ const each: CaseGroup = (s) => {
 			s.union([to_object(s)({ a: s.string }), to_object(s)({ a: s.string, b: s.string })]),
 			{ a: 'x', b: 'y' }
 		),
-		of('variant_10_last/valid', Shape, { kind: 'k9', value: 1 }),
+		of('tagged_union_10_last/valid', Shape, { kind: 'k9', value: 1 }),
 		// an entry that hands the object and the key on, to an `unknown` that
 		// looks for the key: the closure of each that takes them, and a `lazy`,
 		// which passes on what it is given
@@ -1291,7 +1296,7 @@ const each: CaseGroup = (s) => {
 			{ a: { b: 'x' } }
 		),
 		// an entry that looks for its key itself, as the closure of each that does:
-		// a `literal` of `undefined`, and a `one_of` with `undefined` among its
+		// a `literal` of `undefined`, and a `literals` with `undefined` among its
 		// values. `JSON.stringify` leaves a key that is `undefined` out, so the
 		// first is not parsed
 		to_case(
@@ -1302,8 +1307,8 @@ const each: CaseGroup = (s) => {
 			'identity'
 		),
 		of(
-			'entry_one_of_undefined_present/valid',
-			to_object(s)({ a: to_one_of(s)(['x', undefined]) }),
+			'entry_literals_undefined_present/valid',
+			to_object(s)({ a: to_current_lib(s).literals(['x', undefined]) }),
 			{ a: 'x' }
 		),
 		// the format tests, each scanning the whole string, built on their own as
@@ -1316,9 +1321,9 @@ const each: CaseGroup = (s) => {
 		of('pipe_string_first_action_bad/invalid', Name, '', 'issues'),
 		of('pipe_string_last_action_bad/invalid', Name, 'Ada', 'issues'),
 		of('union_3_primitives/invalid', primitives, null, 'issues'),
-		of('variant_10_unknown_kind/invalid', Shape, { kind: 'zz', value: 1 }, 'issues'),
+		of('tagged_union_10_unknown_kind/invalid', Shape, { kind: 'zz', value: 1 }, 'issues'),
 		// the option is found and one of its entries fails
-		of('variant_10_entry_bad/invalid', Shape, { kind: 'k9', value: 'x' }, 'issues'),
+		of('tagged_union_10_entry_bad/invalid', Shape, { kind: 'k9', value: 'x' }, 'issues'),
 		// the check fails, and its issue is at the entry it names
 		{
 			name: 'each/pipe_check_at_bad/invalid',

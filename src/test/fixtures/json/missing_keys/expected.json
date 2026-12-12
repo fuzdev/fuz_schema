@@ -943,7 +943,7 @@
 					"kind": "optional",
 					"def": {
 						"schema": {
-							"kind": "variant",
+							"kind": "tagged_union",
 							"def": {
 								"key": "kind",
 								"options": [

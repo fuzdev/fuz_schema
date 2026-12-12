@@ -150,7 +150,7 @@
 									}
 								},
 								{
-									"kind": "variant",
+									"kind": "tagged_union",
 									"def": {
 										"key": "k",
 										"options": [
@@ -167,7 +167,7 @@
 									}
 								},
 								{
-									"kind": "one_of",
+									"kind": "literals",
 									"def": [
 										"a",
 										1
@@ -233,7 +233,7 @@
 									"def": null
 								},
 								{
-									"kind": "one_of",
+									"kind": "literals",
 									"def": [
 										"a",
 										"x | y",
@@ -279,7 +279,7 @@
 									"def": []
 								},
 								{
-									"kind": "one_of",
+									"kind": "literals",
 									"def": []
 								}
 							]

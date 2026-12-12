@@ -16,8 +16,8 @@ const entries = {
 	yes: s.optional(s.literal(true)),
 	no: s.optional(s.literal(false)),
 	nothing: s.optional(s.literal(null)),
-	any_of: s.optional(s.one_of(['a', 1, null, false, 0.5])),
-	none_of: s.optional(s.one_of([]))
+	any_of: s.optional(s.literals(['a', 1, null, false, 0.5])),
+	none_of: s.optional(s.literals([]))
 };
 
 // each key with the texts of the values it is given

@@ -5,7 +5,7 @@ import type { JsonFixture } from '../json_test_helpers.ts';
 // its sorted index: of every type a literal has, two that sort as one (`0`
 // and `-0`), and values given twice, whose later option is the one selected
 export const fixture: JsonFixture = {
-	schema: s.variant('k', [
+	schema: s.tagged_union('k', [
 		s.object({ k: s.literal('m'), a: s.number }),
 		s.object({ k: s.literal(10) }),
 		s.object({ k: s.literal('b') }),

@@ -99,11 +99,12 @@ const map_spec = (
 };
 
 // whether a key schema is a set of keys, which zod holds an object's keys to
-const is_finite_key = (key: DifferentialSpec): boolean => key.t === 'one_of' || key.t === 'literal';
+const is_finite_key = (key: DifferentialSpec): boolean =>
+	key.t === 'literals' || key.t === 'literal';
 
 // whether a key schema is a set of keys that `key` is none of
 const is_key_outside = (schema: DifferentialSpec, key: string): boolean =>
-	schema.t === 'one_of' ? !schema.vs.includes(key) : schema.t === 'literal' && schema.v !== key;
+	schema.t === 'literals' ? !schema.vs.includes(key) : schema.t === 'literal' && schema.v !== key;
 
 // each own key named `constructor` or `prototype` of an input given to a
 // `loose_object` or an `object_with_rest` that doesn't name it, or to a
@@ -159,11 +160,11 @@ const without_held_default = (spec: DifferentialSpec): DifferentialSpec => {
 };
 
 // each default of a value but `undefined` made to take its value as it is,
-// as zod does, by a `one_of` of it before its schema
+// as zod does, by a `literals` of it before its schema
 const without_default_as_is = (spec: DifferentialSpec): DifferentialSpec =>
 	map_spec(spec, (s) =>
 		(s.t === 'default' || s.t === 'default_fn') && s.v !== undefined
-			? { ...s, of: { t: 'union', of: [{ t: 'one_of', vs: [s.v] }, s.of] } }
+			? { ...s, of: { t: 'union', of: [{ t: 'literals', vs: [s.v] }, s.of] } }
 			: null
 	);
 
@@ -723,7 +724,7 @@ const RECOGNIZERS: Array<SplitRecognizer> = [
 	// differ by is one of zod's unknown keys, or one of valibot's at such an
 	// object or at a key of it
 	{
-		row: 'keyed_record of one_of keys, a key outside',
+		row: 'keyed_record of literals keys, a key outside',
 		combination:
 			"union[keyed_record, object of a bare check and a string], own __proto__ key the record's key refuses",
 		at: (spec, _input, zod, valibot) => {

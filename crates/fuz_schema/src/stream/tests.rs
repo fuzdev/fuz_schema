@@ -392,12 +392,12 @@ fn shapes() -> Schema {
         let s = b.loose_object([("side", number), ("kind", square)]);
         let n = b.strip_object([("kind", one), ("n", optional)]);
         let z = b.object([("kind", null)]);
-        b.variant("kind", [a, s, n, z])
+        b.tagged_union("kind", [a, s, n, z])
     })
 }
 
 #[test]
-fn a_variant_dispatches_on_a_first_key() {
+fn a_tagged_union_dispatches_on_a_first_key() {
     let shapes = shapes();
     check_stream(
         &shapes,
@@ -440,7 +440,7 @@ fn a_variant_dispatches_on_a_first_key() {
 }
 
 #[test]
-fn a_variant_with_a_later_discriminator_is_read_whole() {
+fn a_tagged_union_with_a_later_discriminator_is_read_whole() {
     let shapes = shapes();
     check_stream(
         &shapes,

@@ -10,7 +10,7 @@ use crate::json::{self, Json, Value};
 use crate::schema::compare_literal;
 use crate::schema::{
     Candidates, MAX_NESTING, NodeId, Schema, SchemaEntries, SchemaKind, SchemaLiteral, SchemaNode,
-    UnionTexts, VariantDef, WithDefaultDef,
+    TaggedUnionDef, UnionTexts, WithDefaultDef,
 };
 use crate::walk;
 
@@ -90,11 +90,11 @@ impl SchemaBuilder {
     }
 
     /// Matches any of `values`.
-    pub fn one_of<T: Into<SchemaLiteral>>(
+    pub fn literals<T: Into<SchemaLiteral>>(
         &mut self,
         values: impl IntoIterator<Item = T>,
     ) -> NodeId {
-        self.push(SchemaNode::OneOf(
+        self.push(SchemaNode::Literals(
             values.into_iter().map(Into::into).collect(),
         ))
     }
@@ -198,12 +198,12 @@ impl SchemaBuilder {
 
     /// Matches the object schema in `options` whose `literal` entry at `key`
     /// equals the value's.
-    pub fn variant(
+    pub fn tagged_union(
         &mut self,
         key: impl Into<Box<str>>,
         options: impl IntoIterator<Item = NodeId>,
     ) -> NodeId {
-        self.push(SchemaNode::Variant(Box::new(VariantDef {
+        self.push(SchemaNode::TaggedUnion(Box::new(TaggedUnionDef {
             key: key.into(),
             options: options.into_iter().collect(),
             table: Box::default(),
@@ -310,11 +310,11 @@ impl SchemaBuilder {
             }
         }
         for &id in &order {
-            if let SchemaNode::Variant(variant) = &nodes[id.index()] {
-                let table = variant_table(&nodes, variant);
-                if let SchemaNode::Variant(variant) = &mut nodes[id.index()] {
-                    variant.table = table;
-                    variant.index();
+            if let SchemaNode::TaggedUnion(tagged_union) = &nodes[id.index()] {
+                let table = tagged_union_table(&nodes, tagged_union);
+                if let SchemaNode::TaggedUnion(tagged_union) = &mut nodes[id.index()] {
+                    tagged_union.table = table;
+                    tagged_union.index();
                 }
             }
         }
@@ -379,21 +379,24 @@ impl SchemaBuilder {
     }
 }
 
-/// The discriminator values of a variant's options and the option each
+/// The discriminator values of a tagged union's options and the option each
 /// selects.
 ///
 /// A value given more than once has one row, where it was first given, with
-/// the last option given for it, as the `Map` of the library's `variant`
+/// the last option given for it, as the `Map` of the library's `tagged_union`
 /// keeps a key it is set twice. Found by sorting, so a table of many options
 /// is not compared row against row.
-fn variant_table(nodes: &[SchemaNode], variant: &VariantDef) -> Box<[(SchemaLiteral, NodeId)]> {
+fn tagged_union_table(
+    nodes: &[SchemaNode],
+    tagged_union: &TaggedUnionDef,
+) -> Box<[(SchemaLiteral, NodeId)]> {
     // a row an option, and `None` for one a row before it stands for
     let mut rows: Vec<(&SchemaLiteral, Option<NodeId>)> = Vec::new();
-    for &option in &variant.options {
+    for &option in &tagged_union.options {
         let literal = nodes
             .get(option.index())
             .and_then(SchemaNode::entries)
-            .and_then(|entries| entries.get(&variant.key))
+            .and_then(|entries| entries.get(&tagged_union.key))
             .and_then(|entry| nodes.get(entry.index()));
         // an option without one was refused, or is out of reach of the root
         let Some(SchemaNode::Literal(literal)) = literal else {
@@ -501,7 +504,7 @@ fn holds_containers(nodes: &[SchemaNode], id: NodeId, memo: &mut [Option<[bool; 
         | SchemaNode::LooseObject(_)
         | SchemaNode::StripObject(_)
         | SchemaNode::Record(_)
-        | SchemaNode::Variant(_) => [false, true],
+        | SchemaNode::TaggedUnion(_) => [false, true],
         // the rest are scalars and actions, which step nowhere
         _ => node.nesting().iter().fold([false, false], |holds, &next| {
             let [array, object] = holds_containers(nodes, next, memo);
@@ -731,11 +734,11 @@ enum Step {
     Schema,
     /// `def[key]`, the entry at this position of an object schema.
     Entry(usize),
-    /// `def[index]`, of a `union`, a `pipe`, or the values of a `one_of`.
+    /// `def[index]`, of a `union`, a `pipe`, or the values of a `literals`.
     Index(usize),
-    /// `def.options[index]`, of a `variant`.
+    /// `def.options[index]`, of a `tagged_union`.
     Option(usize),
-    /// `def.key`, of a `variant`.
+    /// `def.key`, of a `tagged_union`.
     Key,
 }
 
@@ -878,7 +881,7 @@ impl<'a> Checker<'a> {
                     return Err((SchemaBuildErrorKind::NonFiniteNumber, id, Some(Step::Def)));
                 }
             }
-            SchemaNode::OneOf(literals) => {
+            SchemaNode::Literals(literals) => {
                 if let Some(index) = literals.iter().position(|literal| !literal.is_finite()) {
                     return Err((
                         SchemaBuildErrorKind::NonFiniteNumber,
@@ -938,29 +941,34 @@ impl<'a> Checker<'a> {
                     outside_pipe(Step::Index(index), option)?;
                 }
             }
-            SchemaNode::Variant(variant) => {
+            SchemaNode::TaggedUnion(tagged_union) => {
                 // with options the key is an entry of each, and refused there
-                if variant.options.is_empty() && js::OBJECT_PROTOTYPE_KEYS.contains(&&*variant.key)
+                if tagged_union.options.is_empty()
+                    && js::OBJECT_PROTOTYPE_KEYS.contains(&&*tagged_union.key)
                 {
-                    let key = variant.key.clone();
+                    let key = tagged_union.key.clone();
                     return Err((
                         SchemaBuildErrorKind::PrototypeKey { key },
                         id,
                         Some(Step::Key),
                     ));
                 }
-                for (index, &option) in variant.options.iter().enumerate() {
+                for (index, &option) in tagged_union.options.iter().enumerate() {
                     let step = Some(Step::Option(index));
                     let Some(entries) = self.nodes[option.index()].entries() else {
                         let kind = self.kind(option);
-                        return Err((SchemaBuildErrorKind::VariantOption { kind }, id, step));
+                        return Err((SchemaBuildErrorKind::TaggedUnionOption { kind }, id, step));
                     };
                     let literal = entries
-                        .get(&variant.key)
+                        .get(&tagged_union.key)
                         .is_some_and(|entry| self.kind(entry) == SchemaKind::Literal);
                     if !literal {
-                        let key = variant.key.clone();
-                        return Err((SchemaBuildErrorKind::VariantDiscriminator { key }, id, step));
+                        let key = tagged_union.key.clone();
+                        return Err((
+                            SchemaBuildErrorKind::TaggedUnionDiscriminator { key },
+                            id,
+                            step,
+                        ));
                     }
                 }
             }
@@ -1013,7 +1021,7 @@ impl<'a> Checker<'a> {
                 | SchemaKind::Bigint
                 | SchemaKind::Unknown
                 | SchemaKind::Literal
-                | SchemaKind::OneOf
+                | SchemaKind::Literals
                 | SchemaKind::Optional
                 | SchemaKind::Nullable
                 | SchemaKind::WithDefault
@@ -1024,7 +1032,7 @@ impl<'a> Checker<'a> {
                 | SchemaKind::Record
                 | SchemaKind::Array
                 | SchemaKind::Union
-                | SchemaKind::Variant
+                | SchemaKind::TaggedUnion
                 | SchemaKind::Pipe => false,
             };
             if !fits {
@@ -1161,8 +1169,8 @@ fn for_each_child(node: &SchemaNode, mut visit: impl FnMut(Step, NodeId)) {
                 visit(Step::Index(index), schema);
             }
         }
-        SchemaNode::Variant(variant) => {
-            for (index, &option) in variant.options.iter().enumerate() {
+        SchemaNode::TaggedUnion(tagged_union) => {
+            for (index, &option) in tagged_union.options.iter().enumerate() {
                 visit(Step::Option(index), option);
             }
         }
@@ -1172,7 +1180,7 @@ fn for_each_child(node: &SchemaNode, mut visit: impl FnMut(Step, NodeId)) {
         | SchemaNode::Bigint
         | SchemaNode::Unknown
         | SchemaNode::Literal(_)
-        | SchemaNode::OneOf(_)
+        | SchemaNode::Literals(_)
         | SchemaNode::MinLength(_)
         | SchemaNode::MaxLength(_)
         | SchemaNode::MinValue(_)

@@ -38,18 +38,18 @@ describe('grade_heap', () => {
 		const figures = [
 			to_figure('type_json', 10000, HEAP_ALLOWANCE + HEAP_JITTER + 1, 'scenario'),
 			// a set built per schema, which no scenario has
-			to_figure('one_of', 180, 250),
+			to_figure('literals', 180, 250),
 			to_figure('pipe', 400, 8)
 		];
 		const read = judge_heap(figures);
 		assert.strictEqual(read.verdict, 'ask');
 		assert.deepEqual(
 			read.over.map((f) => f.name),
-			['one_of', 'type_json']
+			['literals', 'type_json']
 		);
 		assert.deepEqual(
 			read.grew.map((f) => f.name),
-			['one_of', 'type_json', 'pipe']
+			['literals', 'type_json', 'pipe']
 		);
 	});
 
@@ -73,19 +73,19 @@ describe('grade_heap', () => {
 	test('the line', () => {
 		const figures = [
 			to_figure('pipe', 2000, 40, 'scenario'),
-			to_figure('one_of', 180, 250),
+			to_figure('literals', 180, 250),
 			to_figure('union', 200, 6)
 		];
 		assert.strictEqual(
 			format_heap_figures(judge_heap(figures).grew),
-			'scenarios pipe +40; exports alone one_of +250, union +6'
+			'scenarios pipe +40; exports alone literals +250, union +6'
 		);
 		assert.strictEqual(
 			format_heap_line(judge_heap(figures), ['type_json']),
 			`retained heap per further schema, which may grow by up to +${HEAP_ALLOWANCE} B, read past ` +
 				`±${HEAP_JITTER}, on any one figure, scenario or export, under any class: ` +
-				'ASK, scenarios pipe +40; exports alone one_of +250 over it, the user rules; ' +
-				`grew past ±${HEAP_JITTER}: scenarios pipe +40; exports alone one_of +250, union +6; ` +
+				'ASK, scenarios pipe +40; exports alone literals +250 over it, the user rules; ' +
+				`grew past ±${HEAP_JITTER}: scenarios pipe +40; exports alone literals +250, union +6; ` +
 				'totals retaining more: type_json, reported and not priced'
 		);
 		assert.strictEqual(

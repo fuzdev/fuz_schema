@@ -5,7 +5,7 @@ import type { JsonFixture } from '../json_test_helpers.ts';
 export const fixture: JsonFixture = {
 	schema: s.pipe(s.array(s.pipe(s.array(s.number), s.min_length(1))), s.min_length(1)),
 	cases: {
-		one_of_one: '[[1]]',
+		literals_one: '[[1]]',
 		inner_empty: '[[]]',
 		empty: '[]',
 		second_inner_empty: '[[1],[]]',

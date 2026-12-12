@@ -1,14 +1,14 @@
 import * as s from '#lib/schema.ts';
 import type { JsonFixture } from '../json_test_helpers.ts';
 
-const shape = s.variant('type', [
+const shape = s.tagged_union('type', [
 	s.object({ type: s.literal('a'), n: s.number }),
 	s.loose_object({ type: s.literal(1.5), u: s.union([s.string, s.number]) }),
 	s.object({ type: s.literal(-0) }),
 	s.strip_object({
 		type: s.literal(null),
 		deep: s.optional(
-			s.variant('t', [
+			s.tagged_union('t', [
 				s.object({ t: s.literal(true) }),
 				s.object({ t: s.literal(false), x: s.string })
 			])
@@ -21,14 +21,14 @@ const shape = s.variant('type', [
 ]);
 
 // a union that fails reports once, at its own value, with the kinds of its
-// options, whatever they found. A variant reports at its discriminator, with
+// options, whatever they found. A tagged union reports at its discriminator, with
 // the values of its options, or leaves the report to the option it selects.
 export const fixture: JsonFixture = {
 	schema: s.object({
 		kinds: s.optional(
 			s.union([
 				s.literal(1),
-				s.one_of(['a', 2]),
+				s.literals(['a', 2]),
 				s.nullable(s.boolean),
 				s.lazy(() => s.array(s.number)),
 				s.pipe(s.number, s.integer, s.min_value(10)),
@@ -36,7 +36,7 @@ export const fixture: JsonFixture = {
 				s.strip_object({ b: s.string }),
 				s.loose_object({ c: s.string }),
 				s.record(s.boolean),
-				s.variant('k', [s.object({ k: s.literal('x') })]),
+				s.tagged_union('k', [s.object({ k: s.literal('x') })]),
 				s.union([s.bigint]),
 				s.bigint,
 				s.pipe(s.string, s.min_length(3)),
@@ -59,9 +59,9 @@ export const fixture: JsonFixture = {
 		with_default: s.with_default(s.union([s.number]), 0),
 		shape: s.optional(shape),
 		shapes: s.optional(s.record(s.array(shape))),
-		no_options: s.optional(s.variant('k', [])),
+		no_options: s.optional(s.tagged_union('k', [])),
 		either: s.optional(s.union([shape, s.string])),
-		index: s.optional(s.variant('0', [s.object({ 1: s.number, 0: s.literal(0) })]))
+		index: s.optional(s.tagged_union('0', [s.object({ 1: s.number, 0: s.literal(0) })]))
 	}),
 	cases: {
 		nothing: '{}',
@@ -76,8 +76,8 @@ export const fixture: JsonFixture = {
 		kinds_array: '{"kinds":["x"]}',
 		kinds_object: '{"kinds":{"z":1}}',
 		kinds_empty_object: '{"kinds":{}}',
-		kinds_variant: '{"kinds":{"k":"x"}}',
-		kinds_variant_unknown: '{"kinds":{"k":"y"}}',
+		kinds_tagged_union: '{"kinds":{"k":"x"}}',
+		kinds_tagged_union_unknown: '{"kinds":{"k":"y"}}',
 		none_null: '{"none":null}',
 		none_object: '{"none":{}}',
 		one_string: '{"one":"1"}',

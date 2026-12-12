@@ -103,7 +103,7 @@ export const SURVEY_DOES = [
 	'object identity',
 	'object copy',
 	'union',
-	'variant',
+	'tagged_union',
 	'pipe',
 	'lazy',
 	'issue at the root',
@@ -344,8 +344,8 @@ export const SURVEY_SHAPES: Array<SurveyShape> = [
 		inputs: { valid: ok(undefined, 'primitive'), invalid: bad(null, 'issue at the root') }
 	},
 	{
-		name: 'one_of_5',
-		fuz_schema: (s, c) => fp(s, c, s.one_of(LETTERS)),
+		name: 'literals_5',
+		fuz_schema: (s, c) => fp(s, c, s.literals(LETTERS)),
 		valibot: (v) => vp(v, v.picklist(LETTERS)),
 		zod: (z, c) => zp(c, z.enum(LETTERS)),
 		inputs: {
@@ -762,7 +762,7 @@ export const SURVEY_SHAPES: Array<SurveyShape> = [
 		}
 	},
 	//
-	// Unions and variants
+	// Unions and tagged unions
 	//
 	{
 		name: 'union_3_primitives',
@@ -823,12 +823,12 @@ export const SURVEY_SHAPES: Array<SurveyShape> = [
 		}
 	},
 	{
-		name: 'variant_3',
+		name: 'tagged_union_3',
 		fuz_schema: (s, c) =>
 			fp(
 				s,
 				c,
-				s.variant('type', [
+				s.tagged_union('type', [
 					s.object({ type: s.literal('a'), x: s.string }),
 					s.object({ type: s.literal('b'), y: s.number }),
 					s.object({ type: s.literal('c'), z: s.boolean })
@@ -853,8 +853,8 @@ export const SURVEY_SHAPES: Array<SurveyShape> = [
 				])
 			),
 		inputs: {
-			first: ok(j({ type: 'a', x: 'x' }), 'variant'),
-			last: ok(j({ type: 'c', z: true }), 'variant'),
+			first: ok(j({ type: 'a', x: 'x' }), 'tagged_union'),
+			last: ok(j({ type: 'c', z: true }), 'tagged_union'),
 			unknown_tag: bad(j({ type: 'q' }), 'issue at depth 1'),
 			entry_bad: bad(j({ type: 'b', y: 'no' }), 'issue at depth 1')
 		}

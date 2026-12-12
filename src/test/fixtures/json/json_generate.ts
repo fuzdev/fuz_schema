@@ -150,7 +150,7 @@ const gen_leaf: Gen = (rng, _depth, self) => {
 		case 7:
 			return s.literal(rng.pick(LITERALS));
 		case 8:
-			return s.one_of([
+			return s.literals([
 				...new Set(Array.from({ length: 1 + rng.int(4) }, () => rng.pick(LITERALS)))
 			]);
 		case 9:
@@ -268,7 +268,7 @@ const gen_schema = (
 		case 13: {
 			const values = [...new Set(Array.from({ length: 2 + rng.int(2) }, () => rng.pick(LITERALS)))];
 			const key = rng.pick(['t', 'type', 'a']);
-			return s.variant(
+			return s.tagged_union(
 				key,
 				values.map((value) => {
 					const entries = gen_entries(rng, depth, self, pick_keys(rng, rng.int(3)));
@@ -564,7 +564,7 @@ const value_text = (t: TextState, schema: s.AnySchema, depth: number): string =>
 			return t.rng.pick(['true', 'false']);
 		case 'literal':
 			return literal_text(t, def);
-		case 'one_of':
+		case 'literals':
 			return def.length ? literal_text(t, t.rng.pick(def)) : wrong_text(t);
 		case 'optional':
 		case 'nullable':
@@ -590,10 +590,10 @@ const value_text = (t: TextState, schema: s.AnySchema, depth: number): string =>
 			);
 		case 'union':
 			return def.length ? value_text(t, t.rng.pick(def), depth) : any_text(t, depth);
-		case 'variant': {
+		case 'tagged_union': {
 			if (!def.options.length) return any_text(t, depth);
 			const option: s.AnySchema = t.rng.pick(def.options);
-			// the key first now and then, as a variant reads it before the rest
+			// the key first now and then, as a tagged union reads it before the rest
 			const key: string = def.key;
 			const first: Array<[string, string]> = t.rng.chance(0.5)
 				? [[key, value_text(t, (option.def as any)[key], depth + 1)]]

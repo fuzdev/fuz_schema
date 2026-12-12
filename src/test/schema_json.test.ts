@@ -73,7 +73,7 @@ describe('to_schema_json', () => {
 	test('writes negative zero as the zero it equals', () => {
 		assert.strictEqual(JSON.stringify(node(s.literal(-0))), '{"kind":"literal","def":0}');
 		assert(Object.is(node(s.literal(-0)).def, 0));
-		assert(Object.is((node(s.one_of([-0])).def as Array<unknown>)[0], 0));
+		assert(Object.is((node(s.literals([-0])).def as Array<unknown>)[0], 0));
 		assert(Object.is((node(s.pipe(s.number, s.min_value(-0))).def as Array<any>)[1].def, 0));
 		const with_default = node(s.with_default(s.unknown, [-0])).def as { value: Array<unknown> };
 		assert(Object.is(with_default.value[0], 0));
@@ -84,11 +84,11 @@ describe('to_schema_json', () => {
 		assert.deepEqual(node(s.literal(1.5)), { kind: 'literal', def: 1.5 });
 		assert.deepEqual(node(s.literal(false)), { kind: 'literal', def: false });
 		assert.deepEqual(node(s.literal(null)), { kind: 'literal', def: null });
-		assert.deepEqual(node(s.one_of(['a', 1, null, true])), {
-			kind: 'one_of',
+		assert.deepEqual(node(s.literals(['a', 1, null, true])), {
+			kind: 'literals',
 			def: ['a', 1, null, true]
 		});
-		assert.deepEqual(node(s.one_of([])), { kind: 'one_of', def: [] });
+		assert.deepEqual(node(s.literals([])), { kind: 'literals', def: [] });
 		// a null literal keeps its def, which is what tells it from `undefined`
 		assert.strictEqual(JSON.stringify(node(s.literal(null))), '{"kind":"literal","def":null}');
 	});
@@ -125,13 +125,13 @@ describe('to_schema_json', () => {
 		assert.deepEqual(node(s.union([])), { kind: 'union', def: [] });
 		assert.deepEqual(
 			node(
-				s.variant('kind', [
+				s.tagged_union('kind', [
 					s.object({ kind: s.literal('a') }),
 					s.loose_object({ kind: s.literal(1), n: s.number })
 				])
 			),
 			{
-				kind: 'variant',
+				kind: 'tagged_union',
 				def: {
 					key: 'kind',
 					options: [
@@ -346,7 +346,7 @@ describe('to_schema_json', () => {
 	test('writes plain JSON', () => {
 		const schema = s.object({
 			a: s.optional(s.pipe(s.string, s.max_length(3))),
-			b: s.with_default(s.array(s.nullable(s.one_of([1, 'x', null]))), []),
+			b: s.with_default(s.array(s.nullable(s.literals([1, 'x', null]))), []),
 			c: s.record(s.union([s.boolean, s.literal(-0)]))
 		});
 		const json = to_schema_json(schema);
@@ -450,11 +450,11 @@ describe('to_schema_json refuses', () => {
 			'cannot serialize `literal` at /schema/def: a literal must be a string, a finite number, a boolean, or null, not NaN'
 		);
 		assert_refuses(
-			() => s.one_of(['a', Infinity]),
+			() => s.literals(['a', Infinity]),
 			'cannot serialize `literal` at /schema/def/1: a literal must be a string, a finite number, a boolean, or null, not Infinity'
 		);
 		assert_refuses(
-			() => s.one_of([1, undefined]),
+			() => s.literals([1, undefined]),
 			'cannot serialize `literal` at /schema/def/1: a literal must be a string, a finite number, a boolean, or null, not undefined'
 		);
 	});
@@ -482,7 +482,7 @@ describe('to_schema_json refuses', () => {
 		const trail = 'a\udc00';
 		assert_refuses(() => s.literal(lead), `cannot serialize \`literal\` at /schema/def: ${reason}`);
 		assert_refuses(
-			() => s.array(s.one_of(['a', trail])),
+			() => s.array(s.literals(['a', trail])),
 			`cannot serialize \`literal\` at /schema/def/def/1: ${reason}`
 		);
 		for (const object of [s.object, s.loose_object, s.strip_object]) {
@@ -493,8 +493,8 @@ describe('to_schema_json refuses', () => {
 			);
 		}
 		assert_refuses(
-			() => s.variant(lead, [s.object({ [lead]: s.literal('a') })]),
-			`cannot serialize \`variant\` at /schema/def/key: its key is ${reason}`
+			() => s.tagged_union(lead, [s.object({ [lead]: s.literal('a') })]),
+			`cannot serialize \`tagged_union\` at /schema/def/key: its key is ${reason}`
 		);
 		for (const value of [lead, ['a', [trail]], { a: { [lead]: 1 } }, { a: [{ b: trail }] }]) {
 			assert_refuses(
@@ -592,14 +592,14 @@ describe('to_schema_json refuses', () => {
 					`cannot serialize \`${schema.kind}\` at /schema/def/def/${key}: the entry is named like a member of Object.prototype`
 				);
 			}
-			// a `variant` with no option reads its key off the input all the same
+			// a `tagged_union` with no option reads its key off the input all the same
 			assert_refuses(
-				() => s.array(s.variant(key, [])),
-				'cannot serialize `variant` at /schema/def/def/key: the key is named like a member of Object.prototype'
+				() => s.array(s.tagged_union(key, [])),
+				'cannot serialize `tagged_union` at /schema/def/def/key: the key is named like a member of Object.prototype'
 			);
 			// with options the key is an entry, and is refused as one
 			assert_refuses(
-				() => s.variant(key, [s.object({ [key]: s.literal('a') })]),
+				() => s.tagged_union(key, [s.object({ [key]: s.literal('a') })]),
 				`cannot serialize \`object\` at /schema/def/options/0/def/${key}: the entry is named like a member of Object.prototype`
 			);
 		}
@@ -705,20 +705,20 @@ describe('to_schema_json refuses', () => {
 		);
 	});
 
-	test('variants whose options have no literal to select them by', () => {
-		// the library throws on most of these itself, so the variant is put together by hand
-		const variant = (key: string, options: Array<s.AnySchema>): s.AnySchema => ({
-			...s.variant(key, []),
+	test('tagged unions whose options have no literal to select them by', () => {
+		// the library throws on most of these itself, so the tagged union is put together by hand
+		const tagged_union = (key: string, options: Array<s.AnySchema>): s.AnySchema => ({
+			...s.tagged_union(key, []),
 			def: { key, options }
 		});
 		assert_refuses(
-			() => variant('k', [s.object({ k: s.literal('a') }), s.string]),
-			'cannot serialize `variant` at /schema/def/options/1: an option must be an object schema'
+			() => tagged_union('k', [s.object({ k: s.literal('a') }), s.string]),
+			'cannot serialize `tagged_union` at /schema/def/options/1: an option must be an object schema'
 		);
 		// one the library builds: the wrapper's `def` has a `schema`, which is a literal
 		assert_refuses(
-			() => s.variant('schema', [s.optional(s.literal('a')) as any]),
-			'cannot serialize `variant` at /schema/def/options/0: an option must be an object schema'
+			() => s.tagged_union('schema', [s.optional(s.literal('a')) as any]),
+			'cannot serialize `tagged_union` at /schema/def/options/0: an option must be an object schema'
 		);
 		for (const option of [
 			s.object({}),
@@ -727,14 +727,14 @@ describe('to_schema_json refuses', () => {
 			s.object({ other: s.literal('a') })
 		]) {
 			assert_refuses(
-				() => variant('k', [option]),
-				'cannot serialize `variant` at /schema/def/options/0: an option needs a `literal` entry at "k"'
+				() => tagged_union('k', [option]),
+				'cannot serialize `tagged_union` at /schema/def/options/0: an option needs a `literal` entry at "k"'
 			);
 		}
 		// built by the library too, and an inherited member is not an entry
 		assert_refuses(
-			() => s.variant('toString', [s.object({}) as any]),
-			'cannot serialize `variant` at /schema/def/options/0: an option needs a `literal` entry at "toString"'
+			() => s.tagged_union('toString', [s.object({}) as any]),
+			'cannot serialize `tagged_union` at /schema/def/options/0: an option needs a `literal` entry at "toString"'
 		);
 	});
 
@@ -789,7 +789,7 @@ describe('to_schema_json refuses', () => {
 			[() => s.array(s.with_default(s.array(schema), [])), '/schema/def/def/schema/def'],
 			[
 				() =>
-					s.variant('k', [
+					s.tagged_union('k', [
 						s.object({ k: s.literal('a') }),
 						s.object({ k: s.literal('b'), x: schema })
 					]),
@@ -830,7 +830,7 @@ describe('to_schema_json of every kind', () => {
 		bigint: [s.bigint, { kind: 'bigint' }],
 		unknown: [s.unknown, { kind: 'unknown' }],
 		literal: [s.literal('a'), { kind: 'literal', def: 'a' }],
-		one_of: [s.one_of(['a', 1]), { kind: 'one_of', def: ['a', 1] }],
+		literals: [s.literals(['a', 1]), { kind: 'literals', def: ['a', 1] }],
 		optional: [s.optional(s.string), { kind: 'optional', def: { schema: STRING } }],
 		nullable: [s.nullable(s.string), { kind: 'nullable', def: { schema: STRING } }],
 		with_default: [
@@ -860,10 +860,10 @@ describe('to_schema_json of every kind', () => {
 		],
 		array: [s.array(s.string), { kind: 'array', def: STRING }],
 		union: [s.union([s.string, s.number]), { kind: 'union', def: [STRING, NUMBER] }],
-		variant: [
-			s.variant('t', [s.object({ t: s.literal('a') })]),
+		tagged_union: [
+			s.tagged_union('t', [s.object({ t: s.literal('a') })]),
 			{
-				kind: 'variant',
+				kind: 'tagged_union',
 				def: { key: 't', options: [{ kind: 'object', def: { t: { kind: 'literal', def: 'a' } } }] }
 			}
 		],

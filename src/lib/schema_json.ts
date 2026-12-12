@@ -53,7 +53,7 @@ export const SCHEMA_JSON_MAX_DEPTH = 127;
  * The names of the members of `Object.prototype`. The library reads an
  * object's entries through the prototype, so an entry with one of these names
  * sees the member when the input lacks the key, and is refused. So is a
- * `variant` whose key is one.
+ * `tagged_union` whose key is one.
  */
 export const SCHEMA_JSON_REFUSED_KEYS: ReadonlyArray<string> = [
 	'__defineGetter__',
@@ -315,7 +315,7 @@ export const to_schema_json = (schema: AnySchema): SchemaJson => {
 		switch (kind) {
 			case 'literal':
 				return { kind, def: literal(def, `${path}/def`) };
-			case 'one_of':
+			case 'literals':
 				if (!Array.isArray(def)) return refuse(kind, path, 'its def is not an array');
 				return { kind, def: def.map((v: unknown, i: number) => literal(v, `${path}/def/${i}`)) };
 			case 'optional':
@@ -374,7 +374,7 @@ export const to_schema_json = (schema: AnySchema): SchemaJson => {
 					kind,
 					def: def.map((v: unknown, i: number) => child(v, `${path}/def/${i}`, inner))
 				};
-			case 'variant': {
+			case 'tagged_union': {
 				const key: unknown = def?.key;
 				const options: unknown = def?.options;
 				if (typeof key !== 'string' || !Array.isArray(options)) {
@@ -515,7 +515,7 @@ const check_nesting = (json: SchemaJson, paths: Map<SchemaJsonNode, string>): vo
 			case 'record':
 			case 'array':
 				return [def];
-			case 'variant':
+			case 'tagged_union':
 				return def.options;
 			case 'pipe':
 				return def;

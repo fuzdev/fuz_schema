@@ -42,7 +42,7 @@
  *   every entry that reaches a cycle. It is the rule by which the Rust crate
  *   keeps a union's verdicts, asked of a union that is on a cycle. What to
  *   write instead: a `memo_union`, or where each option is an object schema,
- *   a `variant` or those `literal` entries first.
+ *   a `tagged_union` or those `literal` entries first.
  * - a `pipe` on a cycle, two or more steps of which reach a cycle. What to
  *   write instead: the `pipe` as the one option of a `memo_union`.
  *
@@ -166,14 +166,14 @@ const quote = (text: string): string =>
 const is_record = (value: unknown): value is Record<string, any> =>
 	value !== null && typeof value === 'object' && !Array.isArray(value);
 
-// the most values a `one_of` is tested against one by one: past it, a `Set` of them
-const ONE_OF_INLINE_MAX = 12;
+// the most values a `literals` is tested against one by one: past it, a `Set` of them
+const LITERALS_INLINE_MAX = 12;
 
 const OBJECT_KIND = /^(object|loose_object|strip_object)$/;
 const WRAPPER_KIND = /^(optional|nullable|with_default|with_default_fn)$/;
 // the kinds that match no array and no object
 const SCALAR_KIND =
-	/^(string|number|boolean|bigint|literal|one_of|integer|safe_integer|uuid|iso_datetime|to_integer|to_lower_case)$/;
+	/^(string|number|boolean|bigint|literal|literals|integer|safe_integer|uuid|iso_datetime|to_integer|to_lower_case)$/;
 // the kinds whose own output can differ from their input: a `record` copies
 // to leave an own `__proto__` key out, and a schema run in place gives what
 // its `run` gives
@@ -182,7 +182,7 @@ const CHANGER_KIND =
 // the kinds that get a function of their own where a schema of one is held in
 // more than one place, so its code is written once
 const SHARED_KIND =
-	/^(object|loose_object|strip_object|object_with_rest|array|record|keyed_record|union|variant)$/;
+	/^(object|loose_object|strip_object|object_with_rest|array|record|keyed_record|union|tagged_union)$/;
 
 const every_schema = (values: Array<unknown>): boolean => values.every((value) => is_schema(value));
 
@@ -209,7 +209,7 @@ const is_def_of = (kind: string, def: any): boolean => {
 		case 'record':
 		case 'array':
 			return is_schema(def);
-		case 'one_of':
+		case 'literals':
 			return Array.isArray(def);
 		case 'union':
 			return Array.isArray(def) && every_schema(def);
@@ -242,7 +242,7 @@ const is_def_of = (kind: string, def: any): boolean => {
 			return typeof def === 'function';
 		case 'regex':
 			return def instanceof RegExp;
-		case 'variant':
+		case 'tagged_union':
 			return (
 				is_record(def) &&
 				typeof def.key === 'string' &&
@@ -393,7 +393,7 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 			case 'union':
 			case 'pipe':
 				return def.map((child: AnySchema, i: number) => [`/def/${i}`, child]);
-			case 'variant':
+			case 'tagged_union':
 				return def.options.map((child: AnySchema, i: number) => [`/def/options/${i}`, child]);
 			default:
 				return [];
@@ -503,7 +503,7 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 				return true;
 			case 'literal':
 				return def === undefined;
-			case 'one_of':
+			case 'literals':
 				return def.includes(undefined);
 			case 'nullable':
 				return is_handed(def.schema);
@@ -529,7 +529,7 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 				return true;
 			case 'literal':
 				return def === undefined;
-			case 'one_of':
+			case 'literals':
 				return def.includes(undefined);
 			case 'nullable':
 				return is_handed(def.schema) && reads_key(def.schema, seen);
@@ -556,7 +556,7 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 		const kind = kind_of(schema);
 		const def: any = schema.def;
 		if (kind === 'array') return [true, false];
-		if (/object|record|variant/.test(kind)) return [false, true];
+		if (/object|record|tagged_union/.test(kind)) return [false, true];
 		if (SCALAR_KIND.test(kind)) return [false, false];
 		const through: Array<AnySchema> | undefined =
 			kind === 'lazy'
@@ -643,7 +643,7 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 					(objects.length > 1 && !told_apart(objects))
 		) {
 			throw Error(
-				`cannot compile \`${kind}\` at ${paths.get(schema)}: two or more of its ${of_pipe ? 'steps walk the value' : 'options can walk one array or object'} on into a cycle, and an input is walked again at every level: make it ${of_pipe ? 'the one option of a memo_union' : 'a memo_union, or where each option is an object schema, a variant, or put the literal entry that tells them apart first in each'}`
+				`cannot compile \`${kind}\` at ${paths.get(schema)}: two or more of its ${of_pipe ? 'steps walk the value' : 'options can walk one array or object'} on into a cycle, and an input is walked again at every level: make it ${of_pipe ? 'the one option of a memo_union' : 'a memo_union, or where each option is an object schema, a tagged_union, or put the literal entry that tells them apart first in each'}`
 			);
 		}
 	}
@@ -723,16 +723,16 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 	// named before its body is emitted, which is how a recursive schema ends
 	const fn_of = (
 		schema: AnySchema,
-		variant: string,
+		tagged_union: string,
 		emit_fn: (name: string, key: Key | null) => string
 	): string => {
 		let of_schema = names.get(schema);
 		if (!of_schema) names.set(schema, (of_schema = new Map()));
-		let name = of_schema.get(variant);
+		let name = of_schema.get(tagged_union);
 		if (!name) {
-			of_schema.set(variant, (name = fresh()));
+			of_schema.set(tagged_union, (name = fresh()));
 			fns.push(
-				emit_fn(name, variant.endsWith('k') ? { object: 'p', key: 'k', entry: false } : null)
+				emit_fn(name, tagged_union.endsWith('k') ? { object: 'p', key: 'k', entry: false } : null)
 			);
 		}
 		return name;
@@ -789,7 +789,7 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 	// `undefined` where the schema needs statements: a loop, or a value made.
 	// Kept by the schema and what it is written about: a `union` and a wrapper
 	// ask for it and then emit what they hold, which asks again at each level
-	// below, and each asking of a long `one_of` captures a `Set` of its own.
+	// below, and each asking of a long `literals` captures a `Set` of its own.
 	// A schema that is called is not kept: its call is written from inside its
 	// own function too, where the expression is its body's
 	const conds: Map<AnySchema, Map<string, string | undefined>> = new Map();
@@ -823,10 +823,10 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 				return key ? `(${v} !== undefined || ${present})` : 'true';
 			case 'literal':
 				return def === undefined ? all_of([`${v} === undefined`, present]) : equals(v, def);
-			case 'one_of': {
+			case 'literals': {
 				const values = [...new Set(def as Array<unknown>)].filter((x) => x !== undefined);
 				const tests =
-					values.length > ONE_OF_INLINE_MAX
+					values.length > LITERALS_INLINE_MAX
 						? [
 								`${capture(new Set(values), () => `new Set([${values.map(literal).join(', ')}])`)}.has(${v})`
 							]
@@ -988,13 +988,13 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 			}
 			case 'union':
 				return emit_union(schema, v, key, bail);
-			case 'variant': {
+			case 'tagged_union': {
 				const d = fresh();
 				let code = `if (${not_object(v)}) ${bail}\nconst ${d} = ${read(v, def.key)};\nswitch (${d}) {\n`;
 				let of_nan = `${bail}\n`;
 				for (const [value, option] of options_of(def)) {
 					// written before the option's body, which leaves `emitting` on the
-					// last schema it emitted: a value with no text is the variant's
+					// last schema it emitted: a value with no text is the tagged union's
 					emitting = schema;
 					const of_value = literal(value);
 					const body = emit_object(option, v, bail, true);
@@ -1035,9 +1035,9 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 		const kind = kind_of(schema);
 		const def: any = schema.def;
 		return (
-			/^(string|number|boolean|bigint|array|variant)$|object|record/.test(kind) ||
+			/^(string|number|boolean|bigint|array|tagged_union)$|object|record/.test(kind) ||
 			(kind === 'literal' && def !== undefined) ||
-			(kind === 'one_of' && !def.includes(undefined)) ||
+			(kind === 'literals' && !def.includes(undefined)) ||
 			(kind === 'pipe' && !may_change(schema) && is_definite(def[0])) ||
 			(kind === 'with_default' && def.value !== undefined && is_definite(def.schema))
 		);
@@ -1153,12 +1153,12 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 					o
 				];
 			}
-			case 'variant': {
+			case 'tagged_union': {
 				const d = fresh();
 				let code = `if (${not_object(v)}) ${bail}\nlet ${o};\nconst ${d} = ${read(v, def.key)};\nswitch (${d}) {\n`;
 				let of_nan = `${bail}\n`;
 				for (const [value, option] of options_of(def)) {
-					// as the guard's: before the body, for the variant's own path
+					// as the guard's: before the body, for the tagged union's own path
 					emitting = schema;
 					const of_value = literal(value);
 					const [body, out] = emit_object_out(option, v, bail, true);

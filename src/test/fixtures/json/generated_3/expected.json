@@ -10,7 +10,7 @@
 							"kind": "number"
 						},
 						{
-							"kind": "variant",
+							"kind": "tagged_union",
 							"def": {
 								"key": "type",
 								"options": [

@@ -955,7 +955,7 @@ const spec_weight = (spec: DifferentialSpec): number => {
 			return 14 + spec_weight(spec.of);
 		case 'union':
 			return 10 + spec.of.reduce((n, o) => n + spec_weight(o), 0);
-		case 'variant':
+		case 'tagged_union':
 			return 14 + spec.of.reduce((n, o) => n + spec_weight(o), 0);
 		case 'object':
 			return 10 + { strip: 0, strict: 1, loose: 2 }[spec.flavor] + entries(spec.entries);
@@ -963,7 +963,7 @@ const spec_weight = (spec: DifferentialSpec): number => {
 			return 14 + entries(spec.entries) + spec_weight(spec.rest);
 		case 'literal':
 			return 5 + value_weight(spec.v);
-		case 'one_of':
+		case 'literals':
 			return 6 + spec.vs.length * 6;
 		default: {
 			// a kind with no weight would weigh `NaN`, which is less than nothing:
@@ -1058,7 +1058,7 @@ function* shrink_spec(spec: DifferentialSpec): Generator<DifferentialSpec> {
 					yield { t: 'union', of: replace_at(spec.of, i, o) };
 			}
 			break;
-		case 'variant':
+		case 'tagged_union':
 			yield* spec.of;
 			if (spec.of.length > 1) {
 				for (let i = 0; i < spec.of.length; i++) yield { ...spec, of: remove_at(spec.of, i) };

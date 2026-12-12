@@ -68,7 +68,7 @@ every kind to the type of its `def`, and `SchemaNode` is the union of
 | `def` | Kinds |
 |---|---|
 | `undefined` | `string`, `number`, `boolean`, `bigint`, `unknown`, `integer`, `safe_integer`, `uuid`, `iso_datetime`, `to_lower_case` |
-| the value given | `literal`, `one_of`, `min_length`, `max_length`, `min_value`, `max_value`, `regex` |
+| the value given | `literal`, `literals`, `min_length`, `max_length`, `min_value`, `max_value`, `regex` |
 | the function given | `check`, `transform`, `lazy` |
 | `{schema}` | `optional`, `nullable` |
 | `{schema, value}` | `with_default` |
@@ -77,7 +77,7 @@ every kind to the type of its `def`, and `SchemaNode` is the union of
 | `{entries, rest}` | `object_with_rest` |
 | the schema of every value or item | `record`, `array` |
 | the schemas, in order | `union`, `pipe` |
-| `{key, options}` | `variant` |
+| `{key, options}` | `tagged_union` |
 | `{key, value}` | `keyed_record` |
 | `{unsigned, trim}`, both written | `to_integer` |
 
@@ -96,14 +96,14 @@ every kind to the type of its `def`, and `SchemaNode` is the union of
   chosen when they were made and a union's `expected` text kept from its
   first failure. The object schemas run the entries they were made with and
   ask their `def` whether a key is unknown, so an entry added later lets its
-  key through unvalidated, and a copy leaves it out. A `one_of` matches the values it was made with and
+  key through unvalidated, and a copy leaves it out. A `literals` matches the values it was made with and
   names those in its `def` at its first failure. Every other kind holds what
   it was given in its closure.
-- **A `one_of` holds a `Set` of its values**, built when it is made and kept
+- **A `literals` holds a `Set` of its values**, built when it is made and kept
   in its closure, so `def` stays the array it was given. A value is checked
   against the first of the list by `===`, then by `has`, which matches as
   `includes` does, `NaN` among them, without a walk of the list. The `Set` is
-  heap every `one_of` keeps for as long as it lives.
+  heap every `literals` keeps for as long as it lives.
 - **A `def` is as close to plain JSON as its kind allows.** What isn't is the
   kind's own: a function, a `RegExp`, a `bigint` or `undefined` literal.
 - **`is_schema` is the structural guard**: an object with a string `kind`, a
@@ -230,7 +230,7 @@ The object schemas differ only in what they do with keys the schema doesn't name
 | `object_with_rest` | validated by `rest`, and kept | one pass, `rest` run on each |
 
 An array is not an object: each of them rejects one, as do `record`,
-`keyed_record`, and `variant`, with the one issue any non-object gets.
+`keyed_record`, and `tagged_union`, with the one issue any non-object gets.
 
 `object` is the default name because rejecting is the safe default.
 `loose_object` is the cheapest on input that comes back as it is, and
@@ -292,10 +292,10 @@ a loop of its own over the input's keys, as `loose_object` has one:
 - **A copy has the schema's keys first**, as the shared loop copies them,
   then the other own keys in the input's order. One begun at a key `rest`
   changed takes the keys before it from the input.
-- **`variant` takes no `object_with_rest` option.** Its options' `def` is
+- **`tagged_union` takes no `object_with_rest` option.** Its options' `def` is
   their entries, and this one's is `{entries, rest}`: the types refuse it,
   and one forced through by a cast has its discriminator looked up in that
-  `def`, so `variant` throws when it is made, or is made and takes the
+  `def`, so `tagged_union` throws when it is made, or is made and takes the
   discriminator's values from that `def`, not from the entries.
 - **The loop is its own**, so validating other keys costs a bundle without
   `object_with_rest` nothing.
@@ -312,10 +312,10 @@ strings, in a loop of its own, so a bundle with `record` carries none of it:
   last one's value in the first one's place, and a key that gives
   `__proto__` is left out of the copy.
 - **No key is needed.** `key` is run on the keys the input has, so a finite
-  key set, like a `one_of` or a `literal`, types each key as optional, and
+  key set, like a `literals` or a `literal`, types each key as optional, and
   `{}` matches.
 - **A literal key loses its brand or flavor in the type**, since a property
-  name can't carry one: `keyed_record(brand(one_of(['a', 'b']), 'L'), number)`
+  name can't carry one: `keyed_record(brand(literals(['a', 'b']), 'L'), number)`
   outputs `{a?: number; b?: number}`. A key of every string keeps it:
   `keyed_record(Uuid, number)` outputs `Record<Uuid, number>`.
 - **A key that fails is an `invalid_key` issue**, and `value` is not run on
@@ -378,7 +378,7 @@ all a missing key costs an object that has no schema asking.
   key, and `1`, which says the schema is the entry itself. All three are
   optional in `Schema.run`'s type, so a `run` of two parameters is an entry
   like any other. `unknown` reads the object and the key, and so do
-  `literal(undefined)` and a `one_of` with `undefined` among its values. The
+  `literal(undefined)` and a `literals` with `undefined` among its values. The
   `1` is read by a `pipe` that starts with an `optional` alone, and passed on
   by `message` alone, see below.
 - **`nullable`, `union`, `pipe`, and `message` pass them on to a `run` that
@@ -391,14 +391,14 @@ all a missing key costs an object that has no schema asking.
   plain parameters, with no default and not as a rest. Around anything else
   each has a `run` of two parameters and calls with two, as `optional`,
   `with_default`, `with_default_fn`, `array`, `record`, `keyed_record`, and
-  `variant` always do. `message` passes
+  `tagged_union` always do. `message` passes
   the `1` on with them, since what it holds is the entry wherever it is, and the
   other three don't. A `pipe` that starts with an `optional` is the exception,
   below.
-- **`literal` and `one_of` are two closures too**, chosen when the schema is
+- **`literal` and `literals` are two closures too**, chosen when the schema is
   made by whether `undefined` is what it matches. The one that is reads the
   object and the key, and has four parameters. Every other literal and
-  `one_of` has the `run` of two it would have without it, so what looking for
+  `literals` has the `run` of two it would have without it, so what looking for
   the key costs them is bytes, in the bundles that have the kind.
 - **`nullable`, `union`, `pipe`, and `message` each have two closures** that
   differ only in what they pass on, and a `pipe` a third, below. One `run` of
@@ -436,11 +436,11 @@ all a missing key costs an object that has no schema asking.
   so an inherited or non-enumerable key is there, and fails as a
   `missing_key` without it. `{}` doesn't match `object({a: unknown})` and
   `{a: undefined}` does.
-- **`literal(undefined)` and a `one_of` with `undefined` need their key the
+- **`literal(undefined)` and a `literals` with `undefined` need their key the
   same way**, and fail as the same `missing_key` without it: `{}` doesn't
   match `object({a: literal(undefined)})` and `{a: undefined}` does. These
   are the schemas that need a key, and what follows of `unknown` holds for
-  each. A `one_of` reads its values once, when it is made, `undefined` among
+  each. A `literals` reads its values once, when it is made, `undefined` among
   them.
 - **`void` is the `literal` of `undefined`** to everything but the types,
   which infer `void` from it, so it needs its key as that literal does.
@@ -450,7 +450,7 @@ all a missing key costs an object that has no schema asking.
   schema of a `pipe`, which pass the object on. So `nullable(unknown)`,
   `lazy(() => unknown)`, and `pipe(unknown, ...)` fail a missing key as a
   `missing_key`, and the pipe runs no step after it.
-- **A `variant` finds its option by the value at the discriminator**, which a
+- **A `tagged_union` finds its option by the value at the discriminator**, which a
   missing key reads as `undefined`, so an input without the key selects an
   option whose discriminator is `literal(undefined)`. That option's entry
   then fails it as a `missing_key`, at the discriminator.
@@ -536,7 +536,7 @@ all a missing key costs an object that has no schema asking.
   `Record<string, never>` in and out, and `strip_object({})` outputs one
   and takes a `Record<string, unknown>`, since it drops every key. A
   `loose_object` and an `object_with_rest` keep their index signature. The
-  types are `SchemaStrictObjectOutput`, `SchemaStrictObjectInput`, and
+  types are `SchemaObjectOutput`, `SchemaObjectInput`, and
   `SchemaStripObjectInput`.
 - **Each key's type is its own entry's, and no key is `readonly`.** A known
   key beside an index signature is optional by its own entry and not by the
@@ -547,7 +547,7 @@ all a missing key costs an object that has no schema asking.
   entries object, not of the value parsed. A union of entries gives a union
   of outputs, one for each, under every object schema, `loose_object` and
   `object_with_rest` with their index signature on each. The types are
-  `SchemaObjectOutput` and `SchemaObjectInput`, and
+  `SchemaEntriesOutput` and `SchemaEntriesInput`, and
   `src/test/schema.inference.test.ts` pins each.
 
 ## Defaults
@@ -595,7 +595,7 @@ What a `union` costs on recursive input, and the ways to bound it.
   schemas keep in a recursive schema, as the Rust crate is through the
   verdicts such a union keeps, see [rust.md](rust.md#two-evaluators). There
   are ways out:
-  - `variant`, when the options have a `literal` discriminator, finds the
+  - `tagged_union`, when the options have a `literal` discriminator, finds the
     option in constant time, so the children are walked once.
   - Otherwise each option puts the entries that rule it out cheaply first,
     like a `literal`, and a probed option fails before it walks.
@@ -607,7 +607,7 @@ What a `union` costs on recursive input, and the ways to bound it.
   A `parse` or `is` of a `lazy` whose `pipe` runs two containers over the same
   subtree, like `lazy(() => pipe(object({c: array(L)}), loose_object({c:
   array(L)})))`, is exponential in depth with no union at all, as in Valibot
-  and Zod: `variant` can't hold the `pipe`, and a `memo_union` of the `pipe`
+  and Zod: `tagged_union` can't hold the `pipe`, and a `memo_union` of the `pipe`
   alone makes it linear.
 - **`memo_union` is a `union` that keeps what it gave while probing.** Its
   `kind` and `def` are `union`'s, so a reader of a schema's data takes it as
@@ -683,19 +683,19 @@ derives text and is only bundled when used. There is no message registry.
     its first schema's
   - a `nullable` adds its schema's and then `null`, and an `optional`, a
     `with_default`, or a `with_default_fn` its schema's
-  - a `literal` or a `one_of` adds each of its values as it writes them
+  - a `literal` or a `literals` adds each of its values as it writes them
     standalone, with no cap on how many
-  - any object schema, `record`, `keyed_record`, and `variant` included, is
+  - any object schema, `record`, `keyed_record`, and `tagged_union` included, is
     `object`
   - a schema of another kind that holds a schema under `def.schema` reads as
     that schema
   - any other schema is its kind, `lazy` included, so a recursive union is
     never followed back to itself
 
-  `union([nullable(string), literal(null), one_of(['a', 'b']),
+  `union([nullable(string), literal(null), literals(['a', 'b']),
   loose_object({...})])` expects `string | null | "a" | "b" | object`, and a
   union with nothing to name, like `union([])`, expects `''`. A kind defined
-  outside the library whose name holds `object`, `record`, or `variant`, like
+  outside the library whose name holds `object`, `record`, or `tagged_union`, like
   `object_id` or `invariant`, is `object` too, since one test of the kind
   names the object schemas. The object schemas are told apart by kind
   before the wrappers by `def.schema`, which an `object` can have as an
@@ -750,7 +750,7 @@ derives text and is only bundled when used. There is no message registry.
   waits on the type, and is refused unless `fn` names its parameter's type.
 - **A `missing_key` issue is the entry's**, where an `unknown_key` is the
   object's: it is reported by the `unknown`, the `literal(undefined)`, or the
-  `one_of` that needs the key. It is `{kind: 'missing_key', expected: 'a
+  `literals` that needs the key. It is `{kind: 'missing_key', expected: 'a
   required key', received: 'undefined'}` with the key as its last path
   element, at the entry's place in the order. A `message` around that
   schema labels it, and so does one around anything that holds it, the
@@ -774,7 +774,7 @@ derives text and is only bundled when used. There is no message registry.
 
 `message(schema, text)` wraps a schema and labels every issue it reports
 that has no message yet, at any path: an object's `unknown_key`, a
-`variant`'s discriminator, and every child's issues, as Valibot's
+`tagged_union`'s discriminator, and every child's issues, as Valibot's
 `v.message` does. The innermost `message` wins, since it labels first and an
 outer one leaves a labeled issue alone. A failed `union` is one issue, its
 own, since its options are only probed, and in probe mode nothing is labeled.
@@ -860,12 +860,12 @@ which `regex` reads as `'null'`.
 Every action but `transform`, `to_lower_case`, and `to_integer` is a `SchemaRefinement` too, whose type-only
 `~refines` is `true`, where `Schema` declares it a `boolean`: its `run` returns
 the value it is given, so a `pipe` outputs the type of the step before it
-there. `pipe(one_of([1, 2]), integer)` outputs `1 | 2`, where `integer` is
+there. `pipe(literals([1, 2]), integer)` outputs `1 | 2`, where `integer` is
 a constant typed `number`, and a brand or a literal before `regex` is kept. A
 step that may be a refinement or not, like `flag ? integer : transform(...)`, is
 typed by its own output, and a `transform` is not assignable to a
 `SchemaRefinement`. `message` and `meta` give a refinement back for one, so
-`pipe(one_of([1, 2]), message(integer, 'm'))` outputs `1 | 2` too, where
+`pipe(literals([1, 2]), message(integer, 'm'))` outputs `1 | 2` too, where
 `brand` and `flavor` give an action back, typed by its branded or flavored
 output. The fold is of the pipe's output only: each step is given
 the declared output of the step before it, so a `check` after that `integer`
@@ -1049,7 +1049,7 @@ which carries metadata over and so holds its read of the registry.
 - **Metadata is read from the outermost layer that has the key**, since `meta`
   attaches it to one object, and a layer that has the key as `undefined` has
   cleared it for the layers under it, as `to_json_schema` reads it too.
-  `find_schema_meta` reads every schema a value
+  `collect_schema_meta` reads every schema a value
   can reach instead, each once: every step of a `pipe`, every option, and
   with `structural` what a container holds, but the layers under one that
   cleared the key. Both find metadata attached to
@@ -1068,7 +1068,7 @@ which carries metadata over and so holds its read of the registry.
 - **A new kind is a row** in each kind table of `src/test/introspect.test.ts`,
   typed over `SchemaKind`, so the test doesn't typecheck until the kind says
   how it renders, whether `unwrap_schema` walks through it, and whether
-  `find_schema_meta` reads what it holds.
+  `collect_schema_meta` reads what it holds.
 
 ## JSON Schema
 
@@ -1087,7 +1087,7 @@ each.
   `rest`; a `record` is `propertyNames` of a string and `additionalProperties`
   of its schema, and a `keyed_record` the same with its key schema's node,
   of the side written, as `propertyNames`, as zod's `partialRecord` is; a `nullable` and a `union` are `anyOf`, folded into a `type` array
-  where each option is a bare `type`; a `variant` is `oneOf` of the options
+  where each option is a bare `type`; a `tagged_union` is `oneOf` of the options
   it can pick, one whose discriminator a later option shares never picked;
   the actions of
   a `pipe` are keywords of its first schema's node, the tightest bound
@@ -1119,7 +1119,7 @@ each.
   and the place in the document as a JSON Pointer, or with `unrepresentable:
   'any'` is `{}`, or a keyword left out of a `pipe`'s node:
   - a `bigint`, a `literal` of `undefined` or a `bigint`, and a `literal` or a
-    `one_of` value past the finite numbers
+    `literals` value past the finite numbers
   - a `check`
   - a `transform` on the output side
   - a step after a `transform` on the input side, which reads what it gave
@@ -1132,8 +1132,8 @@ each.
     under the flag `u`, or means something else there
   - a bound that isn't finite or a length that isn't whole
   - a default that isn't JSON
-  - a `variant` option whose discriminator is no `literal` entry, since the
-    variant picks it by a value its node doesn't say
+  - a `tagged_union` option whose discriminator is no `literal` entry, since the
+    tagged union picks it by a value its node doesn't say
   - a kind defined outside the library
 
   Refused in both modes, as mistakes of the schema's author:
@@ -1230,19 +1230,19 @@ Where zod writes something else, this library:
 - a `pipe` that is the entry and starts with an `optional` leaves its key
   optional on the output side, since no step runs for a missing key, where zod
   requires what a `transform` after it gives.
-- a `literal` or a `one_of` value past the finite numbers is refused, or
+- a `literal` or a `literals` value past the finite numbers is refused, or
   dropped with `'any'`, where zod writes `null`; a `bigint` value is dropped
   with `'any'`, where zod writes it as a number this library refuses.
 - a `check` is refused, where zod leaves out a refinement.
 - a `check` leaves its key optional with `'any'`, since it can take a missing
   key, where zod requires it.
-- a `variant` whose discriminator is written as other than a `const` is
+- a `tagged_union` whose discriminator is written as other than a `const` is
   `anyOf`, since with `'any'` a `literal` of `undefined` is `{}`, and an option
   whose discriminator is no `literal` entry is kept, either of which more than
   one option can match, where zod writes `oneOf`, which refuses a value two
   options match.
-- a `variant` option whose discriminator is no `literal` entry is refused,
-  since the variant never picks it, where zod, which does, writes it.
+- a `tagged_union` option whose discriminator is no `literal` entry is refused,
+  since the tagged union never picks it, where zod, which does, writes it.
 - an entry named like a member of `Object.prototype` is refused, since the
   library reads that entry through the prototype when the key is missing.
 - a `with_default` of `undefined` writes no `default`, and leaves its key
@@ -1294,7 +1294,7 @@ they are listed in full.
 - **It reads `kind` and `def`, once, at the compile.** A `lazy`'s function is
   called once. Nothing is written to a schema and nothing is kept on one: the
   caller holds the function. A schema held in more than one place, an
-  object, an array, a record, a union, or a variant, is a function of its
+  object, an array, a record, a union, or a tagged union, is a function of its
   own, called from each, so the source grows with the schemas there are and
   not with the paths to them. A wrapper and a `pipe` are written where they
   are held, so what one holds is held in each place that holds it.
@@ -1354,7 +1354,7 @@ they are listed in full.
     Whether an option could take an array or an object is by its kind, looked
     through wrappers, a `lazy`, the first schema of a `pipe`, and the options
     of a `union`. The error says what to write instead: a `memo_union`, or,
-    when each option is an object schema, a `variant` or those `literal`
+    when each option is an object schema, a `tagged_union` or those `literal`
     entries first.
   - a `pipe` on a cycle, two or more steps of which reach a cycle, the hazard
     of [Unions and recursion](#unions-and-recursion) with no union. What to
@@ -1436,7 +1436,7 @@ from the same emitter, with what that captures written out.
 - **A captured value is written as text or refused.** A `regex` is
   `new RegExp` of its pattern and its flags, each a string through the rule a
   key goes through, so a pattern stays a pattern whatever it holds. The
-  values of a long `one_of` are a `Set` of literals. Anything else has no
+  values of a long `literals` are a `Set` of literals. Anything else has no
   text, and the error names the kind and the path of the schema that holds
   it:
   - a function, which is a `check`, a `transform`, a `with_default_fn`, or a
@@ -1455,7 +1455,7 @@ from the same emitter, with what that captures written out.
 
   What `compile_guard` refuses is refused in the same words. A value is written
   once, where it is first met: so a regex that is a `regex`'s pattern and,
-  later in the schema, a `literal`'s or a `one_of`'s value is not refused
+  later in the schema, a `literal`'s or a `literals`'s value is not refused
   there but read as the module's own regex, which no input is, and the guard
   refuses the regex `is` accepts.
 - **The format actions are imported.** `uuid`, `iso_datetime`, and
@@ -1537,7 +1537,7 @@ from the same emitter, with what that captures written out.
   one's own that writes to its context writes to that one.
 - **When a `def` is read.** The library's `run`s hold what a factory was
   given as the schema was made, and compiled code reads the `def` as it is
-  when the schema is compiled, so an array of a `one_of`'s values added to in
+  when the schema is compiled, so an array of a `literals`'s values added to in
   between is one set to `is` and another to the guard. Nothing writes to a
   schema after it is made, and a `def` written to is not guarded.
 - **The depth at which an input runs the stack out.** Compiled code can
@@ -1599,7 +1599,7 @@ issues. These it holds:
   Rust crate does, and every own key of a `keyed_record` is checked.
 - Valibot and Zod need the key of every entry that isn't optional. Here a key
   is needed by an entry that refuses `undefined`, and by one that reaches an
-  `unknown`, a `literal(undefined)`, or a `one_of` with `undefined` among its
+  `unknown`, a `literal(undefined)`, or a `literals` with `undefined` among its
   values, see [Missing keys](#missing-keys). For the one other entry that
   accepts `undefined` a missing key is the `undefined` it reads as: a `check`
   that is the entry itself, or that another schema holds in one of those
@@ -1677,8 +1677,8 @@ issues. These it holds:
   array, or a record one of whose entries or items fails only a check is not
   run, where both run it and report it too, at the container's path. By
   design: a step runs only on a value every step before it accepted.
-- An option of a `variant` whose discriminator is no `literal` is never
-  picked, a `one_of` or an `optional` of a `literal` among them, and the
+- An option of a `tagged_union` whose discriminator is no `literal` is never
+  picked, a `literals` or an `optional` of a `literal` among them, and the
   types don't refuse it, where Valibot's `variant` and Zod's
   `discriminatedUnion` take both. By design: the option is found in constant
   time, by a map of the literals, and options told apart by another schema
@@ -1795,7 +1795,7 @@ Where the two disagree, this library goes with:
   what a `transform` gives is kept where Zod leaves the key out, which goes
   with neither. By design: those three hand it the object and the key and not
   the `1`, so it is a step of the schema that is the entry.
-- **Zod on the entries of a `variant` option whose discriminator is missing.**
+- **Zod on the entries of a `tagged_union` option whose discriminator is missing.**
   An option whose discriminator is `literal(undefined)` is selected by an
   input without the key, and refused for it by both. Its other entries run
   too, as in Zod, where Valibot stops at the discriminator.
@@ -1885,7 +1885,7 @@ Where the two disagree, this library goes with:
   Zod's does, where Valibot's takes them. By design: a JSON text carries one
   through a plain `number` as a number too large for a double, which
   `JSON.parse` reads `1e999` as, and `JSON.stringify` writes it back as
-  `null`. A `literal` or a `one_of` of an infinity still matches it, as in
+  `null`. A `literal` or a `literals` of an infinity still matches it, as in
   both, and a bound may be one.
 - **Zod on a UUID's version and variant.** `uuid` refuses a version outside
   1 to 8 and a variant outside the RFC's, as Zod's does, where Valibot's takes
@@ -1909,7 +1909,7 @@ the API, or in the names:
   By design: every issue is the same five fields with a path to what is
   wrong, where one issue for all of them needs a list of keys on the issue,
   and reporting the first hides the rest.
-- A `keyed_record` of a finite key set, like a `one_of` or a `literal`, needs
+- A `keyed_record` of a finite key set, like a `literals` or a `literal`, needs
   none of its keys, as Valibot's `record` of a `picklist` and Zod's
   `partialRecord` do, where Zod's `record` of an enum or a literal needs every
   key. The test compares it with `partialRecord`, and only
@@ -1928,7 +1928,7 @@ the API, or in the names:
   Dropping is `strip_object`, and keeping is `loose_object`. The test
   compares each with the other libraries' schema that does the same. By
   design: rejecting is the safe default, so it has the default name.
-- `variant` dispatches by map; its options need a `literal` discriminator.
+- `tagged_union` dispatches by map; its options need a `literal` discriminator.
   Of two options with one value the later is picked, where Zod throws on its
   first parse and Valibot tries both, which no case of the matrix has.
   What it does with an input is in the matrix: what both do, but Zod's on an

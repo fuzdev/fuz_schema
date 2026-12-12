@@ -56,8 +56,8 @@ pub enum SchemaKind {
     Unknown,
     /// `literal`.
     Literal,
-    /// `one_of`.
-    OneOf,
+    /// `literals`.
+    Literals,
     /// `optional`.
     Optional,
     /// `nullable`.
@@ -78,8 +78,8 @@ pub enum SchemaKind {
     Array,
     /// `union`.
     Union,
-    /// `variant`.
-    Variant,
+    /// `tagged_union`.
+    TaggedUnion,
     /// `pipe`.
     Pipe,
     /// `min_length`.
@@ -111,7 +111,7 @@ impl SchemaKind {
         Self::Bigint,
         Self::Unknown,
         Self::Literal,
-        Self::OneOf,
+        Self::Literals,
         Self::Optional,
         Self::Nullable,
         Self::WithDefault,
@@ -122,7 +122,7 @@ impl SchemaKind {
         Self::Record,
         Self::Array,
         Self::Union,
-        Self::Variant,
+        Self::TaggedUnion,
         Self::Pipe,
         Self::MinLength,
         Self::MaxLength,
@@ -144,7 +144,7 @@ impl SchemaKind {
             Self::Bigint => "bigint",
             Self::Unknown => "unknown",
             Self::Literal => "literal",
-            Self::OneOf => "one_of",
+            Self::Literals => "literals",
             Self::Optional => "optional",
             Self::Nullable => "nullable",
             Self::WithDefault => "with_default",
@@ -155,7 +155,7 @@ impl SchemaKind {
             Self::Record => "record",
             Self::Array => "array",
             Self::Union => "union",
-            Self::Variant => "variant",
+            Self::TaggedUnion => "tagged_union",
             Self::Pipe => "pipe",
             Self::MinLength => "min_length",
             Self::MaxLength => "max_length",
@@ -217,7 +217,7 @@ impl fmt::Display for SchemaKind {
     }
 }
 
-/// A value a `literal` or `one_of` matches by JavaScript's `===`.
+/// A value a `literal` or `literals` matches by JavaScript's `===`.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub enum SchemaLiteral {
@@ -309,7 +309,7 @@ pub enum SchemaNode {
     /// Matches one value.
     Literal(SchemaLiteral),
     /// Matches any of the values.
-    OneOf(Box<[SchemaLiteral]>),
+    Literals(Box<[SchemaLiteral]>),
     /// Accepts a missing key, or matches the schema.
     Optional(NodeId),
     /// Accepts `null`, or matches the schema.
@@ -332,7 +332,7 @@ pub enum SchemaNode {
     /// Matches when any of the options does, tried in order.
     Union(Box<[NodeId]>),
     /// Matches the option whose discriminator equals the value's.
-    Variant(Box<VariantDef>),
+    TaggedUnion(Box<TaggedUnionDef>),
     /// Matches when every step does, in order: a schema, then actions.
     Pipe(Box<[NodeId]>),
     /// A string or array at least this long. A string's length is in UTF-16
@@ -371,7 +371,7 @@ impl SchemaNode {
             Self::Bigint => SchemaKind::Bigint,
             Self::Unknown => SchemaKind::Unknown,
             Self::Literal(_) => SchemaKind::Literal,
-            Self::OneOf(_) => SchemaKind::OneOf,
+            Self::Literals(_) => SchemaKind::Literals,
             Self::Optional(_) => SchemaKind::Optional,
             Self::Nullable(_) => SchemaKind::Nullable,
             Self::WithDefault(_) => SchemaKind::WithDefault,
@@ -382,7 +382,7 @@ impl SchemaNode {
             Self::Record(_) => SchemaKind::Record,
             Self::Array(_) => SchemaKind::Array,
             Self::Union(_) => SchemaKind::Union,
-            Self::Variant(_) => SchemaKind::Variant,
+            Self::TaggedUnion(_) => SchemaKind::TaggedUnion,
             Self::Pipe(_) => SchemaKind::Pipe,
             Self::MinLength(_) => SchemaKind::MinLength,
             Self::MaxLength(_) => SchemaKind::MaxLength,
@@ -529,9 +529,9 @@ impl SchemaEntries {
     }
 }
 
-/// What a `variant` holds.
+/// What a `tagged_union` holds.
 #[derive(Debug, Clone, PartialEq)]
-pub struct VariantDef {
+pub struct TaggedUnionDef {
     pub(crate) key: Box<str>,
     pub(crate) options: Box<[NodeId]>,
     /// Each discriminator value and the option it selects, in the order the
@@ -542,7 +542,7 @@ pub struct VariantDef {
     pub(crate) sorted: Box<[usize]>,
 }
 
-impl VariantDef {
+impl TaggedUnionDef {
     /// The discriminator: the key whose value selects the option.
     pub fn key(&self) -> &str {
         &self.key
@@ -594,7 +594,7 @@ const fn literal_rank(value: Value<'_>) -> Option<u8> {
     }
 }
 
-/// The order of a variant's index: by type, then by value, with `0` and `-0`
+/// The order of a tagged union's index: by type, then by value, with `0` and `-0`
 /// one value as `===` has them. A literal is finite, so no `NaN` is ordered.
 pub fn compare_literal(literal: &SchemaLiteral, value: Value<'_>) -> std::cmp::Ordering {
     use std::cmp::Ordering;
@@ -764,7 +764,7 @@ mod tests {
             SchemaKind::Bigint => 3,
             SchemaKind::Unknown => 4,
             SchemaKind::Literal => 5,
-            SchemaKind::OneOf => 6,
+            SchemaKind::Literals => 6,
             SchemaKind::Optional => 7,
             SchemaKind::Nullable => 8,
             SchemaKind::WithDefault => 9,
@@ -775,7 +775,7 @@ mod tests {
             SchemaKind::Record => 14,
             SchemaKind::Array => 15,
             SchemaKind::Union => 16,
-            SchemaKind::Variant => 17,
+            SchemaKind::TaggedUnion => 17,
             SchemaKind::Pipe => 18,
             SchemaKind::MinLength => 19,
             SchemaKind::MaxLength => 20,
@@ -1012,7 +1012,7 @@ mod tests {
         let record = b.record(number);
         let tag = b.literal("t");
         let tagged = b.object([("k", tag)]);
-        let variant = b.variant("k", [tagged]);
+        let tagged_union = b.tagged_union("k", [tagged]);
         // what is looked through
         let optional = b.optional(strings);
         let nullable = b.nullable(object);
@@ -1043,8 +1043,8 @@ mod tests {
             (vec![strings, strings], Many, NONE),
             (vec![object, record], NONE, Many),
             (vec![loose, strip], NONE, Many),
-            (vec![object, variant], NONE, Many),
-            (vec![string, variant], NONE, One(variant)),
+            (vec![object, tagged_union], NONE, Many),
+            (vec![string, tagged_union], NONE, One(tagged_union)),
             (vec![string, loose], NONE, One(loose)),
             (vec![strip, numbers], One(numbers), One(strip)),
             (vec![string, optional], One(optional), NONE),
@@ -1078,7 +1078,14 @@ mod tests {
         );
         // only a union has any
         for id in [
-            string, strings, object, optional, lazy, piped, variant, unknown,
+            string,
+            strings,
+            object,
+            optional,
+            lazy,
+            piped,
+            tagged_union,
+            unknown,
         ] {
             for container in [Container::Array, Container::Object] {
                 assert_eq!(
@@ -1092,7 +1099,7 @@ mod tests {
     }
 
     #[test]
-    fn a_variant_selects_by_its_table() {
+    fn a_tagged_union_selects_by_its_table() {
         let mut b = SchemaBuilder::new();
         let a = b.literal("a");
         let one = b.literal(1);
@@ -1107,10 +1114,11 @@ mod tests {
         let fifth = b.object([("k", negative_zero)]);
         let sixth = b.object([("k", null)]);
         let seventh = b.object([("k", yes)]);
-        let variant = b.variant("k", [first, second, third, fourth, fifth, sixth, seventh]);
-        let schema = b.build(variant).unwrap();
-        let SchemaNode::Variant(def) = schema.at(variant) else {
-            panic!("not a variant");
+        let tagged_union =
+            b.tagged_union("k", [first, second, third, fourth, fifth, sixth, seventh]);
+        let schema = b.build(tagged_union).unwrap();
+        let SchemaNode::TaggedUnion(def) = schema.at(tagged_union) else {
+            panic!("not a tagged_union");
         };
         assert_eq!(def.key(), "k");
         assert_eq!(def.options().len(), 7);
@@ -1134,11 +1142,11 @@ mod tests {
         assert_eq!(def.select(Value::Array(&[])), None);
     }
 
-    /// A variant of more values than are searched in order selects through
+    /// A tagged union of more values than are searched in order selects through
     /// its index what a search in order selects, of every type, with `0` and
     /// `-0` one value and a value given twice the later option's.
     #[test]
-    fn a_variant_of_many_values_selects_through_its_index() {
+    fn a_tagged_union_of_many_values_selects_through_its_index() {
         let literals: Vec<SchemaLiteral> = vec![
             "b".into(),
             "a".into(),
@@ -1165,10 +1173,10 @@ mod tests {
                 b.object([("k", tag)])
             })
             .collect();
-        let variant = b.variant("k", options.iter().copied());
-        let schema = b.build(variant).unwrap();
-        let SchemaNode::Variant(def) = schema.at(variant) else {
-            panic!("not a variant");
+        let tagged_union = b.tagged_union("k", options.iter().copied());
+        let schema = b.build(tagged_union).unwrap();
+        let SchemaNode::TaggedUnion(def) = schema.at(tagged_union) else {
+            panic!("not a tagged_union");
         };
         assert!(def.table.len() > LINEAR_MAX);
         assert_eq!(def.sorted.len(), def.table.len());

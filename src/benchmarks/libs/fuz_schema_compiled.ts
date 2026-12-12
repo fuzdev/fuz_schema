@@ -49,7 +49,7 @@ export const scenario_object_copy: ScenarioModule['scenario_object_copy'] = () =
 			id: s.number,
 			name: s.string,
 			email: s.pipe(s.string, s.to_lower_case),
-			role: s.with_default(s.one_of(['member', 'admin']), 'member')
+			role: s.with_default(s.literals(['member', 'admin']), 'member')
 		})
 	);
 
@@ -90,7 +90,7 @@ export const scenario_list: ScenarioModule['scenario_list'] = () =>
 	);
 
 export const scenario_type_json: ScenarioModule['scenario_type_json'] = () => {
-	const TypeJson: s.Schema = s.variant('kind', [
+	const TypeJson: s.Schema = s.tagged_union('kind', [
 		s.object({ kind: s.literal('intrinsic'), text: s.string }),
 		s.object({
 			kind: s.literal('literal'),
@@ -157,7 +157,7 @@ export const scenario_app: ScenarioModule['scenario_app'] = () => {
 			id,
 			name: s.pipe(s.string, s.min_length(1), s.max_length(100)),
 			email: s.pipe(s.string, s.regex(/^[^@\s]+@[^@\s]+$/)),
-			role: s.one_of(['member', 'admin', 'owner']),
+			role: s.literals(['member', 'admin', 'owner']),
 			created_at: s.string,
 			avatar_url: s.optional(s.string)
 		}),
@@ -191,12 +191,12 @@ export const scenario_app: ScenarioModule['scenario_app'] = () => {
 			})
 		}),
 		settings: s.object({
-			theme: s.one_of(['light', 'dark', 'system']),
+			theme: s.literals(['light', 'dark', 'system']),
 			language: s.string,
 			notifications: s.object({
 				email: s.boolean,
 				push: s.boolean,
-				digest: s.one_of(['daily', 'weekly', 'never'])
+				digest: s.literals(['daily', 'weekly', 'never'])
 			}),
 			timezone: s.optional(s.string)
 		}),
@@ -211,7 +211,7 @@ export const scenario_app: ScenarioModule['scenario_app'] = () => {
 			id: s.string,
 			name: s.string,
 			price: money,
-			currency: s.one_of(['usd', 'eur', 'gbp']),
+			currency: s.literals(['usd', 'eur', 'gbp']),
 			stock: count,
 			categories: s.array(s.string)
 		}),
@@ -219,10 +219,10 @@ export const scenario_app: ScenarioModule['scenario_app'] = () => {
 			id: s.string,
 			user_id: id,
 			items: s.array(s.object({ product_id: s.string, quantity: id, unit_price: money })),
-			status: s.one_of(['pending', 'paid', 'shipped', 'cancelled']),
+			status: s.literals(['pending', 'paid', 'shipped', 'cancelled']),
 			total: money
 		}),
-		event: s.variant('type', [
+		event: s.tagged_union('type', [
 			s.object({ type: s.literal('login'), at: s.number, ip: s.string }),
 			s.object({ type: s.literal('logout'), at: s.number }),
 			s.object({ type: s.literal('purchase'), at: s.number, order_id: s.string })

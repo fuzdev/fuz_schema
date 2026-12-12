@@ -30,7 +30,7 @@
 	},
 	"cases": [
 		{
-			"name": "one_of_one",
+			"name": "literals_one",
 			"text": "[[1]]",
 			"json": true,
 			"valid": true,

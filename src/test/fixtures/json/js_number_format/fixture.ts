@@ -47,7 +47,7 @@ const numbers: Record<string, number> = {
 };
 
 const entries: Record<string, s.AnySchema> = {
-	any_of: s.optional(s.one_of(Object.values(numbers))),
+	any_of: s.optional(s.literals(Object.values(numbers))),
 	longer: s.optional(s.pipe(s.string, s.min_length(1e21))),
 	shorter: s.optional(s.pipe(s.string, s.max_length(-1e-7))),
 	between: s.optional(s.pipe(s.array(s.unknown), s.min_length(0.5), s.max_length(1.5)))

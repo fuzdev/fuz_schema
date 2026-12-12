@@ -166,7 +166,7 @@ describe('meta', () => {
 		assert(!s.is(U, true));
 		assert.deepEqual(get_meta(U.def[0]), { description: 'text' });
 
-		const V = s.variant('kind', [
+		const V = s.tagged_union('kind', [
 			meta(s.object({ kind: s.literal('a'), x: s.number }), { description: 'the a option' }),
 			s.object({ kind: s.literal('b') })
 		]);
@@ -220,8 +220,8 @@ describe('meta', () => {
 		assert.strictEqual(calls, 1);
 	});
 
-	test('a variant reads a discriminator through its copy', () => {
-		const V = s.variant('kind', [
+	test('a tagged_union reads a discriminator through its copy', () => {
+		const V = s.tagged_union('kind', [
 			s.object({ kind: meta(s.literal('a'), { description: 'the a kind' }), x: s.number }),
 			s.object({ kind: s.literal('b') })
 		]);
@@ -313,7 +313,7 @@ describe('meta types', () => {
 		expectTypeOf<s.Infer<typeof _piped>>().toEqualTypeOf<string>();
 		const _U = s.union([meta(s.string, {}), meta(s.number, {})]);
 		expectTypeOf<s.Infer<typeof _U>>().toEqualTypeOf<string | number>();
-		const _V = s.variant('kind', [
+		const _V = s.tagged_union('kind', [
 			meta(s.object({ kind: s.literal('a'), x: s.number }), {}),
 			meta(s.object({ kind: s.literal('b') }), {})
 		]);

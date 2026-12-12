@@ -130,8 +130,8 @@ const CASES: Array<FreshCase> = [
 		after: 'b'
 	},
 	{
-		name: 'variant',
-		schema: s.variant('type', [
+		name: 'tagged_union',
+		schema: s.tagged_union('type', [
 			s.object({ type: s.literal('a'), value: s.number }),
 			s.object({ type: s.literal('b'), value: s.string })
 		]),

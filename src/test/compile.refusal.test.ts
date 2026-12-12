@@ -93,8 +93,8 @@ describe('the refusal: a cycle is seen through every kind that holds a schema', 
 				),
 			(child) => child
 		],
-		variant: [
-			(N) => s.variant('k', [s.object({ k: s.literal('v'), n: N })]),
+		tagged_union: [
+			(N) => s.tagged_union('k', [s.object({ k: s.literal('v'), n: N })]),
 			(child) => ({ k: 'v', n: child })
 		]
 	};
@@ -176,8 +176,8 @@ describe('the refusal: what could take an array, and what an object', () => {
 		object_with_rest: [(N) => s.object_with_rest({}, N), (child) => (child ? { k: child } : {})],
 		record: [(N) => s.record(N), (child) => (child ? { k: child } : {})],
 		keyed_record: [(N) => s.keyed_record(s.string, N), (child) => (child ? { k: child } : {})],
-		variant: [
-			(N) => s.variant('k', [s.object({ k: s.literal('v'), x: s.array(N) })]),
+		tagged_union: [
+			(N) => s.tagged_union('k', [s.object({ k: s.literal('v'), x: s.array(N) })]),
 			(child) => ({ k: 'v', x: child ? [child] : [] })
 		]
 	};
@@ -216,7 +216,7 @@ describe('the refusal: what could take an array, and what an object', () => {
 		boolean: s.boolean,
 		bigint: s.bigint,
 		literal: s.literal('a'),
-		one_of: s.one_of(['a', 1]),
+		literals: s.literals(['a', 1]),
 		integer: s.integer,
 		safe_integer: s.safe_integer,
 		uuid: s.uuid,
@@ -524,7 +524,10 @@ describe('the refusal: what tells options apart', () => {
 	test('what is no literal first in each tells nothing apart, and the union is refused', () => {
 		// each with a node both options take but for the first's last entry
 		const cases: Record<string, [s.AnySchema, Record<string, unknown> | null]> = {
-			'a one_of': [two_of([{ t: s.one_of(['a', 'b']) }, { t: s.one_of(['b', 'c']) }]), { t: 'b' }],
+			'a literals': [
+				two_of([{ t: s.literals(['a', 'b']) }, { t: s.literals(['b', 'c']) }]),
+				{ t: 'b' }
+			],
 			'an optional of a literal': [
 				two_of([{ t: s.optional(s.literal('a')) }, { t: s.optional(s.literal('b')) }]),
 				{}
@@ -583,9 +586,9 @@ describe('the refusal: what tells options apart', () => {
 				),
 				null
 			],
-			'a literal first in each, each option a variant': [
+			'a literal first in each, each option a tagged_union': [
 				two_of([{ t: s.literal('a') }, { t: s.literal('b') }], (first, self) =>
-					s.variant('t', [s.object({ ...first, c, x: s.array(self) })])
+					s.tagged_union('t', [s.object({ ...first, c, x: s.array(self) })])
 				),
 				null
 			],
@@ -626,15 +629,15 @@ describe('the refusal: what the error says to write compiles', () => {
 	const node = (child: unknown): unknown => ({ args: [child], op: 'b' });
 	const leaf = { args: [], op: 'b' };
 
-	test('a union of object schemas: a memo_union, a variant, and the literal first in each', () => {
+	test('a union of object schemas: a memo_union, a tagged_union, and the literal first in each', () => {
 		const refused = lazy_of((self) => s.union(options(self, false)));
 		assert.throws(
 			() => compile_guard(refused),
-			/: make it a memo_union, or where each option is an object schema, a variant, or put the literal entry that tells them apart first in each$/
+			/: make it a memo_union, or where each option is an object schema, a tagged_union, or put the literal entry that tells them apart first in each$/
 		);
 		for (const [name, fixed] of [
 			['a memo_union', lazy_of((self) => s.memo_union(options(self, false)))],
-			['a variant', lazy_of((self) => s.variant('op', options(self, false) as any))],
+			['a tagged_union', lazy_of((self) => s.tagged_union('op', options(self, false) as any))],
 			['the literal first', lazy_of((self) => s.union(options(self, true)))]
 		] as const) {
 			assert_walk(fixed, chain(DEPTH, node, leaf), name);

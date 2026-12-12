@@ -204,9 +204,9 @@ export interface BackstopPin {
  */
 export const BACKSTOP_PINS: Readonly<Record<string, BackstopPin>> = {
 	object_copy: {
-		gzip: 1184,
+		gzip: 1186,
 		reason:
-			'ruled to stand as it was added: a default of a `one_of` beside a string lowercased in a `pipe` is the mix where this library is closest to Valibot'
+			'ruled to stand as it was added: a default of a `literals` beside a string lowercased in a `pipe` is the mix where this library is closest to Valibot, and 2 more for the kind name `literals`, ruled with the rename'
 	}
 };
 

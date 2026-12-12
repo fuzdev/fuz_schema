@@ -86,7 +86,7 @@ describe('recursive unions', () => {
 	const DEPTH = 14;
 
 	const UNION_REFUSAL =
-		': two or more of its options can walk one array or object on into a cycle, and an input is walked again at every level: make it a memo_union, or where each option is an object schema, a variant, or put the literal entry that tells them apart first in each';
+		': two or more of its options can walk one array or object on into a cycle, and an input is walked again at every level: make it a memo_union, or where each option is an object schema, a tagged_union, or put the literal entry that tells them apart first in each';
 	const PIPE_REFUSAL =
 		': two or more of its steps walk the value on into a cycle, and an input is walked again at every level: make it the one option of a memo_union';
 	const refused = (schema: s.AnySchema, message: string): void => {

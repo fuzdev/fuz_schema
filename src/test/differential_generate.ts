@@ -50,11 +50,11 @@ export interface DifferentialObjectSpec {
 export type DifferentialSpec =
 	| { t: LeafKind }
 	| { t: 'literal'; v: unknown }
-	| { t: 'one_of'; vs: Array<unknown> }
+	| { t: 'literals'; vs: Array<unknown> }
 	| { t: WrapKind; of: DifferentialSpec }
 	| { t: 'default' | 'default_fn'; of: DifferentialSpec; v: unknown }
 	| { t: 'union'; of: Array<DifferentialSpec> }
-	| { t: 'variant'; key: string; of: Array<DifferentialObjectSpec> }
+	| { t: 'tagged_union'; key: string; of: Array<DifferentialObjectSpec> }
 	| DifferentialObjectSpec
 	| { t: 'rest'; entries: Array<[string, DifferentialSpec]>; rest: DifferentialSpec }
 	| { t: 'keyed_record'; key: DifferentialSpec; of: DifferentialSpec }
@@ -84,7 +84,7 @@ export const DIFFERENTIAL_KINDS = [
 	'uuid',
 	'iso_datetime',
 	'literal',
-	'one_of',
+	'literals',
 	'optional',
 	'nullable',
 	'lazy',
@@ -95,7 +95,7 @@ export const DIFFERENTIAL_KINDS = [
 	'default',
 	'default_fn',
 	'union',
-	'variant',
+	'tagged_union',
 	'object',
 	'strip',
 	'strict',
@@ -172,8 +172,8 @@ export const build_spec = (spec: DifferentialSpec, l: ConformanceLib): any => {
 			return l[spec.t];
 		case 'literal':
 			return l.literal(spec.v);
-		case 'one_of':
-			return l.one_of(spec.vs);
+		case 'literals':
+			return l.literals(spec.vs);
 		case 'optional':
 		case 'nullable':
 		case 'message':
@@ -194,8 +194,8 @@ export const build_spec = (spec: DifferentialSpec, l: ConformanceLib): any => {
 		}
 		case 'union':
 			return l.union(spec.of.map((option) => build_spec(option, l)));
-		case 'variant':
-			return l.variant(
+		case 'tagged_union':
+			return l.tagged_union(
 				spec.key,
 				spec.of.map((option) => build_spec(option, l))
 			);
@@ -230,7 +230,7 @@ const build_entries = (
 const LITERALS: Array<unknown> = ['x', 'y', '', 0, 1, true, false, null, undefined, 1n];
 const DEFAULTS: Array<unknown> = ['D', 1, null, undefined];
 const ENTRY_KEYS = ['a', 'b', 'd'];
-const VARIANT_KEYS = ['x', 'y'];
+const TAGGED_UNION_KEYS = ['x', 'y'];
 const DISCRIMINATORS: Array<unknown> = ['a', 'b', 'c', 1];
 const NUMBER_BOUNDS: Array<number> = [0, 1, -1, 1.5, 2 ** 53];
 const BIGINT_BOUNDS: Array<bigint> = [0n, 1n, -1n];
@@ -257,7 +257,7 @@ const LEAF_KINDS: Array<DifferentialKind> = [
 	'iso_datetime',
 	'literal',
 	'literal',
-	'one_of',
+	'literals',
 	'check',
 	'transform',
 	'min_length',
@@ -279,7 +279,7 @@ const INNER_KINDS: Array<DifferentialKind> = [
 	'default_fn',
 	'union',
 	'union',
-	'variant',
+	'tagged_union',
 	'array',
 	'record',
 	'keyed_record',
@@ -307,9 +307,9 @@ const INNER_KINDS: Array<DifferentialKind> = [
 const KEYED_KEYS: Array<DifferentialSpec> = [
 	{ t: 'string' },
 	{ t: 'regex', of: { t: 'string' }, re: 'lower' },
-	{ t: 'one_of', vs: ['k0', 'k1', 'z'] },
+	{ t: 'literals', vs: ['k0', 'k1', 'z'] },
 	{ t: 'literal', v: 'k0' },
-	{ t: 'one_of', vs: ['k0', '__proto__', 'renamed__proto__'] }
+	{ t: 'literals', vs: ['k0', '__proto__', 'renamed__proto__'] }
 ];
 
 const gen_entries = (
@@ -340,9 +340,9 @@ const gen_node = (
 			return { t: kind };
 		case 'literal':
 			return { t: 'literal', v: rng.pick(LITERALS) };
-		case 'one_of':
+		case 'literals':
 			return {
-				t: 'one_of',
+				t: 'literals',
 				vs: [...new Set(Array.from({ length: 2 + rng.int(2) }, () => rng.pick(LITERALS)))]
 			};
 		case 'check':
@@ -366,7 +366,7 @@ const gen_node = (
 				t: 'union',
 				of: Array.from({ length: 2 + rng.int(2) }, () => gen_spec(rng, depth - 1, focus))
 			};
-		case 'variant': {
+		case 'tagged_union': {
 			const count = 2 + rng.int(2);
 			const picked: Array<unknown> = [];
 			while (picked.length < count) {
@@ -376,14 +376,14 @@ const gen_node = (
 			// rarely, the first option is told by a missing key
 			if (rng.chance(0.05)) picked[0] = undefined;
 			return {
-				t: 'variant',
+				t: 'tagged_union',
 				key: 't',
 				of: picked.map((value) => ({
 					t: 'object',
 					flavor: rng.pick(CONFORMANCE_FLAVORS),
 					entries: [
 						['t', { t: 'literal', v: value }],
-						...gen_entries(rng, VARIANT_KEYS.slice(0, rng.int(3)), depth, focus)
+						...gen_entries(rng, TAGGED_UNION_KEYS.slice(0, rng.int(3)), depth, focus)
 					]
 				}))
 			};
@@ -482,7 +482,7 @@ export const map_spec_children = (
 			const of = list(spec.of);
 			return of ? { ...spec, of } : spec;
 		}
-		case 'variant': {
+		case 'tagged_union': {
 			const of = list(spec.of);
 			return of ? { ...spec, of } : spec;
 		}
@@ -504,15 +504,15 @@ export const map_spec_children = (
 };
 
 /**
- * `spec` with the discriminators of its variants now and then made as
+ * `spec` with the discriminators of its tagged unions now and then made as
  * `gen_spec` never makes them, as zod refuses them: the last option's the
  * first's, which shadows the first, `0` and `-0`, which a `Map` reads as one,
- * and one that is no `literal`, which `variant` registers by its `def`. The
+ * and one that is no `literal`, which `tagged_union` registers by its `def`. The
  * JSON Schema differential's alone.
  */
-export const vary_variants = (rng: SeededRng, spec: DifferentialSpec): DifferentialSpec => {
-	const mapped = map_spec_children(spec, (child) => vary_variants(rng, child));
-	if (mapped.t !== 'variant') return mapped;
+export const vary_tagged_unions = (rng: SeededRng, spec: DifferentialSpec): DifferentialSpec => {
+	const mapped = map_spec_children(spec, (child) => vary_tagged_unions(rng, child));
+	if (mapped.t !== 'tagged_union') return mapped;
 	const discriminate = (
 		option: DifferentialObjectSpec,
 		t: DifferentialSpec
@@ -537,7 +537,7 @@ export const vary_variants = (rng: SeededRng, spec: DifferentialSpec): Different
 		const others: Array<DifferentialSpec> = [
 			{ t: 'optional', of: first },
 			{ t: 'nullable', of: first },
-			{ t: 'one_of', vs: [v, 'z'] },
+			{ t: 'literals', vs: [v, 'z'] },
 			{ t: 'string' },
 			{ t: 'message', of: first }
 		];
@@ -939,7 +939,7 @@ export const gen_input = (rng: SeededRng, spec: DifferentialSpec, depth = 0): Di
 			return value_in(gen_agreed_format_text(rng, spec.t));
 		case 'literal':
 			return value_in(spec.v);
-		case 'one_of':
+		case 'literals':
 			return value_in(rng.pick(spec.vs));
 		case 'optional':
 		case 'nullable':
@@ -962,7 +962,7 @@ export const gen_input = (rng: SeededRng, spec: DifferentialSpec, depth = 0): Di
 			return gen_input(rng, spec.of, depth + 1);
 		case 'union':
 			return gen_input(rng, rng.pick(spec.of), depth + 1);
-		case 'variant': {
+		case 'tagged_union': {
 			if (rng.chance(0.05)) return arr_in([]);
 			const option = rng.pick(spec.of);
 			const input = gen_object_input(rng, option.entries, null, depth) as DifferentialInput & {
@@ -994,7 +994,7 @@ export const gen_input = (rng: SeededRng, spec: DifferentialSpec, depth = 0): Di
 			// as a `max_length` after an array too long whose item has one, and draw
 			// those keys for a set here too
 			const extra =
-				spec.t === 'keyed_record' && (spec.key.t === 'one_of' || spec.key.t === 'literal')
+				spec.t === 'keyed_record' && (spec.key.t === 'literals' || spec.key.t === 'literal')
 					? EXTRA_KEYS.filter((key) => key !== 'constructor' && key !== 'prototype')
 					: EXTRA_KEYS;
 			const own: DifferentialEntries = Array.from({ length: rng.int(3) }, (_, i) => [
@@ -1081,8 +1081,8 @@ export const show_spec = (spec: DifferentialSpec): string => {
 	switch (spec.t) {
 		case 'literal':
 			return `literal(${render_value(spec.v)})`;
-		case 'one_of':
-			return `one_of(${spec.vs.map(render_value).join(',')})`;
+		case 'literals':
+			return `literals(${spec.vs.map(render_value).join(',')})`;
 		case 'optional':
 		case 'nullable':
 		case 'lazy':
@@ -1097,8 +1097,8 @@ export const show_spec = (spec: DifferentialSpec): string => {
 			return `${spec.t}(${show_spec(spec.of)},${render_value(spec.v)})`;
 		case 'union':
 			return `union[${spec.of.map(show_spec).join(',')}]`;
-		case 'variant':
-			return `variant(${spec.key},[${spec.of.map(show_spec).join(',')}])`;
+		case 'tagged_union':
+			return `tagged_union(${spec.key},[${spec.of.map(show_spec).join(',')}])`;
 		case 'object':
 			return `${spec.flavor}{${entries(spec.entries)}}`;
 		case 'rest':
@@ -1173,8 +1173,8 @@ export const source_spec = (spec: DifferentialSpec): string => {
 	switch (spec.t) {
 		case 'literal':
 			return `l.literal(${source_value(spec.v)})`;
-		case 'one_of':
-			return `l.one_of([${spec.vs.map(source_value).join(', ')}])`;
+		case 'literals':
+			return `l.literals([${spec.vs.map(source_value).join(', ')}])`;
 		case 'optional':
 		case 'nullable':
 		case 'message':
@@ -1191,8 +1191,8 @@ export const source_spec = (spec: DifferentialSpec): string => {
 			return `l.with_default_fn(${source_spec(spec.of)}, () => ${source_value(spec.v)})`;
 		case 'union':
 			return `l.union([${spec.of.map(source_spec).join(', ')}])`;
-		case 'variant':
-			return `l.variant('${spec.key}', [${spec.of.map(source_spec).join(', ')}])`;
+		case 'tagged_union':
+			return `l.tagged_union('${spec.key}', [${spec.of.map(source_spec).join(', ')}])`;
 		case 'object':
 			return `l.${spec.flavor}(${source_entries(spec.entries, source_spec)})`;
 		case 'rest':

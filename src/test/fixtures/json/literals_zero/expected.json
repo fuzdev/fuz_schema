@@ -1,7 +1,7 @@
 {
 	"schema": {
 		"schema": {
-			"kind": "one_of",
+			"kind": "literals",
 			"def": [
 				0,
 				"a"
@@ -58,7 +58,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "one_of",
+					"kind": "literals",
 					"expected": "0 | \"a\"",
 					"received": "string",
 					"path": [],
@@ -80,7 +80,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "one_of",
+					"kind": "literals",
 					"expected": "0 | \"a\"",
 					"received": "string",
 					"path": [],
@@ -95,7 +95,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "one_of",
+					"kind": "literals",
 					"expected": "0 | \"a\"",
 					"received": "boolean",
 					"path": [],
@@ -110,7 +110,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "one_of",
+					"kind": "literals",
 					"expected": "0 | \"a\"",
 					"received": "null",
 					"path": [],
@@ -125,7 +125,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "one_of",
+					"kind": "literals",
 					"expected": "0 | \"a\"",
 					"received": "number",
 					"path": [],

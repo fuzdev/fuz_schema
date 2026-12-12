@@ -50,7 +50,7 @@ out when that is `undefined`:
 {"kind":"string"}  {"kind":"number"}  {"kind":"boolean"}  {"kind":"bigint"}  {"kind":"unknown"}
 {"kind":"integer"}  {"kind":"safe_integer"}
 {"kind":"literal","def":"a"}  {"kind":"literal","def":null}
-{"kind":"one_of","def":["a",1,null]}
+{"kind":"literals","def":["a",1,null]}
 {"kind":"optional","def":{"schema":{"kind":"string"}}}
 {"kind":"nullable","def":{"schema":{"kind":"string"}}}
 {"kind":"with_default","def":{"schema":{"kind":"number"},"value":0}}
@@ -60,7 +60,7 @@ out when that is `undefined`:
 {"kind":"record","def":{"kind":"number"}}
 {"kind":"array","def":{"kind":"string"}}
 {"kind":"union","def":[{"kind":"string"},{"kind":"number"}]}
-{"kind":"variant","def":{"key":"kind","options":[{"kind":"object","def":{"kind":{"kind":"literal","def":"a"}}}]}}
+{"kind":"tagged_union","def":{"key":"kind","options":[{"kind":"object","def":{"kind":{"kind":"literal","def":"a"}}}]}}
 {"kind":"pipe","def":[{"kind":"string"},{"kind":"min_length","def":1},{"kind":"max_length","def":50}]}
 {"kind":"pipe","def":[{"kind":"number"},{"kind":"min_value","def":0},{"kind":"max_value","def":150}]}
 {"kind":"pipe","def":[{"kind":"string"},{"kind":"uuid"}]}  {"kind":"pipe","def":[{"kind":"string"},{"kind":"iso_datetime"}]}
@@ -119,7 +119,7 @@ The crate loads the interchange form since a JSON Schema document loses or
 reads differently what the crate needs:
 
 - **Kinds.** An issue is named for the kind that failed, and a document has
-  no kinds: a `safe_integer` is an `integer` with bounds, a `variant` is
+  no kinds: a `safe_integer` is an `integer` with bounds, a `tagged_union` is
   `oneOf`, and on the input side a `strip_object` and a `loose_object` take
   the same values.
 - **Lengths.** `minLength` and `maxLength` count code points. The crate
@@ -151,7 +151,7 @@ reads differently what the crate needs:
   one such option the array or object is matched against it as it arrives.
   With none it fails unread.
 - **Two shapes are read into a tree first** and walked: an array or object
-  that more than one option of a `union` could match, and a `variant` whose
+  that more than one option of a `union` could match, and a `tagged_union` whose
   discriminator is not the first key.
 - **A value the schema accepts whatever it is, is skipped**:
   - one at a node that accepts every value that is present: an `unknown`, a
@@ -217,7 +217,7 @@ the same order. A `SchemaIssue` owns what it holds:
 | `kind()` | a `SchemaIssueKind`: the kind of the schema or action that failed, or `UnknownKey` or `MissingKey` |
 | `expected()` | the library's text, character for character |
 | `received()` | a `Received`: the type of the value, `Undefined` for a missing key. The parser reads no number that isn't finite, so none is the library's `NaN`, `Infinity`, or `-Infinity` |
-| `path()` | `PathSegment`s from the root, a `Key` for an object and an `Index` for an array. A key of the text is one copy shared by the issues under it, as the library's hold the input's own string, so the paths hold no more of the text than the text does. A key of the schema, at a missing entry or a `variant`'s discriminator, and an `expected` text are the schema's, written an issue each |
+| `path()` | `PathSegment`s from the root, a `Key` for an object and an `Index` for an array. A key of the text is one copy shared by the issues under it, as the library's hold the input's own string, so the paths hold no more of the text than the text does. A key of the schema, at a missing entry or a `tagged_union`'s discriminator, and an `expected` text are the schema's, written an issue each |
 
 - **At most `MAX_ISSUES` of them, a hundred**, the library's cap: past it a
   failure is still a failure and builds no issue, so a text that fails more
@@ -239,10 +239,10 @@ the same order. A `SchemaIssue` owns what it holds:
   - a `pipe` by its first schema
   - a `nullable` by its schema's and then `null`
   - an `optional` or a `with_default` by its schema's
-  - a `literal` or a `one_of` by its values
-  - an object schema, a `record`, or a `variant` as `object`
+  - a `literal` or a `literals` by its values
+  - an object schema, a `record`, or a `tagged_union` as `object`
   - any other schema by its kind, a `lazy` as `lazy`
-- **A `variant` reports at its discriminator** when no option has the value
+- **A `tagged_union` reports at its discriminator** when no option has the value
   there, expecting the options' values, and otherwise leaves the report to
   the option selected.
 - **A number in `expected` is written as JavaScript's `String` writes it**,
@@ -302,11 +302,11 @@ it in the interchange form. Nothing is guessed at.
 | `with_default_fn`, which holds a function, `object_with_rest`, `keyed_record`, and `to_integer`, which the crate doesn't carry yet, and a kind that isn't the library's | `UnknownKind` |
 | an `undefined` or bigint literal, or one that isn't a scalar | `UnsupportedLiteral` |
 | a literal or bound that isn't finite, which only a builder can be given: a document has no such number, and `to_schema_json` refuses the one `JSON.stringify` would write as `null`, which the crate would load as a `null` | `NonFiniteNumber` |
-| an entry, or the key of a `variant`, named like a member of `Object.prototype`, which the library reads through the prototype | `PrototypeKey` |
+| an entry, or the key of a `tagged_union`, named like a member of `Object.prototype`, which the library reads through the prototype | `PrototypeKey` |
 | a `pipe` that is empty, or starts with a schema that doesn't fix its value's type | `EmptyPipe`, `PipeHead` |
 | a step after a pipe's first that isn't an action, or is for another type | `PipeStep`, `ActionMismatch` |
 | a length or bound outside a `pipe`, where the library coerces or throws, and a `uuid`, an `iso_datetime`, or a `to_lower_case` there | `ActionOutsidePipe` |
-| a `variant` option that isn't an object schema, or has no `literal` at the key | `VariantOption`, `VariantDiscriminator` |
+| a `tagged_union` option that isn't an object schema, or has no `literal` at the key | `TaggedUnionOption`, `TaggedUnionDiscriminator` |
 | a `lazy` naming nothing | `UnresolvedLazy` |
 | what only a builder can be given: an entry twice, a `lazy` never defined or defined twice, an id that isn't its own | `DuplicateKey`, `UndefinedLazy`, `RedefinedLazy`, `InvalidNode` |
 | a schema that comes back to itself without reading into the value | `UnguardedRecursion` |

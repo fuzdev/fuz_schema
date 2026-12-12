@@ -97,7 +97,7 @@ const Args = s.object({
 			"fresh processes each library's figures are read in, for a parse and again for " +
 			'creation, a figure the median of theirs'
 	}),
-	child: meta(s.optional(s.one_of(['parse', 'create'])), {
+	child: meta(s.optional(s.literals(['parse', 'create'])), {
 		description:
 			'measure the bytes of a parse, or creation, of the one library `--lib` names and print ' +
 			'its rows as JSON: the processes this script starts for each library'

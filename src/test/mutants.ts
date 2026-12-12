@@ -544,7 +544,7 @@ export const MUTANTS: Array<Mutant> = [
 		]
 	},
 	{
-		name: 'variant_ignores_missing',
+		name: 'tagged_union_ignores_missing',
 		edits: [
 			{
 				find: `			const option = by_value.get(value[key]);`,
@@ -1576,7 +1576,7 @@ export const MUTANTS: Array<Mutant> = [
 		]
 	},
 	{
-		name: 'json_schema_one_of_undefined_always_refuses',
+		name: 'json_schema_literals_undefined_always_refuses',
 		file: 'src/lib/json_schema.ts',
 		edits: [
 			{
@@ -1587,7 +1587,7 @@ export const MUTANTS: Array<Mutant> = [
 	},
 	{
 		// with 'any', a discriminator of `{}` that two options match, which oneOf refuses
-		name: 'json_schema_variant_always_one_of',
+		name: 'json_schema_tagged_union_always_literals',
 		file: 'src/lib/json_schema.ts',
 		edits: [
 			{
@@ -1598,7 +1598,7 @@ export const MUTANTS: Array<Mutant> = [
 	},
 	{
 		// an option picked by the `def` of a discriminator that is no `literal`
-		name: 'json_schema_variant_non_literal_discriminator_written',
+		name: 'json_schema_tagged_union_non_literal_discriminator_written',
 		file: 'src/lib/json_schema.ts',
 		edits: [
 			{
@@ -1609,7 +1609,7 @@ export const MUTANTS: Array<Mutant> = [
 	},
 	{
 		// an `object_with_rest` option, whose `def[key]` is no entry
-		name: 'json_schema_variant_rest_discriminator_written',
+		name: 'json_schema_tagged_union_rest_discriminator_written',
 		file: 'src/lib/json_schema.ts',
 		edits: [
 			{
@@ -1633,7 +1633,7 @@ export const MUTANTS: Array<Mutant> = [
 		]
 	},
 	{
-		name: 'json_schema_variant_keeps_shadowed_option',
+		name: 'json_schema_tagged_union_keeps_shadowed_option',
 		file: 'src/lib/json_schema.ts',
 		edits: [
 			{
@@ -1704,7 +1704,7 @@ export const MUTANTS: Array<Mutant> = [
 		file: 'src/test/json_schema_differential.ts',
 		edits: [
 			{
-				find: `const spec = vary_variants(vary, gen_root_spec(rng, focus));`,
+				find: `const spec = vary_tagged_unions(vary, gen_root_spec(rng, focus));`,
 				replace: `const spec = gen_root_spec(rng, focus);`
 			}
 		]
@@ -1752,7 +1752,7 @@ export const MUTANTS: Array<Mutant> = [
 		]
 	},
 	{
-		name: 'json_schema_check_one_of_as_any_of',
+		name: 'json_schema_check_literals_as_any_of',
 		file: 'src/test/json_schema_check.ts',
 		edits: [
 			{
@@ -2520,7 +2520,7 @@ export const MUTANTS: Array<Mutant> = [
 		]
 	},
 	{
-		name: 'one_of_undefined_closure_dropped',
+		name: 'literals_undefined_closure_dropped',
 		edits: [
 			{
 				find: `run: set.has(undefined)`,
@@ -2576,8 +2576,8 @@ export const MUTANTS: Array<Mutant> = [
 		name: 'describe_option_record_by_kind',
 		edits: [
 			{
-				find: `	/object|record|variant/.test(kind)`,
-				replace: `	/object|variant/.test(kind)`
+				find: `	/object|record|tagged_union/.test(kind)`,
+				replace: `	/object|tagged_union/.test(kind)`
 			}
 		]
 	},
@@ -2585,8 +2585,8 @@ export const MUTANTS: Array<Mutant> = [
 		name: 'describe_option_keyed_record_by_kind',
 		edits: [
 			{
-				find: `	/object|record|variant/.test(kind)`,
-				replace: `	/object|^record$|variant/.test(kind)`
+				find: `	/object|record|tagged_union/.test(kind)`,
+				replace: `	/object|^record$|tagged_union/.test(kind)`
 			}
 		]
 	},
@@ -2594,8 +2594,8 @@ export const MUTANTS: Array<Mutant> = [
 		name: 'describe_option_any_kind_of_object_text',
 		edits: [
 			{
-				find: `	/object|record|variant/.test(kind)`,
-				replace: `	/object|record|variant|lazy/.test(kind)`
+				find: `	/object|record|tagged_union/.test(kind)`,
+				replace: `	/object|record|tagged_union|lazy/.test(kind)`
 			}
 		]
 	},
@@ -3633,7 +3633,7 @@ export const MUTANTS: Array<Mutant> = [
 		]
 	},
 	{
-		name: 'compile_variant_nan_never_matches',
+		name: 'compile_tagged_union_nan_never_matches',
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
@@ -3643,7 +3643,7 @@ export const MUTANTS: Array<Mutant> = [
 		]
 	},
 	{
-		name: 'compile_variant_first_of_two_alike',
+		name: 'compile_tagged_union_first_of_two_alike',
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
@@ -3653,22 +3653,22 @@ export const MUTANTS: Array<Mutant> = [
 		]
 	},
 	{
-		name: 'compile_one_of_large_drops_undefined',
+		name: 'compile_literals_large_drops_undefined',
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
 				find: `if (def.includes(undefined)) tests.push(all_of([\`\${v} === undefined\`, present]));`,
-				replace: `if (def.includes(undefined) && values.length <= ONE_OF_INLINE_MAX) tests.push(all_of([\`\${v} === undefined\`, present]));`
+				replace: `if (def.includes(undefined) && values.length <= LITERALS_INLINE_MAX) tests.push(all_of([\`\${v} === undefined\`, present]));`
 			}
 		]
 	},
 	{
-		name: 'compile_one_of_large_takes_a_missing_key',
+		name: 'compile_literals_large_takes_a_missing_key',
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
 				find: `if (def.includes(undefined)) tests.push(all_of([\`\${v} === undefined\`, present]));`,
-				replace: `if (def.includes(undefined)) tests.push(values.length > ONE_OF_INLINE_MAX ? \`\${v} === undefined\` : all_of([\`\${v} === undefined\`, present]));`
+				replace: `if (def.includes(undefined)) tests.push(values.length > LITERALS_INLINE_MAX ? \`\${v} === undefined\` : all_of([\`\${v} === undefined\`, present]));`
 			}
 		]
 	},
@@ -4154,12 +4154,12 @@ export const MUTANTS: Array<Mutant> = [
 		]
 	},
 	{
-		name: 'compile_refusal_walk_cut_at_variant',
+		name: 'compile_refusal_walk_cut_at_tagged_union',
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
 				find: `if (!(walked && memos.has(next[1]))) stack.push(...children(next[1]));`,
-				replace: `if (!(walked && (memos.has(next[1]) || kind_of(next[1]) === 'variant'))) stack.push(...children(next[1]));`
+				replace: `if (!(walked && (memos.has(next[1]) || kind_of(next[1]) === 'tagged_union'))) stack.push(...children(next[1]));`
 			}
 		]
 	},
@@ -4384,11 +4384,11 @@ export const MUTANTS: Array<Mutant> = [
 		]
 	},
 	{
-		name: 'compile_refusal_variant_holds_no_schema',
+		name: 'compile_refusal_tagged_union_holds_no_schema',
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
-				find: `			case 'variant':
+				find: `			case 'tagged_union':
 				return def.options.map((child: AnySchema, i: number) => [\`/def/options/\${i}\`, child]);
 `,
 				replace: ``
@@ -4470,9 +4470,9 @@ export const MUTANTS: Array<Mutant> = [
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
-				find: `if (/object|record|variant/.test(kind)) return [false, true];`,
+				find: `if (/object|record|tagged_union/.test(kind)) return [false, true];`,
 				replace: `if (kind === 'object') return [false, false];
-		if (/object|record|variant/.test(kind)) return [false, true];`
+		if (/object|record|tagged_union/.test(kind)) return [false, true];`
 			}
 		]
 	},
@@ -4481,8 +4481,8 @@ export const MUTANTS: Array<Mutant> = [
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
-				find: `if (/object|record|variant/.test(kind)) return [false, true];`,
-				replace: `if (/object|record|variant/.test(kind) && kind !== 'object') return [false, true];`
+				find: `if (/object|record|tagged_union/.test(kind)) return [false, true];`,
+				replace: `if (/object|record|tagged_union/.test(kind) && kind !== 'object') return [false, true];`
 			}
 		]
 	},
@@ -4491,9 +4491,9 @@ export const MUTANTS: Array<Mutant> = [
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
-				find: `if (/object|record|variant/.test(kind)) return [false, true];`,
+				find: `if (/object|record|tagged_union/.test(kind)) return [false, true];`,
 				replace: `if (kind === 'loose_object') return [false, false];
-		if (/object|record|variant/.test(kind)) return [false, true];`
+		if (/object|record|tagged_union/.test(kind)) return [false, true];`
 			}
 		]
 	},
@@ -4502,8 +4502,8 @@ export const MUTANTS: Array<Mutant> = [
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
-				find: `if (/object|record|variant/.test(kind)) return [false, true];`,
-				replace: `if (/object|record|variant/.test(kind) && kind !== 'loose_object') return [false, true];`
+				find: `if (/object|record|tagged_union/.test(kind)) return [false, true];`,
+				replace: `if (/object|record|tagged_union/.test(kind) && kind !== 'loose_object') return [false, true];`
 			}
 		]
 	},
@@ -4512,9 +4512,9 @@ export const MUTANTS: Array<Mutant> = [
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
-				find: `if (/object|record|variant/.test(kind)) return [false, true];`,
+				find: `if (/object|record|tagged_union/.test(kind)) return [false, true];`,
 				replace: `if (kind === 'strip_object') return [false, false];
-		if (/object|record|variant/.test(kind)) return [false, true];`
+		if (/object|record|tagged_union/.test(kind)) return [false, true];`
 			}
 		]
 	},
@@ -4523,8 +4523,8 @@ export const MUTANTS: Array<Mutant> = [
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
-				find: `if (/object|record|variant/.test(kind)) return [false, true];`,
-				replace: `if (/object|record|variant/.test(kind) && kind !== 'strip_object') return [false, true];`
+				find: `if (/object|record|tagged_union/.test(kind)) return [false, true];`,
+				replace: `if (/object|record|tagged_union/.test(kind) && kind !== 'strip_object') return [false, true];`
 			}
 		]
 	},
@@ -4533,9 +4533,9 @@ export const MUTANTS: Array<Mutant> = [
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
-				find: `if (/object|record|variant/.test(kind)) return [false, true];`,
+				find: `if (/object|record|tagged_union/.test(kind)) return [false, true];`,
 				replace: `if (kind === 'object_with_rest') return [false, false];
-		if (/object|record|variant/.test(kind)) return [false, true];`
+		if (/object|record|tagged_union/.test(kind)) return [false, true];`
 			}
 		]
 	},
@@ -4544,8 +4544,8 @@ export const MUTANTS: Array<Mutant> = [
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
-				find: `if (/object|record|variant/.test(kind)) return [false, true];`,
-				replace: `if (/object|record|variant/.test(kind) && kind !== 'object_with_rest') return [false, true];`
+				find: `if (/object|record|tagged_union/.test(kind)) return [false, true];`,
+				replace: `if (/object|record|tagged_union/.test(kind) && kind !== 'object_with_rest') return [false, true];`
 			}
 		]
 	},
@@ -4554,9 +4554,9 @@ export const MUTANTS: Array<Mutant> = [
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
-				find: `if (/object|record|variant/.test(kind)) return [false, true];`,
+				find: `if (/object|record|tagged_union/.test(kind)) return [false, true];`,
 				replace: `if (kind === 'record') return [false, false];
-		if (/object|record|variant/.test(kind)) return [false, true];`
+		if (/object|record|tagged_union/.test(kind)) return [false, true];`
 			}
 		]
 	},
@@ -4565,8 +4565,8 @@ export const MUTANTS: Array<Mutant> = [
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
-				find: `if (/object|record|variant/.test(kind)) return [false, true];`,
-				replace: `if (/object|record|variant/.test(kind) && kind !== 'record') return [false, true];`
+				find: `if (/object|record|tagged_union/.test(kind)) return [false, true];`,
+				replace: `if (/object|record|tagged_union/.test(kind) && kind !== 'record') return [false, true];`
 			}
 		]
 	},
@@ -4575,9 +4575,9 @@ export const MUTANTS: Array<Mutant> = [
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
-				find: `if (/object|record|variant/.test(kind)) return [false, true];`,
+				find: `if (/object|record|tagged_union/.test(kind)) return [false, true];`,
 				replace: `if (kind === 'keyed_record') return [false, false];
-		if (/object|record|variant/.test(kind)) return [false, true];`
+		if (/object|record|tagged_union/.test(kind)) return [false, true];`
 			}
 		]
 	},
@@ -4586,29 +4586,29 @@ export const MUTANTS: Array<Mutant> = [
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
-				find: `if (/object|record|variant/.test(kind)) return [false, true];`,
-				replace: `if (/object|record|variant/.test(kind) && kind !== 'keyed_record') return [false, true];`
+				find: `if (/object|record|tagged_union/.test(kind)) return [false, true];`,
+				replace: `if (/object|record|tagged_union/.test(kind) && kind !== 'keyed_record') return [false, true];`
 			}
 		]
 	},
 	{
-		name: 'compile_refusal_variant_takes_nothing',
+		name: 'compile_refusal_tagged_union_takes_nothing',
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
-				find: `if (/object|record|variant/.test(kind)) return [false, true];`,
-				replace: `if (kind === 'variant') return [false, false];
-		if (/object|record|variant/.test(kind)) return [false, true];`
+				find: `if (/object|record|tagged_union/.test(kind)) return [false, true];`,
+				replace: `if (kind === 'tagged_union') return [false, false];
+		if (/object|record|tagged_union/.test(kind)) return [false, true];`
 			}
 		]
 	},
 	{
-		name: 'compile_refusal_variant_takes_an_array',
+		name: 'compile_refusal_tagged_union_takes_an_array',
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
-				find: `if (/object|record|variant/.test(kind)) return [false, true];`,
-				replace: `if (/object|record|variant/.test(kind) && kind !== 'variant') return [false, true];`
+				find: `if (/object|record|tagged_union/.test(kind)) return [false, true];`,
+				replace: `if (/object|record|tagged_union/.test(kind) && kind !== 'tagged_union') return [false, true];`
 			}
 		]
 	},
@@ -4617,8 +4617,8 @@ export const MUTANTS: Array<Mutant> = [
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
-				find: `/^(string|number|boolean|bigint|literal|one_of|integer|safe_integer|uuid|iso_datetime|to_integer|to_lower_case)$/;`,
-				replace: `/^(number|boolean|bigint|literal|one_of|integer|safe_integer|uuid|iso_datetime|to_integer|to_lower_case)$/;`
+				find: `/^(string|number|boolean|bigint|literal|literals|integer|safe_integer|uuid|iso_datetime|to_integer|to_lower_case)$/;`,
+				replace: `/^(number|boolean|bigint|literal|literals|integer|safe_integer|uuid|iso_datetime|to_integer|to_lower_case)$/;`
 			}
 		]
 	},
@@ -4627,8 +4627,8 @@ export const MUTANTS: Array<Mutant> = [
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
-				find: `/^(string|number|boolean|bigint|literal|one_of|integer|safe_integer|uuid|iso_datetime|to_integer|to_lower_case)$/;`,
-				replace: `/^(string|boolean|bigint|literal|one_of|integer|safe_integer|uuid|iso_datetime|to_integer|to_lower_case)$/;`
+				find: `/^(string|number|boolean|bigint|literal|literals|integer|safe_integer|uuid|iso_datetime|to_integer|to_lower_case)$/;`,
+				replace: `/^(string|boolean|bigint|literal|literals|integer|safe_integer|uuid|iso_datetime|to_integer|to_lower_case)$/;`
 			}
 		]
 	},
@@ -4637,8 +4637,8 @@ export const MUTANTS: Array<Mutant> = [
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
-				find: `/^(string|number|boolean|bigint|literal|one_of|integer|safe_integer|uuid|iso_datetime|to_integer|to_lower_case)$/;`,
-				replace: `/^(string|number|bigint|literal|one_of|integer|safe_integer|uuid|iso_datetime|to_integer|to_lower_case)$/;`
+				find: `/^(string|number|boolean|bigint|literal|literals|integer|safe_integer|uuid|iso_datetime|to_integer|to_lower_case)$/;`,
+				replace: `/^(string|number|bigint|literal|literals|integer|safe_integer|uuid|iso_datetime|to_integer|to_lower_case)$/;`
 			}
 		]
 	},
@@ -4647,8 +4647,8 @@ export const MUTANTS: Array<Mutant> = [
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
-				find: `/^(string|number|boolean|bigint|literal|one_of|integer|safe_integer|uuid|iso_datetime|to_integer|to_lower_case)$/;`,
-				replace: `/^(string|number|boolean|literal|one_of|integer|safe_integer|uuid|iso_datetime|to_integer|to_lower_case)$/;`
+				find: `/^(string|number|boolean|bigint|literal|literals|integer|safe_integer|uuid|iso_datetime|to_integer|to_lower_case)$/;`,
+				replace: `/^(string|number|boolean|literal|literals|integer|safe_integer|uuid|iso_datetime|to_integer|to_lower_case)$/;`
 			}
 		]
 	},
@@ -4657,17 +4657,17 @@ export const MUTANTS: Array<Mutant> = [
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
-				find: `/^(string|number|boolean|bigint|literal|one_of|integer|safe_integer|uuid|iso_datetime|to_integer|to_lower_case)$/;`,
-				replace: `/^(string|number|boolean|bigint|one_of|integer|safe_integer|uuid|iso_datetime|to_integer|to_lower_case)$/;`
+				find: `/^(string|number|boolean|bigint|literal|literals|integer|safe_integer|uuid|iso_datetime|to_integer|to_lower_case)$/;`,
+				replace: `/^(string|number|boolean|bigint|literals|integer|safe_integer|uuid|iso_datetime|to_integer|to_lower_case)$/;`
 			}
 		]
 	},
 	{
-		name: 'compile_refusal_one_of_takes_a_container',
+		name: 'compile_refusal_literals_takes_a_container',
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
-				find: `/^(string|number|boolean|bigint|literal|one_of|integer|safe_integer|uuid|iso_datetime|to_integer|to_lower_case)$/;`,
+				find: `/^(string|number|boolean|bigint|literal|literals|integer|safe_integer|uuid|iso_datetime|to_integer|to_lower_case)$/;`,
 				replace: `/^(string|number|boolean|bigint|literal|integer|safe_integer|uuid|iso_datetime|to_integer|to_lower_case)$/;`
 			}
 		]
@@ -4677,8 +4677,8 @@ export const MUTANTS: Array<Mutant> = [
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
-				find: `/^(string|number|boolean|bigint|literal|one_of|integer|safe_integer|uuid|iso_datetime|to_integer|to_lower_case)$/;`,
-				replace: `/^(string|number|boolean|bigint|literal|one_of|safe_integer|uuid|iso_datetime|to_integer|to_lower_case)$/;`
+				find: `/^(string|number|boolean|bigint|literal|literals|integer|safe_integer|uuid|iso_datetime|to_integer|to_lower_case)$/;`,
+				replace: `/^(string|number|boolean|bigint|literal|literals|safe_integer|uuid|iso_datetime|to_integer|to_lower_case)$/;`
 			}
 		]
 	},
@@ -4687,8 +4687,8 @@ export const MUTANTS: Array<Mutant> = [
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
-				find: `/^(string|number|boolean|bigint|literal|one_of|integer|safe_integer|uuid|iso_datetime|to_integer|to_lower_case)$/;`,
-				replace: `/^(string|number|boolean|bigint|literal|one_of|integer|uuid|iso_datetime|to_integer|to_lower_case)$/;`
+				find: `/^(string|number|boolean|bigint|literal|literals|integer|safe_integer|uuid|iso_datetime|to_integer|to_lower_case)$/;`,
+				replace: `/^(string|number|boolean|bigint|literal|literals|integer|uuid|iso_datetime|to_integer|to_lower_case)$/;`
 			}
 		]
 	},
@@ -4697,8 +4697,8 @@ export const MUTANTS: Array<Mutant> = [
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
-				find: `/^(string|number|boolean|bigint|literal|one_of|integer|safe_integer|uuid|iso_datetime|to_integer|to_lower_case)$/;`,
-				replace: `/^(string|number|boolean|bigint|literal|one_of|integer|safe_integer|iso_datetime|to_integer|to_lower_case)$/;`
+				find: `/^(string|number|boolean|bigint|literal|literals|integer|safe_integer|uuid|iso_datetime|to_integer|to_lower_case)$/;`,
+				replace: `/^(string|number|boolean|bigint|literal|literals|integer|safe_integer|iso_datetime|to_integer|to_lower_case)$/;`
 			}
 		]
 	},
@@ -4707,8 +4707,8 @@ export const MUTANTS: Array<Mutant> = [
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
-				find: `/^(string|number|boolean|bigint|literal|one_of|integer|safe_integer|uuid|iso_datetime|to_integer|to_lower_case)$/;`,
-				replace: `/^(string|number|boolean|bigint|literal|one_of|integer|safe_integer|uuid|to_integer|to_lower_case)$/;`
+				find: `/^(string|number|boolean|bigint|literal|literals|integer|safe_integer|uuid|iso_datetime|to_integer|to_lower_case)$/;`,
+				replace: `/^(string|number|boolean|bigint|literal|literals|integer|safe_integer|uuid|to_integer|to_lower_case)$/;`
 			}
 		]
 	},
@@ -4717,8 +4717,8 @@ export const MUTANTS: Array<Mutant> = [
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
-				find: `/^(string|number|boolean|bigint|literal|one_of|integer|safe_integer|uuid|iso_datetime|to_integer|to_lower_case)$/;`,
-				replace: `/^(string|number|boolean|bigint|literal|one_of|integer|safe_integer|uuid|iso_datetime|to_lower_case)$/;`
+				find: `/^(string|number|boolean|bigint|literal|literals|integer|safe_integer|uuid|iso_datetime|to_integer|to_lower_case)$/;`,
+				replace: `/^(string|number|boolean|bigint|literal|literals|integer|safe_integer|uuid|iso_datetime|to_lower_case)$/;`
 			}
 		]
 	},
@@ -4727,8 +4727,8 @@ export const MUTANTS: Array<Mutant> = [
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
-				find: `/^(string|number|boolean|bigint|literal|one_of|integer|safe_integer|uuid|iso_datetime|to_integer|to_lower_case)$/;`,
-				replace: `/^(string|number|boolean|bigint|literal|one_of|integer|safe_integer|uuid|iso_datetime|to_integer)$/;`
+				find: `/^(string|number|boolean|bigint|literal|literals|integer|safe_integer|uuid|iso_datetime|to_integer|to_lower_case)$/;`,
+				replace: `/^(string|number|boolean|bigint|literal|literals|integer|safe_integer|uuid|iso_datetime|to_integer)$/;`
 			}
 		]
 	},
@@ -5112,14 +5112,14 @@ export const MUTANTS: Array<Mutant> = [
 		]
 	},
 	{
-		name: 'compile_refusal_told_apart_through_a_variant',
+		name: 'compile_refusal_told_apart_through_a_tagged_union',
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
 				find: `			else if (kind === 'lazy') at = target_of(at);
 			else return undefined;`,
 				replace: `			else if (kind === 'lazy') at = target_of(at);
-			else if (kind === 'variant') at = at.def.options[0];
+			else if (kind === 'tagged_union') at = at.def.options[0];
 			else return undefined;`
 			}
 		]
@@ -5152,12 +5152,12 @@ export const MUTANTS: Array<Mutant> = [
 		]
 	},
 	{
-		name: 'compile_refusal_one_of_tells_apart',
+		name: 'compile_refusal_literals_tells_apart',
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
 				find: `if (kind_of(entry) === 'literal') found.set(name, entry.def);`,
-				replace: `if (/^(literal|one_of)$/.test(kind_of(entry))) found.set(name, entry.def);`
+				replace: `if (/^(literal|literals)$/.test(kind_of(entry))) found.set(name, entry.def);`
 			}
 		]
 	},
@@ -5958,7 +5958,7 @@ export const MUTANTS: Array<Mutant> = [
 		]
 	},
 	{
-		name: 'variant_first_of_two_alike',
+		name: 'tagged_union_first_of_two_alike',
 		edits: [
 			{
 				find: `	for (const option of options) by_value.set(option.def[key]!.def, option);`,
@@ -5979,11 +5979,11 @@ export const MUTANTS: Array<Mutant> = [
 		]
 	},
 	{
-		name: 'compile_union_and_variant_never_shared',
+		name: 'compile_union_and_tagged_union_never_shared',
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
-				find: `|keyed_record|union|variant)$/;`,
+				find: `|keyed_record|union|tagged_union)$/;`,
 				replace: `|keyed_record)$/;`
 			}
 		]
@@ -6040,7 +6040,7 @@ export const MUTANTS: Array<Mutant> = [
 		]
 	},
 	{
-		name: 'compile_def_of_variant_option_of_any_kind',
+		name: 'compile_def_of_tagged_union_option_of_any_kind',
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
@@ -6052,7 +6052,7 @@ export const MUTANTS: Array<Mutant> = [
 		]
 	},
 	{
-		name: 'compile_def_of_variant_key_unasked',
+		name: 'compile_def_of_tagged_union_key_unasked',
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
@@ -6066,8 +6066,8 @@ export const MUTANTS: Array<Mutant> = [
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
-				find: `			/^(string|number|boolean|bigint|array|variant)$|object|record/.test(kind) ||`,
-				replace: `			/^(string|number|boolean|bigint|array|variant|optional|unknown)$|object|record/.test(kind) ||`
+				find: `			/^(string|number|boolean|bigint|array|tagged_union)$|object|record/.test(kind) ||`,
+				replace: `			/^(string|number|boolean|bigint|array|tagged_union|optional|unknown)$|object|record/.test(kind) ||`
 			}
 		]
 	},
@@ -6164,7 +6164,7 @@ export const MUTANTS: Array<Mutant> = [
 		]
 	},
 	{
-		name: 'compile_variant_value_written_after_its_body',
+		name: 'compile_tagged_union_value_written_after_its_body',
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
@@ -6250,7 +6250,7 @@ export const MUTANTS: Array<Mutant> = [
 		]
 	},
 	{
-		name: 'json_schema_empty_variant_written_as_no_options',
+		name: 'json_schema_empty_tagged_union_written_as_no_options',
 		file: 'src/lib/json_schema.ts',
 		edits: [
 			{

@@ -245,7 +245,7 @@ It isn't like-for-like, in ways that differ by set and are printed under each:
 Valibot, Zod, and Zod with the root of each shape through `z.compile` over
 many small shapes (`survey_shapes.ts`), a row for each input of each: a
 primitive, a wrapper, an object returned as it came or copied, a union, a
-variant, a pipe, a recursive schema, and issues by how many there are and how
+tagged union, a pipe, a recursive schema, and issues by how many there are and how
 deep their paths go. The scenarios give a library one figure for a match and
 one for a miss, on a few schemas, and a library that is ahead on one kind of
 work can hide in them. It is a benchmark and no gate: no rule of the grader

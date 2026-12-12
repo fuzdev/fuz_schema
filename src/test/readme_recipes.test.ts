@@ -294,7 +294,7 @@ describe('the README recipes', () => {
 			return parsed.issues[0]!.expected;
 		};
 		// a bigint and a number literal are written the same
-		assert.strictEqual(expected_of(s.one_of([1n, 1]), 2), '1 | 1');
+		assert.strictEqual(expected_of(s.literals([1n, 1]), 2), '1 | 1');
 		assert.strictEqual(expected_of(s.literal(1n), 2), expected_of(s.literal(1), 2));
 		// `-0` is written `0`
 		assert.strictEqual(expected_of(s.literal(-0), 2), '0');

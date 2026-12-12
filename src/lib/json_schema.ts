@@ -11,11 +11,11 @@
  * the string before a `to_integer` on the output side, a `regex` with flags
  * beyond `d` and `u` or whose source is no pattern under `u` or means
  * something else there, a bound that isn't finite, a length that isn't whole,
- * a default that isn't JSON, a `variant` option whose discriminator is no
+ * a default that isn't JSON, a `tagged_union` option whose discriminator is no
  * `literal` entry, and a kind defined outside the library.
  * By default it throws, naming the kind and where in the document, and with
  * `unrepresentable: 'any'` it writes `{}` there, or leaves the keyword out, or
- * keeps the `variant` option, under `anyOf`.
+ * keeps the `tagged_union` option, under `anyOf`.
  * Some things are refused in both modes, as they are the schema's author's
  * mistakes: an entry named like a member of `Object.prototype`, a schema that
  * comes back to itself without reading into the value, metadata that isn't
@@ -230,7 +230,7 @@ const json_literal = (s: SchemaNode | undefined): boolean => {
 	);
 };
 
-// whether two options of a `variant` have one discriminator, as its `Map` reads them
+// whether two options of a `tagged_union` have one discriminator, as its `Map` reads them
 const same_discriminator = (a: SchemaNode, b: SchemaNode, key: string): boolean => {
 	const x = (a.def as Record<string, SchemaNode>)[key]?.def;
 	const y = (b.def as Record<string, SchemaNode>)[key]?.def;
@@ -327,7 +327,7 @@ const put = (node: Node, key: string, value: unknown): void => {
  * - A `record` is `{type: 'object', propertyNames, additionalProperties}`, and
  *   a `keyed_record` the same with its key schema's node as `propertyNames`.
  * - A `nullable` and a `union` are `anyOf`, folded into a `type` array where
- *   every option is a bare `type`, and a `variant` is `oneOf` of the options
+ *   every option is a bare `type`, and a `tagged_union` is `oneOf` of the options
  *   it can pick, or `anyOf` where a discriminator is written as other than a
  *   `const`.
  * - The actions of a `pipe` are keywords of its first schema's node: lengths,
@@ -444,7 +444,7 @@ export const to_json_schema = (schema: AnySchema, options?: JsonSchemaOptions): 
 			case 'pipe':
 			case 'union':
 				return s.def.some(t);
-			case 'variant':
+			case 'tagged_union':
 				return s.def.options.some(t);
 			case 'object':
 			case 'loose_object':
@@ -461,7 +461,7 @@ export const to_json_schema = (schema: AnySchema, options?: JsonSchemaOptions): 
 	// `REFUSES`, `LEAVES_OUT` (it matches and gives `undefined`, so the key stays
 	// out), and `FILLS` (it matches and gives a value). `keyed` says `s` is handed
 	// the object and the key, which `unknown`, the `literal` of `undefined`, and a
-	// `one_of` holding `undefined` read, and `entry` the `1`, which only a `pipe`
+	// `literals` holding `undefined` read, and `entry` the `1`, which only a `pipe`
 	// that starts with an `optional` reads. Where the walk can't tell, as of what
 	// a `check` says, in a `pipe` or not, it gives every outcome that can be. A
 	// `transform` and a `with_default_fn` are taken to give a value, as zod
@@ -507,7 +507,7 @@ export const to_json_schema = (schema: AnySchema, options?: JsonSchemaOptions): 
 			case 'literal':
 				outcomes = s.def === undefined && !keyed ? LEAVES_OUT : REFUSES;
 				break;
-			case 'one_of':
+			case 'literals':
 				outcomes = s.def.includes(undefined) && !keyed ? LEAVES_OUT : REFUSES;
 				break;
 			case 'nullable':
@@ -926,7 +926,7 @@ export const to_json_schema = (schema: AnySchema, options?: JsonSchemaOptions): 
 				return {};
 			case 'literal':
 				return literals(s.kind, [s.def], path);
-			case 'one_of':
+			case 'literals':
 				return literals(s.kind, s.def, path);
 			case 'optional':
 				return emit(s.def.schema, path);
@@ -983,7 +983,7 @@ export const to_json_schema = (schema: AnySchema, options?: JsonSchemaOptions): 
 				return s.def.length
 					? compact({ anyOf: s.def.map((o, i) => emit(o, `${path}/anyOf/${i}`)) })
 					: { not: {} };
-			case 'variant': {
+			case 'tagged_union': {
 				const { key, options } = s.def;
 				if (!options.length) return { not: {} };
 				// an option of a discriminator a later one shares is never picked
@@ -992,13 +992,13 @@ export const to_json_schema = (schema: AnySchema, options?: JsonSchemaOptions): 
 				);
 				// the runtime picks an option by `def[key].def`, so an option whose
 				// discriminator is no `literal` entry is picked by a value its node
-				// doesn't say, and its node takes others the variant refuses
+				// doesn't say, and its node takes others the tagged union refuses
 				const entry = (o: SchemaNode): boolean =>
 					(o.kind === 'object' || o.kind === 'strip_object' || o.kind === 'loose_object') &&
 					o.def[key]?.kind === 'literal';
 				// a discriminator of no JSON value, or no `literal` entry, is no `const`
 				// with `'any'`, which more than one option can match, and then `oneOf`
-				// refuses what the variant takes
+				// refuses what the tagged union takes
 				const distinct = picked.every((o) => entry(o) && json_literal(o.def[key]));
 				const keyword = distinct ? 'oneOf' : 'anyOf';
 				return {

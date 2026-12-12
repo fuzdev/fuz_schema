@@ -30,6 +30,8 @@
 
 import type * as schema_lib from '#lib/schema.ts';
 
+import { to_current_lib } from '../renamed_exports.ts';
+
 type SchemaLib = typeof schema_lib;
 
 /** The schemas `create_fuz_app` returns, typed loosely: they are run, not inferred from. */
@@ -109,7 +111,8 @@ const CELL_LIST_LIMIT_MAX = 200;
 const TOKEN_SCOPE_VERSION = 1;
 const JSONRPC_VERSION = '2.0';
 
-export const create_fuz_app = (s: SchemaLib): FuzAppSchemas => {
+export const create_fuz_app = (lib: SchemaLib): FuzAppSchemas => {
+	const s = to_current_lib(lib);
 	// primitive_schemas.ts
 
 	const bounded_string = (options: {
@@ -166,9 +169,9 @@ export const create_fuz_app = (s: SchemaLib): FuzAppSchemas => {
 
 	// auth/cell_grant_action_specs.ts
 
-	const CellGrantLevel = s.one_of(['viewer', 'editor']);
+	const CellGrantLevel = s.literals(['viewer', 'editor']);
 
-	const CellGrantPrincipalInput = s.variant('kind', [
+	const CellGrantPrincipalInput = s.tagged_union('kind', [
 		s.object({
 			kind: s.literal('actor'),
 			actor_id: Uuid
@@ -221,13 +224,13 @@ export const create_fuz_app = (s: SchemaLib): FuzAppSchemas => {
 
 	// auth/cell_action_specs.ts
 
-	const CellVisibility = s.one_of(['private', 'public']);
+	const CellVisibility = s.literals(['private', 'public']);
 
 	const CellPolicy = s.loose_object({});
 
 	const CellPath = s.brand(bounded_string({ min: 1, max: CELL_PATH_LENGTH_MAX }), 'CellPath');
 
-	const CellModeration = s.one_of(['pending', 'approved', 'rejected']);
+	const CellModeration = s.literals(['pending', 'approved', 'rejected']);
 
 	const CellJson = s.object({
 		id: Uuid,
@@ -307,8 +310,8 @@ export const create_fuz_app = (s: SchemaLib): FuzAppSchemas => {
 			root_id: s.optional(Uuid),
 			moderation: s.optional(CellModeration),
 			shared_with: s.optional(s.literal('me')),
-			order_by: s.optional(s.one_of(['created_at', 'updated_at'])),
-			order_direction: s.optional(s.one_of(['asc', 'desc'])),
+			order_by: s.optional(s.literals(['created_at', 'updated_at'])),
+			order_direction: s.optional(s.literals(['asc', 'desc'])),
 			limit: s.optional(
 				s.pipe(s.number, s.integer, s.min_value(1), s.max_value(CELL_LIST_LIMIT_MAX))
 			),
@@ -358,7 +361,7 @@ export const create_fuz_app = (s: SchemaLib): FuzAppSchemas => {
 
 	// auth/token_scope.ts
 
-	const TokenScope = s.variant('kind', [
+	const TokenScope = s.tagged_union('kind', [
 		s.object({
 			version: s.literal(TOKEN_SCOPE_VERSION),
 			kind: s.literal('full'),

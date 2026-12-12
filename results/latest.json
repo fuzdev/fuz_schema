@@ -3112,7 +3112,7 @@
 						"last_in": 92
 					},
 					{
-						"name": "variant",
+						"name": "tagged_union",
 						"alone": 436,
 						"last_in": 89
 					},
@@ -3122,7 +3122,7 @@
 						"last_in": 88
 					},
 					{
-						"name": "one_of",
+						"name": "literals",
 						"alone": 350,
 						"last_in": 86
 					},
@@ -11041,7 +11041,7 @@
 				"object identity",
 				"object copy",
 				"union",
-				"variant",
+				"tagged_union",
 				"pipe",
 				"lazy",
 				"issue at the root",
@@ -11389,7 +11389,7 @@
 					}
 				},
 				{
-					"shape": "one_of_5",
+					"shape": "literals_5",
 					"input": "first",
 					"does": "primitive",
 					"valid": true,
@@ -11417,7 +11417,7 @@
 					}
 				},
 				{
-					"shape": "one_of_5",
+					"shape": "literals_5",
 					"input": "last",
 					"does": "primitive",
 					"valid": true,
@@ -11445,7 +11445,7 @@
 					}
 				},
 				{
-					"shape": "one_of_5",
+					"shape": "literals_5",
 					"input": "invalid",
 					"does": "issue at the root",
 					"valid": false,
@@ -14469,9 +14469,9 @@
 					}
 				},
 				{
-					"shape": "variant_3",
+					"shape": "tagged_union_3",
 					"input": "first",
-					"does": "variant",
+					"does": "tagged_union",
 					"valid": true,
 					"libs": {
 						"fuz_schema": {
@@ -14497,9 +14497,9 @@
 					}
 				},
 				{
-					"shape": "variant_3",
+					"shape": "tagged_union_3",
 					"input": "last",
-					"does": "variant",
+					"does": "tagged_union",
 					"valid": true,
 					"libs": {
 						"fuz_schema": {
@@ -14525,7 +14525,7 @@
 					}
 				},
 				{
-					"shape": "variant_3",
+					"shape": "tagged_union_3",
 					"input": "unknown_tag",
 					"does": "issue at depth 1",
 					"valid": false,
@@ -14553,7 +14553,7 @@
 					}
 				},
 				{
-					"shape": "variant_3",
+					"shape": "tagged_union_3",
 					"input": "entry_bad",
 					"does": "issue at depth 1",
 					"valid": false,

@@ -54,7 +54,7 @@ const Args = s.object({
 	form: meta(
 		s.with_default_fn(
 			s.pipe(
-				s.union([s.one_of(ENTRY_FORMS), s.array(s.one_of(ENTRY_FORMS))]),
+				s.union([s.literals(ENTRY_FORMS), s.array(s.literals(ENTRY_FORMS))]),
 				s.transform((v: EntryForm | Array<EntryForm>): Array<EntryForm> =>
 					Array.isArray(v) ? v : [v]
 				)

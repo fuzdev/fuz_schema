@@ -36,7 +36,7 @@ const Args = s.object({
 	_: s.with_default_fn(s.array(s.string), () => []),
 	seed: s.optional(Seeds),
 	count: s.with_default(s.pipe(s.number, s.safe_integer, s.min_value(1)), 100_000),
-	focus: s.optional(s.one_of(DIFFERENTIAL_KINDS)),
+	focus: s.optional(s.literals(DIFFERENTIAL_KINDS)),
 	limit: s.with_default(s.pipe(s.number, s.safe_integer, s.min_value(0)), 50),
 	neither: s.with_default(s.boolean, false),
 	'json-schema': s.with_default(s.boolean, false)

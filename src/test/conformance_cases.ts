@@ -73,31 +73,31 @@ const NEGATED: Entries = (l) => ({ a: l.map(l.number, (x) => -x) });
 // a record of numbers whose keys are lowercase letters, of the keys `a` and
 // `b`, and of keys made lowercase
 const KEYED = (l: ConformanceLib): any => l.keyed_record(l.regex(l.string, /^[a-z]+$/), l.number);
-const KEYED_AB = (l: ConformanceLib): any => l.keyed_record(l.one_of(['a', 'b']), l.number);
+const KEYED_AB = (l: ConformanceLib): any => l.keyed_record(l.literals(['a', 'b']), l.number);
 const KEYED_LOWER = (l: ConformanceLib): any => l.keyed_record(l.to_lower_case(l.string), l.number);
 
 // two strict objects told apart by the key `t`, the second with a default to fill
-const VARIANT = (l: ConformanceLib): any =>
-	l.variant('t', [
+const TAGGED_UNION = (l: ConformanceLib): any =>
+	l.tagged_union('t', [
 		l.strict({ t: l.literal('a'), x: l.string }),
 		l.strict({ t: l.literal('b'), d: l.with_default(l.string, 'D') })
 	]);
 
-// an option whose discriminator is no `literal`: a `one_of`, and an `optional` of a `literal`
-const VARIANT_ONE_OF = (l: ConformanceLib): any =>
-	l.variant('t', [
-		l.strict({ t: l.one_of(['a', 'b']), x: l.string }),
+// an option whose discriminator is no `literal`: a `literals`, and an `optional` of a `literal`
+const TAGGED_UNION_LITERALS = (l: ConformanceLib): any =>
+	l.tagged_union('t', [
+		l.strict({ t: l.literals(['a', 'b']), x: l.string }),
 		l.strict({ t: l.literal('c') })
 	]);
-const VARIANT_OPTIONAL = (l: ConformanceLib): any =>
-	l.variant('t', [
+const TAGGED_UNION_OPTIONAL = (l: ConformanceLib): any =>
+	l.tagged_union('t', [
 		l.strict({ t: l.optional(l.literal('a')), x: l.string }),
 		l.strict({ t: l.literal('c') })
 	]);
 
 // the same with `undefined` as the first option's value of `t`
-const VARIANT_UNDEFINED = (l: ConformanceLib): any =>
-	l.variant('t', [l.strict({ t: l.undef, x: l.string }), l.strict({ t: l.literal('b') })]);
+const TAGGED_UNION_UNDEFINED = (l: ConformanceLib): any =>
+	l.tagged_union('t', [l.strict({ t: l.undef, x: l.string }), l.strict({ t: l.literal('b') })]);
 
 // an entry schema as the one key `a`, with the key missing and with it `undefined`
 // a chain of `depth` nodes of `op` above `leaf`, each with one child
@@ -434,10 +434,10 @@ export const CONFORMANCE_CASES: ReadonlyArray<ConformanceCase> = [
 		l.message(l.refine(l.unknown, () => true))
 	),
 	...missing_and_undefined('default(unknown) entry', (l) => l.with_default(l.unknown, 'D')),
-	// a `literal` of `undefined` and a `one_of` with it need their key too, as
+	// a `literal` of `undefined` and a `literals` with it need their key too, as
 	// the entry and where another schema hands them the object
 	...needs_key('literal(undefined) entry', (l) => l.undef),
-	...needs_key('one_of with undefined entry', (l) => l.one_of(['x', undefined])),
+	...needs_key('literals with undefined entry', (l) => l.literals(['x', undefined])),
 	...needs_key('nullable(literal(undefined)) entry', (l) => l.nullable(l.undef)),
 	...needs_key('lazy(literal(undefined)) entry', (l) => l.lazy(() => l.undef)),
 	...needs_key('message(literal(undefined)) entry', (l) => l.message(l.undef)),
@@ -446,17 +446,17 @@ export const CONFORMANCE_CASES: ReadonlyArray<ConformanceCase> = [
 		l.map(l.undef, () => 'T')
 	),
 	...needs_key('union[number, undefined] entry', (l) => l.union([l.number, l.undef])),
-	...needs_key('nullable(one_of with undefined) entry', (l) =>
-		l.nullable(l.one_of(['x', undefined]))
+	...needs_key('nullable(literals with undefined) entry', (l) =>
+		l.nullable(l.literals(['x', undefined]))
 	),
-	...needs_key('lazy(one_of with undefined) entry', (l) =>
-		l.lazy(() => l.one_of(['x', undefined]))
+	...needs_key('lazy(literals with undefined) entry', (l) =>
+		l.lazy(() => l.literals(['x', undefined]))
 	),
-	...needs_key('union[number, one_of with undefined] entry', (l) =>
-		l.union([l.number, l.one_of(['x', undefined])])
+	...needs_key('union[number, literals with undefined] entry', (l) =>
+		l.union([l.number, l.literals(['x', undefined])])
 	),
-	...needs_key('one_of with undefined then a check entry', (l) =>
-		l.refine(l.one_of(['x', undefined]), () => true)
+	...needs_key('literals with undefined then a check entry', (l) =>
+		l.refine(l.literals(['x', undefined]), () => true)
 	),
 	...missing_and_undefined('optional(literal(undefined)) entry', (l) => l.optional(l.undef)),
 	...missing_and_undefined('union[literal(undefined), optional(string)] entry', (l) =>
@@ -1523,27 +1523,31 @@ export const CONFORMANCE_CASES: ReadonlyArray<ConformanceCase> = [
 		input: () => ({ m: { B: 1 } })
 	},
 	{
-		name: 'keyed_record of one_of keys',
+		name: 'keyed_record of literals keys',
 		schema: KEYED_AB,
 		input: () => ({ a: 1, b: 2 })
 	},
 	// none of the keys is needed, as valibot and zod's `partialRecord` have it
-	{ name: 'keyed_record of one_of keys, a key missing', schema: KEYED_AB, input: () => ({ a: 1 }) },
-	{ name: 'keyed_record of one_of keys, empty', schema: KEYED_AB, input: () => ({}) },
 	{
-		name: 'keyed_record of one_of keys, in another order',
+		name: 'keyed_record of literals keys, a key missing',
+		schema: KEYED_AB,
+		input: () => ({ a: 1 })
+	},
+	{ name: 'keyed_record of literals keys, empty', schema: KEYED_AB, input: () => ({}) },
+	{
+		name: 'keyed_record of literals keys, in another order',
 		schema: KEYED_AB,
 		input: () => ({ b: 2, a: 1 })
 	},
 	// zod reports a key outside the set as one unknown key of the object
 	{
-		name: 'keyed_record of one_of keys, a key outside',
+		name: 'keyed_record of literals keys, a key outside',
 		schema: KEYED_AB,
 		input: () => ({ a: 1, c: 3 })
 	},
 	// and one named `constructor`, which valibot leaves out unread
 	{
-		name: 'keyed_record of one_of keys, a key named constructor outside',
+		name: 'keyed_record of literals keys, a key named constructor outside',
 		schema: KEYED_AB,
 		input: () => ({ a: 1, constructor: 2 })
 	},
@@ -1555,8 +1559,8 @@ export const CONFORMANCE_CASES: ReadonlyArray<ConformanceCase> = [
 	// and where the value under such a key is wrong too, which valibot reports
 	// beside the key, and which here is not read
 	{
-		name: 'keyed_record of one_of keys, a key outside, its value wrong',
-		schema: (l) => l.keyed_record(l.one_of(['a', 'b']), l.strict({ x: l.string })),
+		name: 'keyed_record of literals keys, a key outside, its value wrong',
+		schema: (l) => l.keyed_record(l.literals(['a', 'b']), l.strict({ x: l.string })),
 		input: () => ({ a: { x: 'y' }, c: { x: 1 } })
 	},
 	{
@@ -1565,8 +1569,8 @@ export const CONFORMANCE_CASES: ReadonlyArray<ConformanceCase> = [
 		input: () => ({ y: [1] })
 	},
 	{
-		name: 'keyed_record of one_of keys, a value of a default undefined',
-		schema: (l) => l.keyed_record(l.one_of(['a', 'b']), l.with_default(l.number, 0)),
+		name: 'keyed_record of literals keys, a value of a default undefined',
+		schema: (l) => l.keyed_record(l.literals(['a', 'b']), l.with_default(l.number, 0)),
 		input: () => ({ a: undefined })
 	},
 	// the key's output is the output's key, the last of two that give one winning
@@ -1625,10 +1629,10 @@ export const CONFORMANCE_CASES: ReadonlyArray<ConformanceCase> = [
 		schema: (l) =>
 			l.union([
 				l.keyed_record(
-					l.one_of(['k0', 'k1', 'z']),
+					l.literals(['k0', 'k1', 'z']),
 					l.transform(() => null)
 				),
-				l.keyed_record(l.one_of(['k0', '__proto__', 'renamed__proto__']), l.record(l.unknown))
+				l.keyed_record(l.literals(['k0', '__proto__', 'renamed__proto__']), l.record(l.unknown))
 			]),
 		input: () => JSON.parse('{"k0": {}, "__proto__": {}}')
 	},
@@ -1639,7 +1643,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<ConformanceCase> = [
 		name: "union[keyed_record, object of a bare check and a string], own __proto__ key the record's key refuses",
 		schema: (l) =>
 			l.union([
-				l.keyed_record(l.one_of(['k0', 'k1', 'z']), l.string),
+				l.keyed_record(l.literals(['k0', 'k1', 'z']), l.string),
 				l.strip({ a: l.check((x) => typeof x === 'string'), d: l.min_length(l.string, 0) })
 			]),
 		input: () => JSON.parse('{"__proto__": "x"}')
@@ -2410,8 +2414,8 @@ export const CONFORMANCE_CASES: ReadonlyArray<ConformanceCase> = [
 		input: () => -Infinity
 	},
 	{
-		name: 'one_of with Infinity, Infinity',
-		schema: (l) => l.one_of([Infinity, 1]),
+		name: 'literals with Infinity, Infinity',
+		schema: (l) => l.literals([Infinity, 1]),
 		input: () => Infinity
 	},
 	{
@@ -2420,9 +2424,13 @@ export const CONFORMANCE_CASES: ReadonlyArray<ConformanceCase> = [
 		input: () => Object('x')
 	},
 	{ name: 'literal(undefined), null', schema: (l) => l.undef, input: () => null },
-	{ name: 'one_of, a value not among them', schema: (l) => l.one_of(['x', 'y']), input: () => 'z' },
-	{ name: 'one_of with NaN, NaN', schema: (l) => l.one_of([NaN, 1]), input: () => NaN },
-	{ name: 'one_of with 0, -0', schema: (l) => l.one_of([0, 1]), input: () => -0 },
+	{
+		name: 'literals, a value not among them',
+		schema: (l) => l.literals(['x', 'y']),
+		input: () => 'z'
+	},
+	{ name: 'literals with NaN, NaN', schema: (l) => l.literals([NaN, 1]), input: () => NaN },
+	{ name: 'literals with 0, -0', schema: (l) => l.literals([0, 1]), input: () => -0 },
 	{ name: 'unknown, undefined', schema: (l) => l.unknown, input: () => undefined },
 	{ name: 'optional(string), null', schema: (l) => l.optional(l.string), input: () => null },
 	{
@@ -2526,63 +2534,83 @@ export const CONFORMANCE_CASES: ReadonlyArray<ConformanceCase> = [
 		schema: (l) => l.union([l.string, l.strict({ a: l.strict({ b: l.string }) })]),
 		input: () => ({ a: { b: 1 } })
 	},
-	{ name: 'variant, the first option', schema: VARIANT, input: () => ({ t: 'a', x: 'x' }) },
-	{ name: 'variant, the second option, a default', schema: VARIANT, input: () => ({ t: 'b' }) },
-	{ name: 'variant, no option has the value', schema: VARIANT, input: () => ({ t: 'c' }) },
-	{ name: 'variant, key missing', schema: VARIANT, input: () => ({ x: 'x' }) },
 	{
-		name: 'variant, a one_of discriminator',
-		schema: VARIANT_ONE_OF,
+		name: 'tagged_union, the first option',
+		schema: TAGGED_UNION,
 		input: () => ({ t: 'a', x: 'x' })
 	},
 	{
-		name: 'variant, a one_of discriminator, the other option',
-		schema: VARIANT_ONE_OF,
-		input: () => ({ t: 'c' })
-	},
-	{
-		name: 'variant, an optional(literal) discriminator',
-		schema: VARIANT_OPTIONAL,
-		input: () => ({ t: 'a', x: 'x' })
-	},
-	{
-		name: 'variant, an optional(literal) discriminator, key missing',
-		schema: VARIANT_OPTIONAL,
-		input: () => ({ x: 'x' })
-	},
-	{
-		name: 'variant, a literal(undefined) discriminator, key missing',
-		schema: VARIANT_UNDEFINED,
-		input: () => ({ x: 'x' })
-	},
-	{
-		name: 'variant, a literal(undefined) discriminator, key undefined',
-		schema: VARIANT_UNDEFINED,
-		input: () => ({ t: undefined, x: 'x' })
-	},
-	{
-		name: 'variant, a literal(undefined) discriminator, key inherited',
-		schema: VARIANT_UNDEFINED,
-		input: () => inheriting({ t: undefined }, { x: 'x' })
-	},
-	{
-		name: 'variant, a literal(undefined) discriminator, the other option',
-		schema: VARIANT_UNDEFINED,
+		name: 'tagged_union, the second option, a default',
+		schema: TAGGED_UNION,
 		input: () => ({ t: 'b' })
 	},
 	{
-		name: 'variant, a literal(undefined) discriminator, key missing, an entry wrong',
-		schema: VARIANT_UNDEFINED,
+		name: 'tagged_union, no option has the value',
+		schema: TAGGED_UNION,
+		input: () => ({ t: 'c' })
+	},
+	{ name: 'tagged_union, key missing', schema: TAGGED_UNION, input: () => ({ x: 'x' }) },
+	{
+		name: 'tagged_union, a literals discriminator',
+		schema: TAGGED_UNION_LITERALS,
+		input: () => ({ t: 'a', x: 'x' })
+	},
+	{
+		name: 'tagged_union, a literals discriminator, the other option',
+		schema: TAGGED_UNION_LITERALS,
+		input: () => ({ t: 'c' })
+	},
+	{
+		name: 'tagged_union, an optional(literal) discriminator',
+		schema: TAGGED_UNION_OPTIONAL,
+		input: () => ({ t: 'a', x: 'x' })
+	},
+	{
+		name: 'tagged_union, an optional(literal) discriminator, key missing',
+		schema: TAGGED_UNION_OPTIONAL,
+		input: () => ({ x: 'x' })
+	},
+	{
+		name: 'tagged_union, a literal(undefined) discriminator, key missing',
+		schema: TAGGED_UNION_UNDEFINED,
+		input: () => ({ x: 'x' })
+	},
+	{
+		name: 'tagged_union, a literal(undefined) discriminator, key undefined',
+		schema: TAGGED_UNION_UNDEFINED,
+		input: () => ({ t: undefined, x: 'x' })
+	},
+	{
+		name: 'tagged_union, a literal(undefined) discriminator, key inherited',
+		schema: TAGGED_UNION_UNDEFINED,
+		input: () => inheriting({ t: undefined }, { x: 'x' })
+	},
+	{
+		name: 'tagged_union, a literal(undefined) discriminator, the other option',
+		schema: TAGGED_UNION_UNDEFINED,
+		input: () => ({ t: 'b' })
+	},
+	{
+		name: 'tagged_union, a literal(undefined) discriminator, key missing, an entry wrong',
+		schema: TAGGED_UNION_UNDEFINED,
 		input: () => ({ x: 1 })
 	},
-	{ name: 'variant, key inherited', schema: VARIANT, input: () => inheriting({ t: 'b' }) },
-	{ name: 'variant, an entry wrong', schema: VARIANT, input: () => ({ t: 'a', x: 1 }) },
-	{ name: 'variant, unknown key', schema: VARIANT, input: () => ({ t: 'a', x: 'x', z: 1 }) },
-	{ name: 'variant, null', schema: VARIANT, input: () => null },
-	{ name: 'variant, array', schema: VARIANT, input: () => [] },
 	{
-		name: 'variant, array with the key',
-		schema: VARIANT,
+		name: 'tagged_union, key inherited',
+		schema: TAGGED_UNION,
+		input: () => inheriting({ t: 'b' })
+	},
+	{ name: 'tagged_union, an entry wrong', schema: TAGGED_UNION, input: () => ({ t: 'a', x: 1 }) },
+	{
+		name: 'tagged_union, unknown key',
+		schema: TAGGED_UNION,
+		input: () => ({ t: 'a', x: 'x', z: 1 })
+	},
+	{ name: 'tagged_union, null', schema: TAGGED_UNION, input: () => null },
+	{ name: 'tagged_union, array', schema: TAGGED_UNION, input: () => [] },
+	{
+		name: 'tagged_union, array with the key',
+		schema: TAGGED_UNION,
 		input: () => Object.assign([], { t: 'b' })
 	},
 	{

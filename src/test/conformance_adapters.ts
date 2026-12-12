@@ -56,7 +56,7 @@ export interface ConformanceLib {
 	/** The schema of `undefined` alone. */
 	undef: any;
 	literal: (value: any) => any;
-	one_of: (values: Array<any>) => any;
+	literals: (values: Array<any>) => any;
 	optional: (schema: any) => any;
 	nullable: (schema: any) => any;
 	with_default: (schema: any, value: any) => any;
@@ -67,7 +67,7 @@ export interface ConformanceLib {
 	/** A `union` that keeps what it gives each object or array it is probed with: the others' `union`. */
 	memo_union: (options: Array<any>) => any;
 	/** The object in `options` whose `key` is a literal of the input's value there. */
-	variant: (key: string, options: Array<any>) => any;
+	tagged_union: (key: string, options: Array<any>) => any;
 	/** `schema`, then a check of its output. */
 	refine: (schema: any, fn: (value: any) => boolean) => any;
 	/** `schema`, then its output replaced. */
@@ -132,7 +132,7 @@ export const CONFORMANCE_LIBS: Record<ConformanceLibName, ConformanceLib> = {
 		unknown: z.unknown(),
 		undef: z.undefined(),
 		literal: (value) => z.literal(value),
-		one_of: (values) => z.literal(values),
+		literals: (values) => z.literal(values),
 		optional: (schema) => schema.optional(),
 		nullable: (schema) => schema.nullable(),
 		with_default: (schema, value) => schema.default(value),
@@ -140,7 +140,7 @@ export const CONFORMANCE_LIBS: Record<ConformanceLibName, ConformanceLib> = {
 		lazy: (get) => z.lazy(get),
 		union: (options) => z.union(options),
 		memo_union: (options) => z.union(options),
-		variant: (key, options) => z.discriminatedUnion(key, options as any),
+		tagged_union: (key, options) => z.discriminatedUnion(key, options as any),
 		refine: (schema, fn) => schema.refine(fn),
 		map: (schema, fn) => schema.transform(fn),
 		check: (fn) => z.custom(fn),
@@ -191,7 +191,7 @@ export const CONFORMANCE_LIBS: Record<ConformanceLibName, ConformanceLib> = {
 		undef: v.undefined(),
 		literal: (value) => v.literal(value),
 		// typed for strings, numbers and bigints, and compares any value
-		one_of: (values) => v.picklist(values),
+		literals: (values) => v.picklist(values),
 		optional: (schema) => v.optional(schema),
 		nullable: (schema) => v.nullable(schema),
 		with_default: (schema, value) => v.optional(schema, value),
@@ -199,7 +199,7 @@ export const CONFORMANCE_LIBS: Record<ConformanceLibName, ConformanceLib> = {
 		lazy: (get) => v.lazy(get),
 		union: (options) => v.union(options),
 		memo_union: (options) => v.union(options),
-		variant: (key, options) => v.variant(key, options),
+		tagged_union: (key, options) => v.variant(key, options),
 		refine: (schema, fn) => v.pipe(schema, v.check(fn)),
 		map: (schema, fn) => v.pipe(schema, v.transform(fn)),
 		check: (fn) => v.custom(fn),
@@ -254,7 +254,7 @@ export const CONFORMANCE_LIBS: Record<ConformanceLibName, ConformanceLib> = {
 		unknown: s.unknown,
 		undef: s.literal(undefined),
 		literal: (value) => s.literal(value),
-		one_of: (values) => s.one_of(values),
+		literals: (values) => s.literals(values),
 		optional: (schema) => s.optional(schema),
 		nullable: (schema) => s.nullable(schema),
 		with_default: (schema, value) => s.with_default(schema, value),
@@ -262,7 +262,7 @@ export const CONFORMANCE_LIBS: Record<ConformanceLibName, ConformanceLib> = {
 		lazy: (get) => s.lazy(get),
 		union: (options) => s.union(options),
 		memo_union: (options) => s.memo_union(options),
-		variant: (key, options) => s.variant(key, options),
+		tagged_union: (key, options) => s.tagged_union(key, options),
 		refine: (schema, fn) => s.pipe(schema, s.check(fn)),
 		map: (schema, fn) => s.pipe(schema, s.transform(fn)),
 		check: (fn) => s.check(fn),

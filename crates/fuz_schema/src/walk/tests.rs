@@ -175,8 +175,8 @@ fn literals_match_by_strict_equality() {
         &["0.30000000000000004"],
         &["0.3", "0.30000000000000001"],
     );
-    let one_of = build(|b| {
-        b.one_of([
+    let literals = build(|b| {
+        b.literals([
             SchemaLiteral::from("a"),
             SchemaLiteral::from(1),
             SchemaLiteral::Null,
@@ -184,11 +184,11 @@ fn literals_match_by_strict_equality() {
         ])
     });
     check_exact(
-        &one_of,
+        &literals,
         &[r#""a""#, "1", "1.0", "null", "false"],
         &[r#""b""#, "2", "true", "[]", "{}"],
     );
-    check_types(&build(|b| b.one_of::<SchemaLiteral>([])), &[]);
+    check_types(&build(|b| b.literals::<SchemaLiteral>([])), &[]);
 }
 
 #[test]
@@ -474,7 +474,7 @@ fn union_matches_any_option_and_reports_once() {
 }
 
 #[test]
-fn variant_dispatches_on_the_discriminator() {
+fn tagged_union_dispatches_on_the_discriminator() {
     let schema = build(|b| {
         let circle = b.literal("circle");
         let square = b.literal("square");
@@ -485,7 +485,7 @@ fn variant_dispatches_on_the_discriminator() {
         let s = b.loose_object([("kind", square), ("side", number)]);
         let n = b.strip_object([("kind", one)]);
         let z = b.object([("kind", null)]);
-        b.variant("kind", [a, s, n, z])
+        b.tagged_union("kind", [a, s, n, z])
     });
     check_exact(
         &schema,
@@ -515,9 +515,9 @@ fn variant_dispatches_on_the_discriminator() {
     );
     assert_eq!(
         failures(&schema, "{}"),
-        ["kind: variant received Undefined"]
+        ["kind: tagged_union received Undefined"]
     );
-    assert_eq!(failures(&schema, "[]"), [": variant received Array"]);
+    assert_eq!(failures(&schema, "[]"), [": tagged_union received Array"]);
     assert_eq!(
         failures(&schema, r#"{"kind":"circle","x":1}"#),
         [
@@ -1017,7 +1017,7 @@ fn a_union_names_its_options_as_received_names_values() {
         }),
         ["number | string | boolean | null"]
     );
-    // a `literal` or a `one_of` is each of its values, deduplicated by text
+    // a `literal` or a `literals` is each of its values, deduplicated by text
     // with a `nullable`'s `null` and each other
     assert_eq!(
         expects_union(|b| {
@@ -1026,7 +1026,7 @@ fn a_union_names_its_options_as_received_names_values() {
             let null = b.literal(SchemaLiteral::Null);
             let a = b.literal("a");
             let zero = b.literal(0.0);
-            let values = b.one_of([
+            let values = b.literals([
                 SchemaLiteral::from("a"),
                 SchemaLiteral::from("null"),
                 SchemaLiteral::from(-0.0),
@@ -1049,8 +1049,8 @@ fn a_union_names_its_options_as_received_names_values() {
                 let items = b.array(number);
                 let tag = b.literal("t");
                 let tagged = b.object([("k", tag)]);
-                let variant = b.variant("k", [tagged]);
-                b.union([strict, loose, strip, record, items, variant])
+                let tagged_union = b.tagged_union("k", [tagged]);
+                b.union([strict, loose, strip, record, items, tagged_union])
             }),
             "true"
         ),
@@ -1059,7 +1059,7 @@ fn a_union_names_its_options_as_received_names_values() {
     // a union with nothing to name expects nothing
     assert_eq!(
         expects_union(|b| {
-            let none = b.one_of::<SchemaLiteral>([]);
+            let none = b.literals::<SchemaLiteral>([]);
             let empty = b.union([]);
             b.union([none, empty])
         }),
@@ -1086,8 +1086,8 @@ fn literals_are_written_as_javascript_writes_them() {
         expects(&build(|b| b.literal(SchemaLiteral::Null)), "1"),
         ["null"]
     );
-    let one_of = build(|b| {
-        b.one_of([
+    let literals = build(|b| {
+        b.literals([
             SchemaLiteral::from("a"),
             SchemaLiteral::from(1),
             SchemaLiteral::Null,
@@ -1097,12 +1097,12 @@ fn literals_are_written_as_javascript_writes_them() {
         ])
     });
     assert_eq!(
-        expects(&one_of, "[]"),
+        expects(&literals, "[]"),
         [r#""a" | 1 | null | false | "null" | -1.5"#]
     );
-    assert_eq!(failures(&one_of, "[]"), [": one_of received Array"]);
+    assert_eq!(failures(&literals, "[]"), [": literals received Array"]);
     assert_eq!(
-        expects(&build(|b| b.one_of::<SchemaLiteral>([])), "1"),
+        expects(&build(|b| b.literals::<SchemaLiteral>([])), "1"),
         [""]
     );
 }
@@ -1164,7 +1164,7 @@ fn a_union_expects_the_kinds_of_its_options() {
 }
 
 #[test]
-fn a_variant_expects_an_object_then_the_values_of_its_options() {
+fn a_tagged_union_expects_an_object_then_the_values_of_its_options() {
     let schema = build(|b| {
         let a = b.literal("a");
         let zero = b.literal(0.0);
@@ -1178,7 +1178,7 @@ fn a_variant_expects_an_object_then_the_values_of_its_options() {
         let fourth = b.object([("k", negative_zero)]);
         let fifth = b.object([("k", null)]);
         let sixth = b.object([("k", yes)]);
-        b.variant("k", [first, second, third, fourth, fifth, sixth])
+        b.tagged_union("k", [first, second, third, fourth, fifth, sixth])
     });
     assert_eq!(expects(&schema, "[]"), ["object"]);
     assert_eq!(expects(&schema, "null"), ["object"]);
@@ -1188,16 +1188,16 @@ fn a_variant_expects_an_object_then_the_values_of_its_options() {
     assert_eq!(expects(&schema, r#"{"k":[]}"#), [values]);
     assert_eq!(
         failures(&schema, r#"{"k":{}}"#),
-        ["k: variant received Object"]
+        ["k: tagged_union received Object"]
     );
-    assert_eq!(failures(&schema, "[]"), [": variant received Array"]);
+    assert_eq!(failures(&schema, "[]"), [": tagged_union received Array"]);
     // the option a value given twice selects is the later one
     assert_eq!(expects(&schema, r#"{"k":"a","n":"x"}"#), [""; 0]);
     assert_eq!(
         failures(&schema, r#"{"k":0,"n":1}"#),
         ["n: unknown_key received Number"]
     );
-    assert_eq!(expects(&build(|b| b.variant("k", [])), "{}"), [""]);
+    assert_eq!(expects(&build(|b| b.tagged_union("k", [])), "{}"), [""]);
 }
 
 #[test]
@@ -1338,12 +1338,12 @@ fn a_schema_built_out_of_key_order_reports_in_javascript_order() {
         }
         assert_eq!(failures(&schema, r#"{"z":1,"3":1}"#), expected, "{kind}");
     }
-    // and the entries of the option a `variant` selects
+    // and the entries of the option a `tagged_union` selects
     let schema = build(|b| {
         let number = b.number();
         let x = b.literal("x");
         let option = b.object([("b", number), ("10", number), ("k", x), ("2", number)]);
-        b.variant("k", [option])
+        b.tagged_union("k", [option])
     });
     assert_eq!(
         failures(&schema, r#"{"k":"x","z":1,"3":1}"#),

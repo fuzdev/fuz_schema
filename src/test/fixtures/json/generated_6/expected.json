@@ -52,7 +52,7 @@
 							"def": "é"
 						},
 						"b": {
-							"kind": "variant",
+							"kind": "tagged_union",
 							"def": {
 								"key": "type",
 								"options": [
@@ -131,7 +131,7 @@
 					"formatted": "b.\"k\\\"q\": expected \"é\", received boolean"
 				},
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "object",
 					"received": "null",
 					"path": [
@@ -209,7 +209,7 @@
 					"formatted": "b.\"k\\\"q\": expected \"é\", received undefined"
 				},
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "object",
 					"received": "undefined",
 					"path": [
@@ -265,7 +265,7 @@
 					"formatted": "\"a b\": expected string, received null"
 				},
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "true | \"b\"",
 					"received": "undefined",
 					"path": [
@@ -328,7 +328,7 @@
 					"formatted": "b.\"a b\": expected array | lazy, received null"
 				},
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "object",
 					"received": "number",
 					"path": [
@@ -631,7 +631,7 @@
 					"formatted": "b.\"a b\": expected array | lazy, received null"
 				},
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "true | \"b\"",
 					"received": "object",
 					"path": [
@@ -729,7 +729,7 @@
 					"formatted": "b.\"k\\\"q\": expected \"é\", received array"
 				},
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "true | \"b\"",
 					"received": "undefined",
 					"path": [
@@ -792,7 +792,7 @@
 					"formatted": "b.\"k\\\"q\": expected \"é\", received array"
 				},
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "object",
 					"received": "number",
 					"path": [

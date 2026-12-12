@@ -26,6 +26,8 @@
 
 import type * as schema_lib from '#lib/schema.ts';
 
+import { to_current_lib } from '../renamed_exports.ts';
+
 type SchemaLib = typeof schema_lib;
 
 /** The schemas `create_bench_results` returns, typed loosely: they are run, not inferred from. */
@@ -73,7 +75,8 @@ export type BenchResultsSchemas = Record<
 	schema_lib.AnySchema
 >;
 
-export const create_bench_results = (s: SchemaLib): BenchResultsSchemas => {
+export const create_bench_results = (lib: SchemaLib): BenchResultsSchemas => {
+	const s = to_current_lib(lib);
 	const Id = s.pipe(s.string, s.min_length(1));
 
 	const Sha256 = s.pipe(s.string, s.regex(/^[0-9a-f]{64}$/));
@@ -135,11 +138,11 @@ export const create_bench_results = (s: SchemaLib): BenchResultsSchemas => {
 		stable: s.boolean
 	});
 
-	const BenchOutputKind = s.one_of(['classes', 'inline_styles']);
+	const BenchOutputKind = s.literals(['classes', 'inline_styles']);
 
-	const BenchColorScheme = s.one_of(['light', 'dark']);
+	const BenchColorScheme = s.literals(['light', 'dark']);
 
-	const BenchEngineKind = s.one_of(['scanner', 'grammar_vm', 'regex', 'textmate']);
+	const BenchEngineKind = s.literals(['scanner', 'grammar_vm', 'regex', 'textmate']);
 
 	const BenchLibrary = s.object({
 		id: LibraryId,
@@ -183,15 +186,15 @@ export const create_bench_results = (s: SchemaLib): BenchResultsSchemas => {
 		max: s.pipe(s.number, s.min_value(0))
 	});
 
-	const BenchSize = s.one_of(['micro', 'small', 'medium', 'large']);
+	const BenchSize = s.literals(['micro', 'small', 'medium', 'large']);
 
-	const BenchMode = s.one_of(['tokenize', 'html']);
+	const BenchMode = s.literals(['tokenize', 'html']);
 
-	const BenchSource = s.one_of(['neutral', 'shiki', 'home', 'harness', 'stress']);
+	const BenchSource = s.literals(['neutral', 'shiki', 'home', 'harness', 'stress']);
 
-	const BenchRunKind = s.one_of(['full', 'smoke', 'calibrate']);
+	const BenchRunKind = s.literals(['full', 'smoke', 'calibrate']);
 
-	const BenchRunMetric = s.one_of(['throughput', 'startup']);
+	const BenchRunMetric = s.literals(['throughput', 'startup']);
 
 	const BenchRunFilters = s.object({
 		libraries: s.nullable(s.pipe(s.array(LibraryId), s.min_length(1))),
@@ -264,7 +267,7 @@ export const create_bench_results = (s: SchemaLib): BenchResultsSchemas => {
 
 	const BenchBundler = s.union([BenchBundlerRolldown, BenchBundlerRollup]);
 
-	const BenchStartupScenario = s.one_of(['bare', 'core', 'lang', 'set', 'first_highlight']);
+	const BenchStartupScenario = s.literals(['bare', 'core', 'lang', 'set', 'first_highlight']);
 
 	const startup_key_shape = {
 		scenario: BenchStartupScenario,
@@ -336,7 +339,7 @@ export const create_bench_results = (s: SchemaLib): BenchResultsSchemas => {
 		footnote: s.nullable(s.pipe(s.string, s.min_length(1)))
 	});
 
-	const BenchMetric = s.one_of(['throughput']);
+	const BenchMetric = s.literals(['throughput']);
 
 	const BenchProvenance = s.object({
 		repo: s.pipe(s.string, s.regex(/^https:\/\/[^\s/?#@]+(\/[^\s/?#@]+)+$/)),

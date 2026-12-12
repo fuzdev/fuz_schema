@@ -110,7 +110,7 @@
 		},
 		{
 			"name": "ill_formed_value",
-			"document": "{\"schema\":{\"kind\":\"one_of\",\"def\":[\"a\",\"\\udc00\"]}}",
+			"document": "{\"schema\":{\"kind\":\"literals\",\"def\":[\"a\",\"\\udc00\"]}}",
 			"refused": "json_lone_surrogate"
 		},
 		{
@@ -149,29 +149,29 @@
 			"refused": "prototype_key"
 		},
 		{
-			"name": "prototype_key_of_a_variant_with_no_options",
-			"document": "{\"schema\":{\"kind\":\"variant\",\"def\":{\"key\":\"toString\",\"options\":[]}}}",
+			"name": "prototype_key_of_a_tagged_union_with_no_options",
+			"document": "{\"schema\":{\"kind\":\"tagged_union\",\"def\":{\"key\":\"toString\",\"options\":[]}}}",
 			"refused": "prototype_key"
 		},
 		{
-			"name": "ill_formed_variant_key",
-			"document": "{\"schema\":{\"kind\":\"variant\",\"def\":{\"key\":\"\\ud800\",\"options\":[]}}}",
+			"name": "ill_formed_tagged_union_key",
+			"document": "{\"schema\":{\"kind\":\"tagged_union\",\"def\":{\"key\":\"\\ud800\",\"options\":[]}}}",
 			"refused": "json_lone_surrogate"
 		},
 		{
-			"name": "variant_option_not_an_object",
-			"document": "{\"schema\":{\"kind\":\"variant\",\"def\":{\"key\":\"k\",\"options\":[{\"kind\":\"string\"}]}}}",
-			"refused": "variant_option"
+			"name": "tagged_union_option_not_an_object",
+			"document": "{\"schema\":{\"kind\":\"tagged_union\",\"def\":{\"key\":\"k\",\"options\":[{\"kind\":\"string\"}]}}}",
+			"refused": "tagged_union_option"
 		},
 		{
-			"name": "variant_option_with_no_literal",
-			"document": "{\"schema\":{\"kind\":\"variant\",\"def\":{\"key\":\"k\",\"options\":[{\"kind\":\"object\",\"def\":{\"k\":{\"kind\":\"string\"}}}]}}}",
-			"refused": "variant_discriminator"
+			"name": "tagged_union_option_with_no_literal",
+			"document": "{\"schema\":{\"kind\":\"tagged_union\",\"def\":{\"key\":\"k\",\"options\":[{\"kind\":\"object\",\"def\":{\"k\":{\"kind\":\"string\"}}}]}}}",
+			"refused": "tagged_union_discriminator"
 		},
 		{
-			"name": "variant_option_with_no_key",
-			"document": "{\"schema\":{\"kind\":\"variant\",\"def\":{\"key\":\"k\",\"options\":[{\"kind\":\"object\",\"def\":{\"a\":{\"kind\":\"literal\",\"def\":\"a\"}}}]}}}",
-			"refused": "variant_discriminator"
+			"name": "tagged_union_option_with_no_key",
+			"document": "{\"schema\":{\"kind\":\"tagged_union\",\"def\":{\"key\":\"k\",\"options\":[{\"kind\":\"object\",\"def\":{\"a\":{\"kind\":\"literal\",\"def\":\"a\"}}}]}}}",
+			"refused": "tagged_union_discriminator"
 		},
 		{
 			"name": "empty_pipe",

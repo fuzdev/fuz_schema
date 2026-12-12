@@ -75,8 +75,8 @@ dev server.
   schema to a function of straight-line code that gives what `is` and
   `parse` give, and `to_guard_source`, which writes the guard as the text of
   a module, separate so the core never carries it
-- `src/lib/introspect.ts` - `unwrap_schema`, `get_schema_meta`,
-  `find_schema_meta`, `get_schema_entries`, `get_schema_fields`,
+- `src/lib/introspect.ts` - `unwrap_schema`, `resolve_schema_meta`,
+  `collect_schema_meta`, `get_schema_entries`, `get_schema_fields`,
   `format_schema_type`, reading a schema as data, separate so the core never
   carries it
 - `src/test/schema.test.ts`, `standard_schema.test.ts`, `meta.test.ts` -
@@ -234,6 +234,9 @@ dev server.
     `grade_child.ts`, `grade_arm.ts`, `grade_job.ts`, `program.ts` - the case
     matrix and the A/B grader, see `docs/grading.md`: its prices, its reading,
     its plan, its A/A, its processes, and the program of its `apart` regime
+  - `renamed_exports.ts` - the library by its names now, which what builds
+    schemas for both versions of a grade goes through, so a baseline from
+    before a rename can still be graded
   - `docinfo/`, `repos_status/`, `package_json/`, `bench_results/`,
     `fuz_app/` - the harvested sets, snapshots not kept in step
   - `results_schema.ts`, `results_plan.ts`, `results_run.ts`,

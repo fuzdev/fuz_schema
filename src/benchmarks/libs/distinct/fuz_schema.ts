@@ -35,7 +35,7 @@ export const distinct_schema_object_copy = (i: number): s.AnySchema =>
 		id: s.number,
 		name: s.string,
 		email: s.pipe(s.string, s.to_lower_case),
-		role: s.with_default(s.one_of(['member', 'admin']), 'member')
+		role: s.with_default(s.literals(['member', 'admin']), 'member')
 	});
 
 export const distinct_schema_strict_nested = (i: number): s.AnySchema =>
@@ -72,7 +72,7 @@ export const distinct_schema_list = (i: number): s.AnySchema =>
 	);
 
 export const distinct_schema_type_json = (i: number): s.AnySchema => {
-	const TypeJson: s.Schema = s.variant('kind', [
+	const TypeJson: s.Schema = s.tagged_union('kind', [
 		s.object({ kind: s.literal('intrinsic'), text: s.string }),
 		s.object({
 			[`v${i}`]: s.optional(s.string),
@@ -138,7 +138,7 @@ export const distinct_schema_app = (i: number): Record<string, s.AnySchema> => {
 			[`v${i}`]: s.optional(s.string),
 			name: s.pipe(s.string, s.min_length(1), s.max_length(100)),
 			email: s.pipe(s.string, s.regex(/^[^@\s]+@[^@\s]+$/)),
-			role: s.one_of(['member', 'admin', 'owner']),
+			role: s.literals(['member', 'admin', 'owner']),
 			created_at: s.string,
 			avatar_url: s.optional(s.string)
 		}),
@@ -177,12 +177,12 @@ export const distinct_schema_app = (i: number): Record<string, s.AnySchema> => {
 		}),
 		settings: s.object({
 			[`v${i}`]: s.optional(s.string),
-			theme: s.one_of(['light', 'dark', 'system']),
+			theme: s.literals(['light', 'dark', 'system']),
 			language: s.string,
 			notifications: s.object({
 				email: s.boolean,
 				push: s.boolean,
-				digest: s.one_of(['daily', 'weekly', 'never'])
+				digest: s.literals(['daily', 'weekly', 'never'])
 			}),
 			timezone: s.optional(s.string)
 		}),
@@ -199,7 +199,7 @@ export const distinct_schema_app = (i: number): Record<string, s.AnySchema> => {
 			id: s.string,
 			name: s.string,
 			price: money,
-			currency: s.one_of(['usd', 'eur', 'gbp']),
+			currency: s.literals(['usd', 'eur', 'gbp']),
 			stock: count,
 			categories: s.array(s.string)
 		}),
@@ -208,10 +208,10 @@ export const distinct_schema_app = (i: number): Record<string, s.AnySchema> => {
 			id: s.string,
 			user_id: id,
 			items: s.array(s.object({ product_id: s.string, quantity: id, unit_price: money })),
-			status: s.one_of(['pending', 'paid', 'shipped', 'cancelled']),
+			status: s.literals(['pending', 'paid', 'shipped', 'cancelled']),
 			total: money
 		}),
-		event: s.variant('type', [
+		event: s.tagged_union('type', [
 			s.object({
 				[`v${i}`]: s.optional(s.string),
 				type: s.literal('login'),

@@ -2,7 +2,7 @@ import * as s from '#lib/schema.ts';
 import type { JsonFixture } from '../json_test_helpers.ts';
 
 export const fixture: JsonFixture = {
-	schema: s.variant('kind', [
+	schema: s.tagged_union('kind', [
 		s.object({ kind: s.literal('circle'), r: s.number }),
 		s.loose_object({ side: s.number, kind: s.literal('square') }),
 		s.strip_object({ kind: s.literal(1), n: s.optional(s.number) }),

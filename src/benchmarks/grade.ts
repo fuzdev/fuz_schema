@@ -183,7 +183,7 @@ const Args = s.object({
 		),
 		{ description: 'milliseconds one timing slice of one instance lasts' }
 	),
-	class: meta(s.with_default(s.one_of(CHANGE_CLASSES), 'speed'), {
+	class: meta(s.with_default(s.literals(CHANGE_CLASSES), 'speed'), {
 		description:
 			'what the change is for, which sets the price of its bytes: speed, correctness ' +
 			'for a fix of correctness or conformance, or security for a fix of over-acceptance, ' +

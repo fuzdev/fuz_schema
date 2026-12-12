@@ -72,9 +72,9 @@ export const SHAPE_SAMPLES: Record<
 		{ schema: s.literal('a'), valid: ['a'], invalid: ['b'] },
 		{ schema: s.literal(undefined), valid: [undefined], invalid: [1] }
 	],
-	one_of: () => [
-		{ schema: s.one_of(['a', 1]), valid: ['a', 1], invalid: ['b'] },
-		{ schema: s.one_of(['a', undefined]), valid: ['a', undefined], invalid: ['b'] }
+	literals: () => [
+		{ schema: s.literals(['a', 1]), valid: ['a', 1], invalid: ['b'] },
+		{ schema: s.literals(['a', undefined]), valid: ['a', undefined], invalid: ['b'] }
 	],
 	optional: () => [
 		{ schema: s.optional(s.string), valid: ['a', undefined], invalid: [1] },
@@ -205,9 +205,9 @@ export const SHAPE_SAMPLES: Record<
 			invalid: [true]
 		}
 	],
-	variant: () => [
+	tagged_union: () => [
 		{
-			schema: s.variant('k', [
+			schema: s.tagged_union('k', [
 				s.object({ k: s.literal('a'), v: s.string }),
 				s.loose_object({ k: s.literal('b') }),
 				s.strip_object({ k: s.literal('c'), v: s.with_default(s.number, 1) })

@@ -2,29 +2,29 @@
 	"scenarios": {
 		"string": 354,
 		"object_flat": 841,
-		"object_copy": 1184,
+		"object_copy": 1186,
 		"strict_nested": 921,
 		"pipe": 1161,
-		"union": 951,
+		"union": 953,
 		"list": 972,
-		"type_json": 1710,
-		"app": 2221
+		"type_json": 1711,
+		"app": 2223
 	},
-	"all": 3068,
+	"all": 3066,
 	"valibot_all": 3562,
 	"vs_valibot": {
 		"string": 0.4658,
 		"object_flat": 0.6469,
-		"object_copy": 0.7688,
+		"object_copy": 0.7701,
 		"strict_nested": 0.6732,
 		"pipe": 0.7357,
-		"union": 0.7488,
+		"union": 0.7504,
 		"list": 0.6626,
-		"type_json": 0.7116,
-		"app": 0.7701
+		"type_json": 0.712,
+		"app": 0.7708
 	},
 	"parse": 168,
-	"library": 4553,
+	"library": 4551,
 	"exports": {
 		"SchemaError": {
 			"last_in": 7,
@@ -47,7 +47,7 @@
 			"alone": 44
 		},
 		"check": {
-			"last_in": 20,
+			"last_in": 21,
 			"alone": 216
 		},
 		"check_at": {
@@ -87,7 +87,7 @@
 			"alone": 67
 		},
 		"is_schema": {
-			"last_in": 41,
+			"last_in": 42,
 			"alone": 62
 		},
 		"iso_datetime": {
@@ -103,11 +103,15 @@
 			"alone": 104
 		},
 		"literal": {
-			"last_in": 61,
+			"last_in": 59,
 			"alone": 327
 		},
+		"literals": {
+			"last_in": 84,
+			"alone": 352
+		},
 		"loose_object": {
-			"last_in": 166,
+			"last_in": 165,
 			"alone": 481
 		},
 		"max_length": {
@@ -115,15 +119,15 @@
 			"alone": 231
 		},
 		"max_value": {
-			"last_in": 19,
+			"last_in": 18,
 			"alone": 225
 		},
 		"memo_union": {
 			"last_in": 141,
-			"alone": 747
+			"alone": 746
 		},
 		"message": {
-			"last_in": 147,
+			"last_in": 146,
 			"alone": 264
 		},
 		"min_length": {
@@ -135,7 +139,7 @@
 			"alone": 224
 		},
 		"nullable": {
-			"last_in": 29,
+			"last_in": 30,
 			"alone": 115
 		},
 		"number": {
@@ -143,19 +147,15 @@
 			"alone": 173
 		},
 		"object": {
-			"last_in": 92,
+			"last_in": 91,
 			"alone": 534
 		},
 		"object_with_rest": {
 			"last_in": 205,
 			"alone": 642
 		},
-		"one_of": {
-			"last_in": 86,
-			"alone": 350
-		},
 		"optional": {
-			"last_in": 20,
+			"last_in": 21,
 			"alone": 84
 		},
 		"parse_or_throw": {
@@ -167,7 +167,7 @@
 			"alone": 214
 		},
 		"record": {
-			"last_in": 102,
+			"last_in": 103,
 			"alone": 414
 		},
 		"regex": {
@@ -186,8 +186,12 @@
 			"last_in": 100,
 			"alone": 525
 		},
+		"tagged_union": {
+			"last_in": 89,
+			"alone": 442
+		},
 		"to_integer": {
-			"last_in": 187,
+			"last_in": 186,
 			"alone": 394
 		},
 		"to_lower_case": {
@@ -195,12 +199,12 @@
 			"alone": 46
 		},
 		"transform": {
-			"last_in": 22,
+			"last_in": 23,
 			"alone": 68
 		},
 		"union": {
 			"last_in": 5,
-			"alone": 545
+			"alone": 546
 		},
 		"unknown": {
 			"last_in": 17,
@@ -209,10 +213,6 @@
 		"uuid": {
 			"last_in": 164,
 			"alone": 324
-		},
-		"variant": {
-			"last_in": 89,
-			"alone": 436
 		},
 		"void": {
 			"last_in": 32,
@@ -230,9 +230,9 @@
 	"modules": {
 		"meta.ts": 50,
 		"standard_schema.ts": 86,
-		"schema_json.ts": 2268,
+		"schema_json.ts": 2270,
 		"json_schema.ts": 4839,
-		"introspect.ts": 913,
-		"compile.ts": 6194
+		"introspect.ts": 918,
+		"compile.ts": 6195
 	}
 }

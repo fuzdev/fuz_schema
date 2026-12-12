@@ -174,7 +174,7 @@ export const schema_app = () => {
 	const count = Type.Integer({ minimum: 0 });
 	const money = Type.Number({ minimum: 0 });
 	const nullable_string = Type.Union([Type.String(), Type.Null()]);
-	const one_of = (values: Array<string>): TSchema =>
+	const literals = (values: Array<string>): TSchema =>
 		Type.Union(values.map((value) => Type.Literal(value)));
 	return {
 		user: Type.Object(
@@ -182,7 +182,7 @@ export const schema_app = () => {
 				id,
 				name: Type.String({ minLength: 1, maxLength: 100 }),
 				email: Type.String({ pattern: '^[^@\\s]+@[^@\\s]+$' }),
-				role: one_of(['member', 'admin', 'owner']),
+				role: literals(['member', 'admin', 'owner']),
 				created_at: Type.String(),
 				avatar_url: Type.Optional(Type.String())
 			},
@@ -238,13 +238,13 @@ export const schema_app = () => {
 		),
 		settings: Type.Object(
 			{
-				theme: one_of(['light', 'dark', 'system']),
+				theme: literals(['light', 'dark', 'system']),
 				language: Type.String(),
 				notifications: Type.Object(
 					{
 						email: Type.Boolean(),
 						push: Type.Boolean(),
-						digest: one_of(['daily', 'weekly', 'never'])
+						digest: literals(['daily', 'weekly', 'never'])
 					},
 					STRICT
 				),
@@ -267,7 +267,7 @@ export const schema_app = () => {
 				id: Type.String(),
 				name: Type.String(),
 				price: money,
-				currency: one_of(['usd', 'eur', 'gbp']),
+				currency: literals(['usd', 'eur', 'gbp']),
 				stock: count,
 				categories: Type.Array(Type.String())
 			},
@@ -280,7 +280,7 @@ export const schema_app = () => {
 				items: Type.Array(
 					Type.Object({ product_id: Type.String(), quantity: id, unit_price: money }, STRICT)
 				),
-				status: one_of(['pending', 'paid', 'shipped', 'cancelled']),
+				status: literals(['pending', 'paid', 'shipped', 'cancelled']),
 				total: money
 			},
 			STRICT

@@ -1,12 +1,12 @@
 import * as s from '#lib/schema.ts';
 import type { JsonFixture } from '../json_test_helpers.ts';
 
-const shape = s.variant('t', [
+const shape = s.tagged_union('t', [
 	s.object({ t: s.literal('a'), n: s.number }),
 	s.loose_object({ t: s.literal('b') })
 ]);
 
-// a variant as the one option of a union an object could match, which is
+// a tagged union as the one option of a union an object could match, which is
 // matched as the object is read
 export const fixture: JsonFixture = {
 	schema: s.union([s.string, shape]),

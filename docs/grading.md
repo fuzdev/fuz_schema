@@ -600,7 +600,7 @@ in processes of its own, by `heap.ts` (see
 - **per export**: what each further schema of one export alone holds, a
   schema of the export's entry in `src/benchmarks/program.ts`, an action
   inside a `pipe`. The scenarios are built of a few kinds, and a change to
-  any other is read here and nowhere else: a `one_of` holds a set of its
+  any other is read here and nowhere else: a `literals` holds a set of its
   values, and no scenario has one.
 
 The figure per further schema is priced, and a total is reported. A total is

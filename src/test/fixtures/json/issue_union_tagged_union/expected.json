@@ -14,7 +14,7 @@
 									"def": 1
 								},
 								{
-									"kind": "one_of",
+									"kind": "literals",
 									"def": [
 										"a",
 										2
@@ -78,7 +78,7 @@
 									}
 								},
 								{
-									"kind": "variant",
+									"kind": "tagged_union",
 									"def": {
 										"key": "k",
 										"options": [
@@ -240,7 +240,7 @@
 					"kind": "optional",
 					"def": {
 						"schema": {
-							"kind": "variant",
+							"kind": "tagged_union",
 							"def": {
 								"key": "type",
 								"options": [
@@ -296,7 +296,7 @@
 												"kind": "optional",
 												"def": {
 													"schema": {
-														"kind": "variant",
+														"kind": "tagged_union",
 														"def": {
 															"key": "t",
 															"options": [
@@ -379,7 +379,7 @@
 							"def": {
 								"kind": "array",
 								"def": {
-									"kind": "variant",
+									"kind": "tagged_union",
 									"def": {
 										"key": "type",
 										"options": [
@@ -435,7 +435,7 @@
 														"kind": "optional",
 														"def": {
 															"schema": {
-																"kind": "variant",
+																"kind": "tagged_union",
 																"def": {
 																	"key": "t",
 																	"options": [
@@ -516,7 +516,7 @@
 					"kind": "optional",
 					"def": {
 						"schema": {
-							"kind": "variant",
+							"kind": "tagged_union",
 							"def": {
 								"key": "k",
 								"options": []
@@ -531,7 +531,7 @@
 							"kind": "union",
 							"def": [
 								{
-									"kind": "variant",
+									"kind": "tagged_union",
 									"def": {
 										"key": "type",
 										"options": [
@@ -587,7 +587,7 @@
 														"kind": "optional",
 														"def": {
 															"schema": {
-																"kind": "variant",
+																"kind": "tagged_union",
 																"def": {
 																	"key": "t",
 																	"options": [
@@ -671,7 +671,7 @@
 					"kind": "optional",
 					"def": {
 						"schema": {
-							"kind": "variant",
+							"kind": "tagged_union",
 							"def": {
 								"key": "0",
 								"options": [
@@ -839,14 +839,14 @@
 			"issues": []
 		},
 		{
-			"name": "kinds_variant",
+			"name": "kinds_tagged_union",
 			"text": "{\"kinds\":{\"k\":\"x\"}}",
 			"json": true,
 			"valid": true,
 			"issues": []
 		},
 		{
-			"name": "kinds_variant_unknown",
+			"name": "kinds_tagged_union_unknown",
 			"text": "{\"kinds\":{\"k\":\"y\"}}",
 			"json": true,
 			"valid": false,
@@ -1172,7 +1172,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "object",
 					"received": "array",
 					"path": [
@@ -1189,7 +1189,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "object",
 					"received": "null",
 					"path": [
@@ -1206,7 +1206,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "object",
 					"received": "string",
 					"path": [
@@ -1223,7 +1223,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "object",
 					"received": "number",
 					"path": [
@@ -1240,7 +1240,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "\"a\" | 1.5 | 0 | null | \"a\\\"b\" | 1e+21",
 					"received": "undefined",
 					"path": [
@@ -1258,7 +1258,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "\"a\" | 1.5 | 0 | null | \"a\\\"b\" | 1e+21",
 					"received": "string",
 					"path": [
@@ -1276,7 +1276,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "\"a\" | 1.5 | 0 | null | \"a\\\"b\" | 1e+21",
 					"received": "array",
 					"path": [
@@ -1294,7 +1294,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "\"a\" | 1.5 | 0 | null | \"a\\\"b\" | 1e+21",
 					"received": "object",
 					"path": [
@@ -1312,7 +1312,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "\"a\" | 1.5 | 0 | null | \"a\\\"b\" | 1e+21",
 					"received": "boolean",
 					"path": [
@@ -1330,7 +1330,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "\"a\" | 1.5 | 0 | null | \"a\\\"b\" | 1e+21",
 					"received": "number",
 					"path": [
@@ -1483,7 +1483,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "true | false",
 					"received": "undefined",
 					"path": [
@@ -1502,7 +1502,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "true | false",
 					"received": "string",
 					"path": [
@@ -1521,7 +1521,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "object",
 					"received": "array",
 					"path": [
@@ -1569,7 +1569,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "object",
 					"received": "null",
 					"path": [
@@ -1580,7 +1580,7 @@
 					"formatted": "shapes.1.0: expected object, received null"
 				},
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "\"a\" | 1.5 | 0 | null | \"a\\\"b\" | 1e+21",
 					"received": "string",
 					"path": [
@@ -1592,7 +1592,7 @@
 					"formatted": "shapes.b.1.type: expected \"a\" | 1.5 | 0 | null | \"a\\\"b\" | 1e+21, received string"
 				},
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "object",
 					"received": "array",
 					"path": [
@@ -1633,7 +1633,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "",
 					"received": "string",
 					"path": [
@@ -1651,7 +1651,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "",
 					"received": "undefined",
 					"path": [
@@ -1669,7 +1669,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "object",
 					"received": "array",
 					"path": [
@@ -1758,7 +1758,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "0",
 					"received": "undefined",
 					"path": [
@@ -1804,7 +1804,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "object",
 					"received": "array",
 					"path": [
@@ -1849,7 +1849,7 @@
 					"formatted": "nested.0: expected string | array, received number"
 				},
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "\"a\" | 1.5 | 0 | null | \"a\\\"b\" | 1e+21",
 					"received": "string",
 					"path": [
@@ -1859,7 +1859,7 @@
 					"formatted": "shape.type: expected \"a\" | 1.5 | 0 | null | \"a\\\"b\" | 1e+21, received string"
 				},
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "",
 					"received": "undefined",
 					"path": [

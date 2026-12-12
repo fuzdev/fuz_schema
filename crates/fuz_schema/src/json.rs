@@ -13,12 +13,12 @@ use serde::de::{DeserializeSeed, Deserializer, MapAccess, SeqAccess, Visitor};
 use crate::error::JsonError;
 use crate::js;
 
-/// Objects up to this many keys or entries, and a `variant`'s table up to this
+/// Objects up to this many keys or entries, and a `tagged_union`'s table up to this
 /// many values, are searched in order, and larger ones through a sorted index.
 pub const LINEAR_MAX: usize = 8;
 
 /// The positions `0..len` in the order `compare` gives two of them: the
-/// sorted index of an object, of an object schema, and of a `variant`'s table,
+/// sorted index of an object, of an object schema, and of a `tagged_union`'s table,
 /// and the builder's search for a key given twice.
 ///
 /// They share it, and it takes the comparison as a `dyn` and is never

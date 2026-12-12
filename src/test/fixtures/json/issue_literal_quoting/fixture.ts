@@ -47,9 +47,9 @@ const strings: Record<string, string> = {
 };
 
 const entries: Record<string, s.AnySchema> = {
-	any_of: s.optional(s.one_of([...Object.values(strings), 1, null, true])),
+	any_of: s.optional(s.literals([...Object.values(strings), 1, null, true])),
 	tagged: s.optional(
-		s.variant(
+		s.tagged_union(
 			'tag',
 			Object.values(strings).map((string) => s.loose_object({ tag: s.literal(string) }))
 		)

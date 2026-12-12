@@ -146,7 +146,7 @@ export const fixture: JsonFixture = {
 		loose: s.optional(s.loose_object(entries)),
 		strip: s.optional(s.strip_object(entries)),
 		tagged: s.optional(
-			s.variant('kind', [
+			s.tagged_union('kind', [
 				s.object({ kind: s.literal('a'), u: s.unknown, o: s.optional(s.unknown) }),
 				s.loose_object({ kind: s.literal('b'), u: s.unknown }),
 				s.strip_object({ kind: s.literal('c'), u: s.unknown })

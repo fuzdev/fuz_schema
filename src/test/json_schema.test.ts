@@ -59,21 +59,21 @@ describe('to_json_schema', () => {
 		});
 	});
 
-	test('literal and one_of', () => {
+	test('literal and literals', () => {
 		assert.deepEqual(write(s.literal('a')), { type: 'string', const: 'a' });
 		assert.deepEqual(write(s.literal(null)), { type: 'null', const: null });
 		assert.deepEqual(write(s.literal(true)), { type: 'boolean', const: true });
 		assert.ok(Object.is(write(s.literal(-0)).const, 0), '-0 is 0');
-		assert.deepEqual(write(s.one_of(['a', 'b'])), { type: 'string', enum: ['a', 'b'] });
-		assert.deepEqual(write(s.one_of([1, 2])), { type: 'number', enum: [1, 2] });
-		assert.deepEqual(write(s.one_of(['a', 1])), { enum: ['a', 1] });
-		assert.deepEqual(write(s.one_of(['a'])), { type: 'string', const: 'a' });
-		assert.deepEqual(write(s.one_of([])), { not: {} });
+		assert.deepEqual(write(s.literals(['a', 'b'])), { type: 'string', enum: ['a', 'b'] });
+		assert.deepEqual(write(s.literals([1, 2])), { type: 'number', enum: [1, 2] });
+		assert.deepEqual(write(s.literals(['a', 1])), { enum: ['a', 1] });
+		assert.deepEqual(write(s.literals(['a'])), { type: 'string', const: 'a' });
+		assert.deepEqual(write(s.literals([])), { not: {} });
 	});
 
-	test('a union and a variant of no options take nothing, and are no empty list', () => {
+	test('a union and a tagged_union of no options take nothing, and are no empty list', () => {
 		// an empty `anyOf`, `oneOf` or `type` is no schema by the metaschema
-		for (const schema of [s.union([]), s.memo_union([]), s.variant('k', [])]) {
+		for (const schema of [s.union([]), s.memo_union([]), s.tagged_union('k', [])]) {
 			for (const options of [OUTPUT, INPUT]) {
 				assert.deepEqual(write(schema, options), { not: {} }, schema.kind);
 			}
@@ -100,8 +100,8 @@ describe('to_json_schema', () => {
 			'cannot express `literal` at #: a literal of bigint is not JSON'
 		);
 		assert_throws(
-			() => to_json_schema(s.one_of(['a', NaN])),
-			'cannot express `one_of` at #: a literal of NaN is not JSON'
+			() => to_json_schema(s.literals(['a', NaN])),
+			'cannot express `literals` at #: a literal of NaN is not JSON'
 		);
 		// `void` is that literal
 		assert_throws(
@@ -109,11 +109,11 @@ describe('to_json_schema', () => {
 			'cannot express `literal` at #: a literal of undefined is not JSON'
 		);
 		assert.deepEqual(write(s.literal(undefined), ANY), {});
-		assert.deepEqual(write(s.one_of(['a', undefined, 1n, Infinity]), ANY), {
+		assert.deepEqual(write(s.literals(['a', undefined, 1n, Infinity]), ANY), {
 			type: 'string',
 			const: 'a'
 		});
-		assert.deepEqual(write(s.one_of([undefined]), ANY), {});
+		assert.deepEqual(write(s.literals([undefined]), ANY), {});
 	});
 
 	test('bigint is unrepresentable', () => {
@@ -388,8 +388,12 @@ describe('to_json_schema', () => {
 			);
 		});
 
-		test('a one_of of undefined tried again without the key leaves it out', () => {
-			assert_sides(s.union([s.one_of([undefined, 1]), s.with_default(s.number, 1)]), false, false);
+		test('a literals of undefined tried again without the key leaves it out', () => {
+			assert_sides(
+				s.union([s.literals([undefined, 1]), s.with_default(s.number, 1)]),
+				false,
+				false
+			);
 		});
 	});
 
@@ -417,9 +421,11 @@ describe('to_json_schema', () => {
 			}
 		});
 
-		test('variant is oneOf', () => {
+		test('tagged_union is oneOf', () => {
 			assert.deepEqual(
-				write(s.variant('t', [s.object({ t: s.literal('a') }), s.object({ t: s.literal('b') })])),
+				write(
+					s.tagged_union('t', [s.object({ t: s.literal('a') }), s.object({ t: s.literal('b') })])
+				),
 				{
 					oneOf: ['a', 'b'].map((t) => ({
 						type: 'object',
@@ -431,22 +437,22 @@ describe('to_json_schema', () => {
 			);
 		});
 
-		test('variant is anyOf where a discriminator is no const, as with any', () => {
-			const schema = s.variant('t', [
+		test('tagged_union is anyOf where a discriminator is no const, as with any', () => {
+			const schema = s.tagged_union('t', [
 				s.object({ t: s.literal(undefined) }),
 				s.object({ t: s.literal('b'), b: s.number })
 			]);
 			const doc = write(schema, ANY);
 			assert.strictEqual(doc.oneOf, undefined);
 			assert.deepEqual(doc.anyOf[1].properties.t, { type: 'string', const: 'b' });
-			// both options match it, and the variant takes it
+			// both options match it, and the tagged union takes it
 			const value = { t: 'b', b: 1 };
 			assert.ok(s.is(schema, value));
 			assert.strictEqual(doc.anyOf.length, 2);
 		});
 
-		test('variant leaves out an option a later one shares the discriminator of', () => {
-			const schema = s.variant('t', [
+		test('tagged_union leaves out an option a later one shares the discriminator of', () => {
+			const schema = s.tagged_union('t', [
 				s.object({ t: s.literal(0), a: s.string }),
 				s.object({ t: s.literal(-0), b: s.number })
 			]);
@@ -464,23 +470,23 @@ describe('to_json_schema', () => {
 			});
 		});
 
-		test('a variant option whose discriminator is no literal entry is unrepresentable', () => {
+		test('a tagged_union option whose discriminator is no literal entry is unrepresentable', () => {
 			const b = s.object({ t: s.literal('b') });
 			const rows: Array<[s.AnySchema, Array<unknown>]> = [
 				// picked where `t` is missing, as `string`'s `def` is `undefined`
-				[s.variant('t', [s.object({ t: s.string }), b]), [{ t: 'zz' }]],
-				[s.variant('t', [s.object({ t: s.optional(s.literal('a')) }), b]), [{ t: 'a' }, {}]],
-				[s.variant('t', [s.object({ t: s.nullable(s.literal('a')) }), b]), [{ t: 'a' }]],
-				[s.variant('t', [s.object({ t: s.one_of(['a', 'c']) }), b]), [{ t: 'a' }]],
-				[s.variant('t', [s.object({ t: s.pipe(s.number, s.min_value(5)) }), b]), [{ t: 5 }]],
+				[s.tagged_union('t', [s.object({ t: s.string }), b]), [{ t: 'zz' }]],
+				[s.tagged_union('t', [s.object({ t: s.optional(s.literal('a')) }), b]), [{ t: 'a' }, {}]],
+				[s.tagged_union('t', [s.object({ t: s.nullable(s.literal('a')) }), b]), [{ t: 'a' }]],
+				[s.tagged_union('t', [s.object({ t: s.literals(['a', 'c']) }), b]), [{ t: 'a' }]],
+				[s.tagged_union('t', [s.object({ t: s.pipe(s.number, s.min_value(5)) }), b]), [{ t: 5 }]],
 				// the rest's `literal` is what `def.rest` holds, which no entry is
-				[s.variant('rest', [s.object_with_rest({}, s.literal('a')) as any]), [{ x: 'a' }]]
+				[s.tagged_union('rest', [s.object_with_rest({}, s.literal('a')) as any]), [{ x: 'a' }]]
 			];
 			for (const [schema, refused] of rows) {
 				for (const options of [OUTPUT, INPUT]) {
 					assert.throws(
 						() => to_json_schema(schema, options),
-						/^cannot express `variant` at #\/anyOf\/0: its discriminator is not a `literal` entry$/
+						/^cannot express `tagged_union` at #\/anyOf\/0: its discriminator is not a `literal` entry$/
 					);
 				}
 				for (const value of refused) assert.ok(!s.is(schema, value), JSON.stringify(value));
@@ -491,9 +497,9 @@ describe('to_json_schema', () => {
 			}
 		});
 
-		test('a variant option whose discriminator is a literal under message or meta is written', () => {
+		test('a tagged_union option whose discriminator is a literal under message or meta is written', () => {
 			for (const t of [s.message(s.literal('a'), 'm'), meta(s.literal('a'), { title: 'A' })]) {
-				const doc = write(s.variant('t', [s.object({ t }), s.object({ t: s.literal('b') })]));
+				const doc = write(s.tagged_union('t', [s.object({ t }), s.object({ t: s.literal('b') })]));
 				assert.strictEqual(doc.oneOf.length, 2);
 				assert.strictEqual(doc.oneOf[0].properties.t.const, 'a');
 			}
@@ -1538,7 +1544,7 @@ describe('to_json_schema of every kind', () => {
 		bigint: [s.bigint, 'cannot express `bigint` at #: a bigint is not JSON'],
 		unknown: [s.unknown, {}],
 		literal: [s.literal('a'), { type: 'string', const: 'a' }],
-		one_of: [s.one_of(['a', 1]), { enum: ['a', 1] }],
+		literals: [s.literals(['a', 1]), { enum: ['a', 1] }],
 		optional: [s.optional(s.string), STRING],
 		nullable: [s.nullable(s.string), { type: ['string', 'null'] }],
 		with_default: [s.with_default(s.number, 1), { type: 'number', default: 1 }],
@@ -1572,8 +1578,8 @@ describe('to_json_schema of every kind', () => {
 		],
 		array: [s.array(s.string), { type: 'array', items: STRING }],
 		union: [s.union([s.string, s.number]), { type: ['string', 'number'] }],
-		variant: [
-			s.variant('t', [s.object({ t: s.literal('a') })]),
+		tagged_union: [
+			s.tagged_union('t', [s.object({ t: s.literal('a') })]),
 			{
 				oneOf: [
 					{

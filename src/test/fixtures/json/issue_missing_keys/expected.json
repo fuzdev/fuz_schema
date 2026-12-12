@@ -29,8 +29,8 @@
 									"kind": "literal",
 									"def": null
 								},
-								"one_of": {
-									"kind": "one_of",
+								"literals": {
+									"kind": "literals",
 									"def": [
 										"a",
 										1,
@@ -77,8 +77,8 @@
 										}
 									]
 								},
-								"variant": {
-									"kind": "variant",
+								"tagged_union": {
+									"kind": "tagged_union",
 									"def": {
 										"key": "k",
 										"options": [
@@ -286,8 +286,8 @@
 									"kind": "literal",
 									"def": null
 								},
-								"one_of": {
-									"kind": "one_of",
+								"literals": {
+									"kind": "literals",
 									"def": [
 										"a",
 										1,
@@ -334,8 +334,8 @@
 										}
 									]
 								},
-								"variant": {
-									"kind": "variant",
+								"tagged_union": {
+									"kind": "tagged_union",
 									"def": {
 										"key": "k",
 										"options": [
@@ -543,8 +543,8 @@
 									"kind": "literal",
 									"def": null
 								},
-								"one_of": {
-									"kind": "one_of",
+								"literals": {
+									"kind": "literals",
 									"def": [
 										"a",
 										1,
@@ -591,8 +591,8 @@
 										}
 									]
 								},
-								"variant": {
-									"kind": "variant",
+								"tagged_union": {
+									"kind": "tagged_union",
 									"def": {
 										"key": "k",
 										"options": [
@@ -823,7 +823,7 @@
 					"kind": "optional",
 					"def": {
 						"schema": {
-							"kind": "variant",
+							"kind": "tagged_union",
 							"def": {
 								"key": "kind",
 								"options": [
@@ -966,14 +966,14 @@
 					"formatted": "strict.literal_null: expected null, received undefined"
 				},
 				{
-					"kind": "one_of",
+					"kind": "literals",
 					"expected": "\"a\" | 1 | null",
 					"received": "undefined",
 					"path": [
 						"strict",
-						"one_of"
+						"literals"
 					],
-					"formatted": "strict.one_of: expected \"a\" | 1 | null, received undefined"
+					"formatted": "strict.literals: expected \"a\" | 1 | null, received undefined"
 				},
 				{
 					"kind": "object",
@@ -1036,14 +1036,14 @@
 					"formatted": "strict.union: expected string | number | null, received undefined"
 				},
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "object",
 					"received": "undefined",
 					"path": [
 						"strict",
-						"variant"
+						"tagged_union"
 					],
-					"formatted": "strict.variant: expected object, received undefined"
+					"formatted": "strict.tagged_union: expected object, received undefined"
 				},
 				{
 					"kind": "integer",
@@ -1254,14 +1254,14 @@
 					"formatted": "loose.literal_null: expected null, received undefined"
 				},
 				{
-					"kind": "one_of",
+					"kind": "literals",
 					"expected": "\"a\" | 1 | null",
 					"received": "undefined",
 					"path": [
 						"loose",
-						"one_of"
+						"literals"
 					],
-					"formatted": "loose.one_of: expected \"a\" | 1 | null, received undefined"
+					"formatted": "loose.literals: expected \"a\" | 1 | null, received undefined"
 				},
 				{
 					"kind": "object",
@@ -1324,14 +1324,14 @@
 					"formatted": "loose.union: expected string | number | null, received undefined"
 				},
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "object",
 					"received": "undefined",
 					"path": [
 						"loose",
-						"variant"
+						"tagged_union"
 					],
-					"formatted": "loose.variant: expected object, received undefined"
+					"formatted": "loose.tagged_union: expected object, received undefined"
 				},
 				{
 					"kind": "integer",
@@ -1542,14 +1542,14 @@
 					"formatted": "strip.literal_null: expected null, received undefined"
 				},
 				{
-					"kind": "one_of",
+					"kind": "literals",
 					"expected": "\"a\" | 1 | null",
 					"received": "undefined",
 					"path": [
 						"strip",
-						"one_of"
+						"literals"
 					],
-					"formatted": "strip.one_of: expected \"a\" | 1 | null, received undefined"
+					"formatted": "strip.literals: expected \"a\" | 1 | null, received undefined"
 				},
 				{
 					"kind": "object",
@@ -1612,14 +1612,14 @@
 					"formatted": "strip.union: expected string | number | null, received undefined"
 				},
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "object",
 					"received": "undefined",
 					"path": [
 						"strip",
-						"variant"
+						"tagged_union"
 					],
-					"formatted": "strip.variant: expected object, received undefined"
+					"formatted": "strip.tagged_union: expected object, received undefined"
 				},
 				{
 					"kind": "integer",
@@ -1765,7 +1765,7 @@
 		},
 		{
 			"name": "strict_all_but_bigint",
-			"text": "{\"strict\":{\"string\":\"\",\"number\":0,\"boolean\":false,\"literal\":\"a\",\"literal_null\":null,\"one_of\":1,\"object\":{},\"loose_object\":{},\"strip_object\":{},\"record\":{},\"array\":[],\"union\":null,\"variant\":{\"k\":\"a\"},\"integer\":0,\"safe_integer\":0,\"long_string\":\"a\",\"bounded_number\":0,\"bounded_integer\":0,\"short_array\":[],\"nullable\":null,\"lazy\":\"\",\"unknown\":null,\"nullable_unknown\":null,\"lazy_unknown\":1,\"nullable_lazy_unknown\":[],\"union_unknown\":{},\"lazy_union_unknown\":0}}",
+			"text": "{\"strict\":{\"string\":\"\",\"number\":0,\"boolean\":false,\"literal\":\"a\",\"literal_null\":null,\"literals\":1,\"object\":{},\"loose_object\":{},\"strip_object\":{},\"record\":{},\"array\":[],\"union\":null,\"tagged_union\":{\"k\":\"a\"},\"integer\":0,\"safe_integer\":0,\"long_string\":\"a\",\"bounded_number\":0,\"bounded_integer\":0,\"short_array\":[],\"nullable\":null,\"lazy\":\"\",\"unknown\":null,\"nullable_unknown\":null,\"lazy_unknown\":1,\"nullable_lazy_unknown\":[],\"union_unknown\":{},\"lazy_union_unknown\":0}}",
 			"json": true,
 			"valid": false,
 			"issues": [
@@ -1783,7 +1783,7 @@
 		},
 		{
 			"name": "loose_all_but_bigint",
-			"text": "{\"loose\":{\"string\":\"\",\"number\":0,\"boolean\":false,\"literal\":\"a\",\"literal_null\":null,\"one_of\":1,\"object\":{},\"loose_object\":{},\"strip_object\":{},\"record\":{},\"array\":[],\"union\":null,\"variant\":{\"k\":\"a\"},\"integer\":0,\"safe_integer\":0,\"long_string\":\"a\",\"bounded_number\":0,\"bounded_integer\":0,\"short_array\":[],\"nullable\":null,\"lazy\":\"\",\"unknown\":null,\"nullable_unknown\":null,\"lazy_unknown\":1,\"nullable_lazy_unknown\":[],\"union_unknown\":{},\"lazy_union_unknown\":0,\"other\":1}}",
+			"text": "{\"loose\":{\"string\":\"\",\"number\":0,\"boolean\":false,\"literal\":\"a\",\"literal_null\":null,\"literals\":1,\"object\":{},\"loose_object\":{},\"strip_object\":{},\"record\":{},\"array\":[],\"union\":null,\"tagged_union\":{\"k\":\"a\"},\"integer\":0,\"safe_integer\":0,\"long_string\":\"a\",\"bounded_number\":0,\"bounded_integer\":0,\"short_array\":[],\"nullable\":null,\"lazy\":\"\",\"unknown\":null,\"nullable_unknown\":null,\"lazy_unknown\":1,\"nullable_lazy_unknown\":[],\"union_unknown\":{},\"lazy_union_unknown\":0,\"other\":1}}",
 			"json": true,
 			"valid": false,
 			"issues": [
@@ -1866,14 +1866,14 @@
 					"formatted": "strict.literal_null: expected null, received undefined"
 				},
 				{
-					"kind": "one_of",
+					"kind": "literals",
 					"expected": "\"a\" | 1 | null",
 					"received": "undefined",
 					"path": [
 						"strict",
-						"one_of"
+						"literals"
 					],
-					"formatted": "strict.one_of: expected \"a\" | 1 | null, received undefined"
+					"formatted": "strict.literals: expected \"a\" | 1 | null, received undefined"
 				},
 				{
 					"kind": "object",
@@ -1936,14 +1936,14 @@
 					"formatted": "strict.union: expected string | number | null, received undefined"
 				},
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "object",
 					"received": "undefined",
 					"path": [
 						"strict",
-						"variant"
+						"tagged_union"
 					],
-					"formatted": "strict.variant: expected object, received undefined"
+					"formatted": "strict.tagged_union: expected object, received undefined"
 				},
 				{
 					"kind": "integer",
@@ -2164,14 +2164,14 @@
 					"formatted": "strict.literal_null: expected null, received undefined"
 				},
 				{
-					"kind": "one_of",
+					"kind": "literals",
 					"expected": "\"a\" | 1 | null",
 					"received": "undefined",
 					"path": [
 						"strict",
-						"one_of"
+						"literals"
 					],
-					"formatted": "strict.one_of: expected \"a\" | 1 | null, received undefined"
+					"formatted": "strict.literals: expected \"a\" | 1 | null, received undefined"
 				},
 				{
 					"kind": "object",
@@ -2234,14 +2234,14 @@
 					"formatted": "strict.union: expected string | number | null, received undefined"
 				},
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "object",
 					"received": "undefined",
 					"path": [
 						"strict",
-						"variant"
+						"tagged_union"
 					],
-					"formatted": "strict.variant: expected object, received undefined"
+					"formatted": "strict.tagged_union: expected object, received undefined"
 				},
 				{
 					"kind": "integer",
@@ -2573,7 +2573,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "\"a\" | \"b\"",
 					"received": "undefined",
 					"path": [

@@ -17,7 +17,7 @@
  * `meta(with_default(s.boolean, true), {description})` read the same.
  * `message` carries the metadata of the schema it was given over to the one
  * it returns, so it is found there too.
- * `find_schema_meta` reads every schema a value can reach, not only the
+ * `collect_schema_meta` reads every schema a value can reach, not only the
  * layers.
  *
  * Import by name: `import {get_schema_fields} from '@fuzdev/fuz_schema/introspect.ts'`.
@@ -74,7 +74,7 @@ export const unwrap_schema = (schema: AnySchema): SchemaNode => to_layers(schema
  *
  * @param key - a key of `SchemaMeta`, `description` or one added by declaration merging
  */
-export const get_schema_meta = <TKey extends keyof SchemaMeta>(
+export const resolve_schema_meta = <TKey extends keyof SchemaMeta>(
 	schema: AnySchema,
 	key: TKey
 ): SchemaMeta[TKey] | undefined => {
@@ -85,8 +85,8 @@ export const get_schema_meta = <TKey extends keyof SchemaMeta>(
 	return undefined;
 };
 
-/** Options of `find_schema_meta`. */
-export interface FindSchemaMetaOptions {
+/** Options of `collect_schema_meta`. */
+export interface CollectSchemaMetaOptions {
 	/**
 	 * Whether to look into the schemas of a value's parts too: the entries of
 	 * every object schema, the `rest` of an `object_with_rest`, what an
@@ -102,12 +102,12 @@ export interface FindSchemaMetaOptions {
  * attached, as a mark on a shared schema reused deep inside another. The
  * caller decides what several values mean, as which of them is the strongest.
  *
- * - It goes through every layer, as `get_schema_meta` does, and also every
+ * - It goes through every layer, as `resolve_schema_meta` does, and also every
  *   schema and action of a `pipe`, not only its first, every option of a
- *   `union`, a `memo_union`, and a `variant`, and with `structural` the
+ *   `union`, a `memo_union`, and a `tagged_union`, and with `structural` the
  *   schemas of a value's parts.
  * - A layer that has the key as `undefined` has cleared it for the layers
- *   under it, as `get_schema_meta` reads it, and not for what those hold: the
+ *   under it, as `resolve_schema_meta` reads it, and not for what those hold: the
  *   options, the later steps of a `pipe`, and the parts are read as ever. A
  *   schema reached again past no such layer is read there.
  * - Each schema object is read once for its value, and walked at most
@@ -129,10 +129,10 @@ export interface FindSchemaMetaOptions {
  *
  * @param key - a key of `SchemaMeta`, `description` or one added by declaration merging
  */
-export const find_schema_meta = <TKey extends keyof SchemaMeta>(
+export const collect_schema_meta = <TKey extends keyof SchemaMeta>(
 	schema: AnySchema,
 	key: TKey,
-	options?: FindSchemaMetaOptions
+	options?: CollectSchemaMetaOptions
 ): Array<Exclude<SchemaMeta[TKey], undefined>> => {
 	const found: Array<Exclude<SchemaMeta[TKey], undefined>> = [];
 	// the schemas read for the key, and those only walked, under a layer that cleared it
@@ -166,7 +166,7 @@ export const find_schema_meta = <TKey extends keyof SchemaMeta>(
 			case 'union':
 				for (const o of s.def) visit(o);
 				break;
-			case 'variant':
+			case 'tagged_union':
 				for (const o of s.def.options) visit(o);
 				break;
 			case 'object':
@@ -240,7 +240,7 @@ export interface SchemaField {
 	 * and `undefined` when there is none or it is a `with_default_fn`.
 	 */
 	default: unknown;
-	/** The `description` metadata, as `get_schema_meta` finds it. */
+	/** The `description` metadata, as `resolve_schema_meta` finds it. */
 	description: string | undefined;
 }
 
@@ -271,7 +271,7 @@ export const get_schema_fields = (schema: AnySchema): Array<SchemaField> => {
 			has_default: first !== undefined && first.kind !== 'optional',
 			default_computed: first?.kind === 'with_default_fn',
 			default: first?.kind === 'with_default' ? first.def.value : undefined,
-			description: get_schema_meta(entry, 'description')
+			description: resolve_schema_meta(entry, 'description')
 		});
 	}
 	return fields;
@@ -318,7 +318,7 @@ const to_type = (s: SchemaNode, inside?: boolean): string => {
 			return s.kind;
 		case 'literal':
 			return format_literal(s.def);
-		case 'one_of':
+		case 'literals':
 			return s.def.map(format_literal).join(' | ') || 'never';
 		case 'optional':
 			return to_type(s.def.schema, inside) + ' | undefined';
@@ -341,7 +341,7 @@ const to_type = (s: SchemaNode, inside?: boolean): string => {
 			return `Record<${to_type(s.def.key, inside)}, ${to_type(s.def.value, inside)}>`;
 		case 'union':
 			return s.def.map((o) => to_type(o, inside)).join(' | ') || 'never';
-		case 'variant':
+		case 'tagged_union':
 			return s.def.options.map((o) => to_type(o, inside)).join(' | ') || 'never';
 		case 'object':
 		case 'loose_object':

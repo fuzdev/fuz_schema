@@ -4,8 +4,8 @@ import * as s from '#lib/schema.ts';
 import { meta } from '#lib/meta.ts';
 import {
 	unwrap_schema,
-	get_schema_meta,
-	find_schema_meta,
+	resolve_schema_meta,
+	collect_schema_meta,
 	get_schema_entries,
 	get_schema_fields,
 	format_schema_type
@@ -44,26 +44,26 @@ describe('unwrap_schema', () => {
 	});
 });
 
-describe('get_schema_meta', () => {
+describe('resolve_schema_meta', () => {
 	test('finds metadata on any layer, outermost first', () => {
 		const inner = s.with_default(meta(s.boolean, { description: 'inner' }), true);
-		assert.strictEqual(get_schema_meta(inner, 'description'), 'inner');
+		assert.strictEqual(resolve_schema_meta(inner, 'description'), 'inner');
 		const outer = meta(inner, { description: 'outer' });
-		assert.strictEqual(get_schema_meta(outer, 'description'), 'outer');
+		assert.strictEqual(resolve_schema_meta(outer, 'description'), 'outer');
 	});
 
 	test('reads keys added by declaration merging', () => {
 		const A = s.optional(meta(s.string, { introspect_aliases: ['a'] }));
-		assert.deepEqual(get_schema_meta(A, 'introspect_aliases'), ['a']);
-		assert.strictEqual(get_schema_meta(A, 'description'), undefined);
+		assert.deepEqual(resolve_schema_meta(A, 'introspect_aliases'), ['a']);
+		assert.strictEqual(resolve_schema_meta(A, 'description'), undefined);
 	});
 
 	test('a layer whose key is undefined has cleared it, as to_json_schema reads it', () => {
 		const inner = meta(s.string, { description: 'inner', introspect_aliases: ['a'] });
 		const A = meta(s.optional(inner), { description: undefined });
-		assert.strictEqual(get_schema_meta(A, 'description'), undefined);
+		assert.strictEqual(resolve_schema_meta(A, 'description'), undefined);
 		// and no other key
-		assert.deepEqual(get_schema_meta(A, 'introspect_aliases'), ['a']);
+		assert.deepEqual(resolve_schema_meta(A, 'introspect_aliases'), ['a']);
 		// through every kind of layer, and on the layer that set it
 		const P = meta(
 			s.pipe(
@@ -72,42 +72,42 @@ describe('get_schema_meta', () => {
 			),
 			{ description: undefined }
 		);
-		assert.strictEqual(get_schema_meta(P, 'description'), undefined);
+		assert.strictEqual(resolve_schema_meta(P, 'description'), undefined);
 		assert.strictEqual(
-			get_schema_meta(meta(inner, { description: undefined }), 'description'),
+			resolve_schema_meta(meta(inner, { description: undefined }), 'description'),
 			undefined
 		);
 		// a layer above the clear still says
 		const above = meta(s.nullable(A), { description: 'above' });
-		assert.strictEqual(get_schema_meta(above, 'description'), 'above');
+		assert.strictEqual(resolve_schema_meta(above, 'description'), 'above');
 		assert.strictEqual(get_schema_fields(s.object({ a: A }))[0]!.description, undefined);
 	});
 
 	test('finds metadata outside message and inside it', () => {
 		const outside = meta(s.message(s.string, 'text'), { description: 'd' });
-		assert.strictEqual(get_schema_meta(outside, 'description'), 'd');
+		assert.strictEqual(resolve_schema_meta(outside, 'description'), 'd');
 		const inside = s.message(meta(s.string, { description: 'd' }), 'text');
-		assert.strictEqual(get_schema_meta(inside, 'description'), 'd');
+		assert.strictEqual(resolve_schema_meta(inside, 'description'), 'd');
 		const nested = s.message(s.message(meta(s.string, { description: 'n' }), 'a'), 'b');
-		assert.strictEqual(get_schema_meta(nested, 'description'), 'n');
+		assert.strictEqual(resolve_schema_meta(nested, 'description'), 'n');
 		const layered = meta(s.message(meta(s.string, { description: 'in' }), 'text'), {
 			introspect_aliases: ['a']
 		});
-		assert.strictEqual(get_schema_meta(layered, 'description'), 'in');
-		assert.deepEqual(get_schema_meta(layered, 'introspect_aliases'), ['a']);
+		assert.strictEqual(resolve_schema_meta(layered, 'description'), 'in');
+		assert.deepEqual(resolve_schema_meta(layered, 'introspect_aliases'), ['a']);
 		const action = s.message(meta(s.min_length(1), { description: 'r' }), 'text');
-		assert.strictEqual(get_schema_meta(action, 'description'), 'r');
+		assert.strictEqual(resolve_schema_meta(action, 'description'), 'r');
 	});
 
 	test('reads metadata through flavor, brand, and a lazy', () => {
 		const F = s.flavor(meta(s.string, { description: 'd' }), 'F');
-		assert.strictEqual(get_schema_meta(F, 'description'), 'd');
+		assert.strictEqual(resolve_schema_meta(F, 'description'), 'd');
 		const L = s.lazy(() => s.brand(meta(s.string, { description: 'l' }), 'B'));
-		assert.strictEqual(get_schema_meta(L, 'description'), 'l');
+		assert.strictEqual(resolve_schema_meta(L, 'description'), 'l');
 	});
 });
 
-describe('find_schema_meta', () => {
+describe('collect_schema_meta', () => {
 	const mark = (schema: s.AnySchema, description: string): s.AnySchema =>
 		meta(schema, { description });
 
@@ -123,7 +123,7 @@ describe('find_schema_meta', () => {
 		bigint: [() => s.bigint, 'none'],
 		unknown: [() => s.unknown, 'none'],
 		literal: [() => s.literal('a'), 'none'],
-		one_of: [() => s.one_of(['a', 1]), 'none'],
+		literals: [() => s.literals(['a', 1]), 'none'],
 		optional: [(m) => s.optional(m), 'always'],
 		nullable: [(m) => s.nullable(m), 'always'],
 		with_default: [(m) => s.with_default(m, 'x'), 'always'],
@@ -137,10 +137,10 @@ describe('find_schema_meta', () => {
 		keyed_record: [(m) => s.keyed_record(s.string, m), 'structural'],
 		array: [(m) => s.array(m), 'structural'],
 		union: [(m) => s.union([s.number, m]), 'always'],
-		// the option is what a variant holds, so it carries the mark
-		variant: [
+		// the option is what a tagged union holds, so it carries the mark
+		tagged_union: [
 			() =>
-				s.variant('t', [
+				s.tagged_union('t', [
 					s.object({ t: s.literal('a') }),
 					meta(s.object({ t: s.literal('b') }), { description: 'm' })
 				]),
@@ -165,13 +165,13 @@ describe('find_schema_meta', () => {
 		test(kind, () => {
 			const schema = make(mark(s.string, 'm'));
 			assert.strictEqual(schema.kind, kind);
-			assert.deepEqual(find_schema_meta(schema, 'description'), reach === 'always' ? ['m'] : []);
+			assert.deepEqual(collect_schema_meta(schema, 'description'), reach === 'always' ? ['m'] : []);
 			assert.deepEqual(
-				find_schema_meta(schema, 'description', { structural: true }),
+				collect_schema_meta(schema, 'description', { structural: true }),
 				reach === 'none' ? [] : ['m']
 			);
 			// its own mark, whatever it holds
-			assert.deepEqual(find_schema_meta(mark(schema, 'own'), 'description').at(0), 'own');
+			assert.deepEqual(collect_schema_meta(mark(schema, 'own'), 'description').at(0), 'own');
 		});
 	}
 
@@ -180,41 +180,41 @@ describe('find_schema_meta', () => {
 			s.optional(mark(s.nullable(s.with_default(mark(s.string, 'c'), 'x')), 'b')),
 			'a'
 		);
-		assert.deepEqual(find_schema_meta(A, 'description'), ['a', 'b', 'c']);
+		assert.deepEqual(collect_schema_meta(A, 'description'), ['a', 'b', 'c']);
 	});
 
 	test('the key schema of a keyed_record, then its value schema, with structural', () => {
 		const K = s.keyed_record(mark(s.string, 'key'), mark(s.number, 'value'));
-		assert.deepEqual(find_schema_meta(K, 'description'), []);
-		assert.deepEqual(find_schema_meta(K, 'description', { structural: true }), ['key', 'value']);
+		assert.deepEqual(collect_schema_meta(K, 'description'), []);
+		assert.deepEqual(collect_schema_meta(K, 'description', { structural: true }), ['key', 'value']);
 	});
 
-	test('a later step of a pipe, where get_schema_meta reads only the first', () => {
+	test('a later step of a pipe, where resolve_schema_meta reads only the first', () => {
 		const Secret = mark(s.string, 'secret');
 		const P = s.pipe(s.unknown, s.transform(String), Secret);
-		assert.strictEqual(get_schema_meta(P, 'description'), undefined);
-		assert.deepEqual(find_schema_meta(P, 'description'), ['secret']);
+		assert.strictEqual(resolve_schema_meta(P, 'description'), undefined);
+		assert.deepEqual(collect_schema_meta(P, 'description'), ['secret']);
 	});
 
 	test('a mark on an action of a pipe', () => {
 		const P = s.pipe(s.string, meta(s.min_length(1), { description: 'action' }));
-		assert.deepEqual(find_schema_meta(P, 'description'), ['action']);
+		assert.deepEqual(collect_schema_meta(P, 'description'), ['action']);
 	});
 
 	test('every option of a union and a memo_union, in order', () => {
 		const U = s.union([mark(s.string, 'a'), s.number, mark(s.boolean, 'b')]);
-		assert.deepEqual(find_schema_meta(U, 'description'), ['a', 'b']);
+		assert.deepEqual(collect_schema_meta(U, 'description'), ['a', 'b']);
 		const M = s.memo_union([s.number, mark(s.string, 'c')]);
-		assert.deepEqual(find_schema_meta(M, 'description'), ['c']);
+		assert.deepEqual(collect_schema_meta(M, 'description'), ['c']);
 	});
 
 	test('a recursive lazy ends, through wrappers alone too', () => {
-		// `lazy(() => optional(L))` as `L`, which `get_schema_meta` never ends on
+		// `lazy(() => optional(L))` as `L`, which `resolve_schema_meta` never ends on
 		const L: s.AnySchema = mark(
 			s.lazy(() => s.optional(L)),
 			'l'
 		);
-		assert.deepEqual(find_schema_meta(L, 'description'), ['l']);
+		assert.deepEqual(collect_schema_meta(L, 'description'), ['l']);
 		let calls = 0;
 		const Tree: s.AnySchema = s.object({
 			v: mark(s.number, 'v'),
@@ -225,7 +225,7 @@ describe('find_schema_meta', () => {
 				})
 			)
 		});
-		assert.deepEqual(find_schema_meta(Tree, 'description', { structural: true }), ['v']);
+		assert.deepEqual(collect_schema_meta(Tree, 'description', { structural: true }), ['v']);
 		assert.strictEqual(calls, 1);
 	});
 
@@ -234,17 +234,21 @@ describe('find_schema_meta', () => {
 			{ a: mark(s.string, 'a'), b: s.array(mark(s.string, 'b')) },
 			s.record(mark(s.number, 'rest'))
 		);
-		assert.deepEqual(find_schema_meta(O, 'description'), []);
-		assert.deepEqual(find_schema_meta(O, 'description', { structural: true }), ['a', 'b', 'rest']);
+		assert.deepEqual(collect_schema_meta(O, 'description'), []);
+		assert.deepEqual(collect_schema_meta(O, 'description', { structural: true }), [
+			'a',
+			'b',
+			'rest'
+		]);
 	});
 
-	test('structural reaches the entries of a variant option', () => {
-		const V = s.variant('t', [
+	test('structural reaches the entries of a tagged_union option', () => {
+		const V = s.tagged_union('t', [
 			s.object({ t: s.literal('a'), x: mark(s.string, 'entry') }),
 			s.object({ t: s.literal('b') })
 		]);
-		assert.deepEqual(find_schema_meta(V, 'description'), []);
-		assert.deepEqual(find_schema_meta(V, 'description', { structural: true }), ['entry']);
+		assert.deepEqual(collect_schema_meta(V, 'description'), []);
+		assert.deepEqual(collect_schema_meta(V, 'description', { structural: true }), ['entry']);
 	});
 
 	test('a mark past message, inside a pipe step or a lazy result', () => {
@@ -252,7 +256,7 @@ describe('find_schema_meta', () => {
 			mark(s.pipe(s.unknown, s.transform(String), mark(s.string, 'step')), 'pipe'),
 			'x'
 		);
-		assert.deepEqual(find_schema_meta(P, 'description'), ['pipe', 'step']);
+		assert.deepEqual(collect_schema_meta(P, 'description'), ['pipe', 'step']);
 		const L = s.message(
 			mark(
 				s.lazy(() => mark(s.string, 'lazy')),
@@ -260,13 +264,13 @@ describe('find_schema_meta', () => {
 			),
 			'x'
 		);
-		assert.deepEqual(find_schema_meta(L, 'description'), ['own', 'lazy']);
+		assert.deepEqual(collect_schema_meta(L, 'description'), ['own', 'lazy']);
 	});
 
 	test('a value once for each schema object it is on', () => {
 		const Shared = mark(s.string, 'd');
 		const U = s.union([Shared, s.optional(Shared), mark(s.number, 'd')]);
-		assert.deepEqual(find_schema_meta(U, 'description'), ['d', 'd']);
+		assert.deepEqual(collect_schema_meta(U, 'description'), ['d', 'd']);
 	});
 
 	test('passes a key given as undefined, and reads merged keys', () => {
@@ -274,15 +278,15 @@ describe('find_schema_meta', () => {
 			description: undefined,
 			introspect_aliases: ['b']
 		});
-		assert.deepEqual(find_schema_meta(A, 'description'), []);
-		assert.deepEqual(find_schema_meta(A, 'introspect_aliases'), [['b'], ['a']]);
+		assert.deepEqual(collect_schema_meta(A, 'description'), []);
+		assert.deepEqual(collect_schema_meta(A, 'introspect_aliases'), [['b'], ['a']]);
 	});
 
 	test('a layer whose key is undefined has cleared it for the layers under it, and not for what they hold', () => {
 		const inner = mark(s.string, 'inner');
 		// the layers under the clear are unread
 		assert.deepEqual(
-			find_schema_meta(
+			collect_schema_meta(
 				meta(s.optional(s.nullable(inner)), { description: undefined }),
 				'description'
 			),
@@ -299,31 +303,33 @@ describe('find_schema_meta', () => {
 			),
 			{ description: undefined }
 		);
-		assert.deepEqual(find_schema_meta(held, 'description', { structural: true }), [
+		assert.deepEqual(collect_schema_meta(held, 'description', { structural: true }), [
 			'entry',
 			'step'
 		]);
 		const options = meta(s.union([inner, mark(s.number, 'option')]), { description: undefined });
-		assert.deepEqual(find_schema_meta(options, 'description'), ['inner', 'option']);
+		assert.deepEqual(collect_schema_meta(options, 'description'), ['inner', 'option']);
 		// a schema under a clear in one place and under none in another is read
 		const both = s.union([meta(s.optional(inner), { description: undefined }), inner]);
-		assert.deepEqual(find_schema_meta(both, 'description'), ['inner']);
+		assert.deepEqual(collect_schema_meta(both, 'description'), ['inner']);
 		const other_way = s.union([inner, meta(s.optional(inner), { description: undefined })]);
-		assert.deepEqual(find_schema_meta(other_way, 'description'), ['inner']);
+		assert.deepEqual(collect_schema_meta(other_way, 'description'), ['inner']);
 	});
 
 	test('through flavor, brand, and message', () => {
-		assert.deepEqual(find_schema_meta(s.flavor(mark(s.string, 'f'), 'F'), 'description'), ['f']);
-		assert.deepEqual(find_schema_meta(s.brand(mark(s.string, 'b'), 'B'), 'description'), ['b']);
+		assert.deepEqual(collect_schema_meta(s.flavor(mark(s.string, 'f'), 'F'), 'description'), ['f']);
+		assert.deepEqual(collect_schema_meta(s.brand(mark(s.string, 'b'), 'B'), 'description'), ['b']);
 		// `message` carries the metadata of the schema it was given over to the one it makes
-		assert.deepEqual(find_schema_meta(s.message(mark(s.string, 'm'), 'x'), 'description'), ['m']);
+		assert.deepEqual(collect_schema_meta(s.message(mark(s.string, 'm'), 'x'), 'description'), [
+			'm'
+		]);
 		assert.deepEqual(
-			find_schema_meta(s.message(s.message(mark(s.string, 'n'), 'x'), 'y'), 'description'),
+			collect_schema_meta(s.message(s.message(mark(s.string, 'n'), 'x'), 'y'), 'description'),
 			['n']
 		);
 		// what its `def` holds is still read
 		assert.deepEqual(
-			find_schema_meta(s.message(s.optional(mark(s.string, 'in')), 'x'), 'description'),
+			collect_schema_meta(s.message(s.optional(mark(s.string, 'in')), 'x'), 'description'),
 			['in']
 		);
 		// a step under message, an action and a refinement, inside a pipe
@@ -332,7 +338,7 @@ describe('find_schema_meta', () => {
 			s.message(mark(s.min_length(1), 'refinement'), 'x'),
 			s.message(mark(s.transform(Number), 'action'), 'y')
 		);
-		assert.deepEqual(find_schema_meta(P, 'description'), ['refinement', 'action']);
+		assert.deepEqual(collect_schema_meta(P, 'description'), ['refinement', 'action']);
 	});
 });
 
@@ -357,7 +363,7 @@ describe('get_schema_entries', () => {
 		assert.strictEqual(get_schema_entries(s.array(s.object({}))), undefined);
 		assert.strictEqual(get_schema_entries(s.union([s.object({}), s.string])), undefined);
 		assert.strictEqual(
-			get_schema_entries(s.variant('k', [s.object({ k: s.literal('a') })])),
+			get_schema_entries(s.tagged_union('k', [s.object({ k: s.literal('a') })])),
 			undefined
 		);
 	});
@@ -514,7 +520,7 @@ describe('get_schema_fields', () => {
 				['force', false, false, undefined]
 			]
 		);
-		assert.deepEqual(get_schema_meta(Args.def.entries.force, 'introspect_aliases'), ['f']);
+		assert.deepEqual(resolve_schema_meta(Args.def.entries.force, 'introspect_aliases'), ['f']);
 		assert.strictEqual(unwrap_schema(Args.def.entries.force).kind, 'boolean');
 		assert.strictEqual(made, 0);
 	});
@@ -534,7 +540,7 @@ describe('format_schema_type', () => {
 		bigint: [s.bigint, 'bigint', false],
 		unknown: [s.unknown, 'unknown', false],
 		literal: [s.literal('a"b'), '"a\\"b"', false],
-		one_of: [s.one_of(['a', 1, undefined]), '"a" | 1 | undefined', false],
+		literals: [s.literals(['a', 1, undefined]), '"a" | 1 | undefined', false],
 		optional: [s.optional(s.string), 'string | undefined', true],
 		nullable: [s.nullable(s.string), 'string | null', true],
 		with_default: [s.with_default(s.boolean, true), 'boolean', true],
@@ -568,8 +574,8 @@ describe('format_schema_type', () => {
 		],
 		array: [s.array(s.optional(s.string)), 'Array<string | undefined>', false],
 		union: [s.union([s.string, s.array(s.string)]), 'string | Array<string>', false],
-		variant: [
-			s.variant('t', [s.object({ t: s.literal('a') }), s.object({ t: s.literal('b') })]),
+		tagged_union: [
+			s.tagged_union('t', [s.object({ t: s.literal('a') }), s.object({ t: s.literal('b') })]),
 			'{t: "a"} | {t: "b"}',
 			false
 		],
@@ -598,7 +604,7 @@ describe('format_schema_type', () => {
 
 	test('a keyed_record of a finite key set renders the keys as K', () => {
 		assert.strictEqual(
-			format_schema_type(s.keyed_record(s.one_of(['a', 'b']), s.number)),
+			format_schema_type(s.keyed_record(s.literals(['a', 'b']), s.number)),
 			'Record<"a" | "b", number>'
 		);
 		assert.strictEqual(
@@ -635,7 +641,7 @@ describe('format_schema_type', () => {
 
 	test('literals', () => {
 		// what takes nothing
-		for (const schema of [s.union([]), s.memo_union([]), s.variant('k', []), s.one_of([])]) {
+		for (const schema of [s.union([]), s.memo_union([]), s.tagged_union('k', []), s.literals([])]) {
 			assert.strictEqual(format_schema_type(schema), 'never');
 		}
 		assert.strictEqual(format_schema_type(s.object({ a: s.union([]) })), '{a: never}');
@@ -699,8 +705,8 @@ describe('format_schema_type', () => {
 					)
 				),
 				s.record(J),
-				s.keyed_record(s.one_of(['x']), J),
-				s.variant('k', [s.object({ k: s.literal('a'), v: J })])
+				s.keyed_record(s.literals(['x']), J),
+				s.tagged_union('k', [s.object({ k: s.literal('a'), v: J })])
 			])
 		);
 		assert.strictEqual(
@@ -783,8 +789,8 @@ describe('reading', () => {
 				Object.freeze(frozen.def);
 				Object.freeze(frozen);
 				unwrap_schema(frozen);
-				get_schema_meta(schema, 'description');
-				find_schema_meta(frozen, 'description', { structural: true });
+				resolve_schema_meta(schema, 'description');
+				collect_schema_meta(frozen, 'description', { structural: true });
 				get_schema_fields(frozen);
 				format_schema_type(frozen);
 			}

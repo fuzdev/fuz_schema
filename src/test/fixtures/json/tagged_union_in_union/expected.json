@@ -7,7 +7,7 @@
 					"kind": "string"
 				},
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"def": {
 						"key": "t",
 						"options": [

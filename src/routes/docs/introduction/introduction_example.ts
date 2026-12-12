@@ -12,7 +12,7 @@ export const INTRODUCTION_EXAMPLE = [
 	'const User = s.object({',
 	'\tname: s.pipe(s.string, s.min_length(1)),',
 	'\tage: s.optional(s.number),',
-	"\trole: s.with_default(s.one_of(['user', 'admin']), 'user')",
+	"\trole: s.with_default(s.literals(['user', 'admin']), 'user')",
 	'});',
 	'type User = s.Infer<typeof User>;',
 	'type UserInput = s.InferInput<typeof User>; // what a parse takes: `role` may be left out',

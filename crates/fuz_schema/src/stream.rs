@@ -6,7 +6,7 @@
 //! matched as its items and keys arrive. Two shapes need the whole value
 //! before anything can be said, and are read into a tree and walked: an array
 //! or object that more than one option of a `union` could match, and a
-//! `variant` whose discriminator is not the object's first key.
+//! `tagged_union` whose discriminator is not the object's first key.
 //!
 //! A `union` knows from when it was built which of its options could match an
 //! array, and which an object. With one, the array or object is matched
@@ -32,7 +32,9 @@ use crate::bits::Bits;
 use crate::error::JsonError;
 use crate::js;
 use crate::json::{self, JsonSeed, Value};
-use crate::schema::{Candidates, Container, NodeId, Schema, SchemaEntries, SchemaNode, VariantDef};
+use crate::schema::{
+    Candidates, Container, NodeId, Schema, SchemaEntries, SchemaNode, TaggedUnionDef,
+};
 use crate::walk::{self, Probe};
 
 /// Whether `text` is JSON that matches `schema`.
@@ -127,20 +129,22 @@ impl<'a> NodeSeed<'a> {
         self.context.verdict(seen.is_superset(entries.required()))
     }
 
-    fn variant<'de, A: MapAccess<'de>>(
+    fn tagged_union<'de, A: MapAccess<'de>>(
         self,
-        variant: &'a VariantDef,
+        tagged_union: &'a TaggedUnionDef,
         mut map: A,
     ) -> Result<(), A::Error> {
         let schema = self.context.schema;
-        let first = map.next_key_seed(FirstKeySeed { key: variant.key() })?;
+        let first = map.next_key_seed(FirstKeySeed {
+            key: tagged_union.key(),
+        })?;
         match first {
             // no key, so no discriminator
             None => Err(self.context.fail()),
             Some(FirstKey::Discriminator) => {
                 let selected = map.next_value_seed(SelectSeed {
                     context: self.context,
-                    variant,
+                    tagged_union,
                 })?;
                 let option = selected.map(|option| schema.at(option));
                 let Some(entries) = option.and_then(SchemaNode::entries) else {
@@ -150,7 +154,7 @@ impl<'a> NodeSeed<'a> {
                 // the option's entry at the discriminator is the literal that
                 // selected it
                 let mut seen = Bits::new(entries.len());
-                let position = entries.position(variant.key());
+                let position = entries.position(tagged_union.key());
                 if let Some(position) = position {
                     seen.insert(position);
                 }
@@ -289,7 +293,9 @@ impl<'de> Visitor<'de> for NodeSeed<'_> {
                     }
                     return Ok(());
                 }
-                SchemaNode::Variant(variant) => return self.variant(variant, map),
+                SchemaNode::TaggedUnion(tagged_union) => {
+                    return self.tagged_union(tagged_union, map);
+                }
                 SchemaNode::Union(_) => match schema.candidates(id, Container::Object) {
                     Candidates::One(option) => id = option,
                     // which option matches is not known until the object is whole
@@ -334,7 +340,7 @@ impl Visitor<'_> for KeySeed<'_> {
     }
 }
 
-/// The first key of an object a `variant` is matching.
+/// The first key of an object a `tagged_union` is matching.
 enum FirstKey {
     Discriminator,
     Other(Box<str>),
@@ -371,7 +377,7 @@ impl Visitor<'_> for FirstKeySeed<'_> {
 /// Reads the value at a discriminator as the option it selects.
 struct SelectSeed<'a> {
     context: &'a Context<'a>,
-    variant: &'a VariantDef,
+    tagged_union: &'a TaggedUnionDef,
 }
 
 impl<'de> DeserializeSeed<'de> for SelectSeed<'_> {
@@ -390,31 +396,31 @@ impl<'de> Visitor<'de> for SelectSeed<'_> {
     }
 
     fn visit_unit<E: de::Error>(self) -> Result<Self::Value, E> {
-        Ok(self.variant.select(Value::Null))
+        Ok(self.tagged_union.select(Value::Null))
     }
 
     fn visit_bool<E: de::Error>(self, value: bool) -> Result<Self::Value, E> {
-        Ok(self.variant.select(Value::Bool(value)))
+        Ok(self.tagged_union.select(Value::Bool(value)))
     }
 
     fn visit_u64<E: de::Error>(self, value: u64) -> Result<Self::Value, E> {
         Ok(self
-            .variant
+            .tagged_union
             .select(Value::Number(json::number_from_u64(value))))
     }
 
     fn visit_i64<E: de::Error>(self, value: i64) -> Result<Self::Value, E> {
         Ok(self
-            .variant
+            .tagged_union
             .select(Value::Number(json::number_from_i64(value))))
     }
 
     fn visit_f64<E: de::Error>(self, value: f64) -> Result<Self::Value, E> {
-        Ok(self.variant.select(Value::Number(value)))
+        Ok(self.tagged_union.select(Value::Number(value)))
     }
 
     fn visit_str<E: de::Error>(self, value: &str) -> Result<Self::Value, E> {
-        Ok(self.variant.select(Value::String(value)))
+        Ok(self.tagged_union.select(Value::String(value)))
     }
 
     // a discriminator is a literal, which an array or object never equals

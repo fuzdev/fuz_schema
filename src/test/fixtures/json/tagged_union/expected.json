@@ -1,7 +1,7 @@
 {
 	"schema": {
 		"schema": {
-			"kind": "variant",
+			"kind": "tagged_union",
 			"def": {
 				"key": "kind",
 				"options": [
@@ -314,7 +314,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "\"circle\" | \"square\" | 1 | null | false | 0",
 					"received": "undefined",
 					"path": [
@@ -331,7 +331,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "\"circle\" | \"square\" | 1 | null | false | 0",
 					"received": "undefined",
 					"path": [
@@ -348,7 +348,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "\"circle\" | \"square\" | 1 | null | false | 0",
 					"received": "string",
 					"path": [
@@ -365,7 +365,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "\"circle\" | \"square\" | 1 | null | false | 0",
 					"received": "string",
 					"path": [
@@ -382,7 +382,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "\"circle\" | \"square\" | 1 | null | false | 0",
 					"received": "string",
 					"path": [
@@ -399,7 +399,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "\"circle\" | \"square\" | 1 | null | false | 0",
 					"received": "boolean",
 					"path": [
@@ -416,7 +416,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "\"circle\" | \"square\" | 1 | null | false | 0",
 					"received": "string",
 					"path": [
@@ -433,7 +433,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "\"circle\" | \"square\" | 1 | null | false | 0",
 					"received": "array",
 					"path": [
@@ -450,7 +450,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "\"circle\" | \"square\" | 1 | null | false | 0",
 					"received": "object",
 					"path": [
@@ -467,7 +467,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "object",
 					"received": "array",
 					"path": [],
@@ -482,7 +482,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "object",
 					"received": "array",
 					"path": [],
@@ -497,7 +497,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "object",
 					"received": "null",
 					"path": [],
@@ -512,7 +512,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "object",
 					"received": "string",
 					"path": [],
@@ -575,7 +575,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "\"circle\" | \"square\" | 1 | null | false | 0",
 					"received": "string",
 					"path": [

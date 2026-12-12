@@ -257,7 +257,7 @@ export interface JsonFixtureContract {
 	max_depth: number;
 	/** The most issues a parse reports. */
 	max_issues: number;
-	/** The names both sides refuse of an entry, and of the key of a `variant`. */
+	/** The names both sides refuse of an entry, and of the key of a `tagged_union`. */
 	object_prototype_keys: ReadonlyArray<string>;
 	/** The kinds neither side carries across. */
 	unsupported_kinds: ReadonlyArray<string>;

@@ -25,6 +25,8 @@
 
 import type * as schema_lib from '#lib/schema.ts';
 
+import { to_current_lib } from '../renamed_exports.ts';
+
 type SchemaLib = typeof schema_lib;
 
 /** The schemas `create_docinfo` returns, typed loosely: they are run, not inferred from. */
@@ -46,10 +48,11 @@ export type DocinfoSchemas = Record<
 	schema_lib.AnySchema
 >;
 
-export const create_docinfo = (s: SchemaLib): DocinfoSchemas => {
-	const DiagnosticSeverity = s.one_of(['error', 'warning']);
+export const create_docinfo = (lib: SchemaLib): DocinfoSchemas => {
+	const s = to_current_lib(lib);
+	const DiagnosticSeverity = s.literals(['error', 'warning']);
 
-	const DiagnosticKind = s.one_of([
+	const DiagnosticKind = s.literals([
 		'type_extraction_failed',
 		'signature_analysis_failed',
 		'class_member_failed',
@@ -111,7 +114,7 @@ export const create_docinfo = (s: SchemaLib): DocinfoSchemas => {
 	const ModuleSkippedDiagnostic = s.object({
 		kind: s.literal('module_skipped'),
 		...baseDiagnosticFields,
-		reason: s.one_of(['not_in_program', 'no_analyzer', 'requires_program'])
+		reason: s.literals(['not_in_program', 'no_analyzer', 'requires_program'])
 	});
 
 	const ModuleUnreadableDiagnostic = s.object({
@@ -127,13 +130,13 @@ export const create_docinfo = (s: SchemaLib): DocinfoSchemas => {
 	const DuplicateCommentDiagnostic = s.object({
 		kind: s.literal('duplicate_comment'),
 		...baseDiagnosticFields,
-		commentType: s.one_of(['module_comment', 'doc_comment'])
+		commentType: s.literals(['module_comment', 'doc_comment'])
 	});
 
 	const MisplacedTagDiagnostic = s.object({
 		kind: s.literal('misplaced_tag'),
 		...baseDiagnosticFields,
-		tagName: s.one_of([
+		tagName: s.literals([
 			'example',
 			'deprecated',
 			'internal',
@@ -182,7 +185,7 @@ export const create_docinfo = (s: SchemaLib): DocinfoSchemas => {
 		...baseDiagnosticFields,
 		aliasName: s.string
 	});
-	const Diagnostic = s.variant('kind', [
+	const Diagnostic = s.tagged_union('kind', [
 		TypeExtractionDiagnostic,
 		SignatureAnalysisDiagnostic,
 		ClassMemberDiagnostic,
@@ -201,7 +204,7 @@ export const create_docinfo = (s: SchemaLib): DocinfoSchemas => {
 		AliasLostDiagnostic
 	]);
 
-	const DeclarationKind = s.one_of([
+	const DeclarationKind = s.literals([
 		'type',
 		'function',
 		'variable',
@@ -213,7 +216,7 @@ export const create_docinfo = (s: SchemaLib): DocinfoSchemas => {
 		'namespace'
 	]);
 
-	const DeclarationModifier = s.one_of([
+	const DeclarationModifier = s.literals([
 		'public',
 		'protected',
 		'readonly',
@@ -223,7 +226,7 @@ export const create_docinfo = (s: SchemaLib): DocinfoSchemas => {
 		'setter'
 	]);
 
-	const Reactivity = s.one_of(['$state', '$state.raw', '$derived', '$derived.by']);
+	const Reactivity = s.literals(['$state', '$state.raw', '$derived', '$derived.by']);
 
 	const GenericParamJson = s.object({
 		name: s.string,
@@ -231,7 +234,7 @@ export const create_docinfo = (s: SchemaLib): DocinfoSchemas => {
 		defaultType: s.optional(s.string)
 	});
 
-	const TypeJson: schema_lib.AnySchema = s.variant('kind', [
+	const TypeJson: schema_lib.AnySchema = s.tagged_union('kind', [
 		s.object({ kind: s.literal('intrinsic'), text: s.string }),
 		s.object({
 			kind: s.literal('literal'),
@@ -325,7 +328,7 @@ export const create_docinfo = (s: SchemaLib): DocinfoSchemas => {
 		returnDescription: s.optional(s.string)
 	});
 
-	const MemberKind = s.one_of(['function', 'variable', 'constructor']);
+	const MemberKind = s.literals(['function', 'variable', 'constructor']);
 
 	const declarationSharedFields = {
 		name: s.string,
@@ -380,7 +383,7 @@ export const create_docinfo = (s: SchemaLib): DocinfoSchemas => {
 		name: s.union([s.literal('constructor'), s.literal('(construct)')])
 	});
 
-	const MemberJson = s.variant('kind', [
+	const MemberJson = s.tagged_union('kind', [
 		FunctionMemberJson,
 		VariableMemberJson,
 		ConstructorMemberJson
@@ -456,7 +459,7 @@ export const create_docinfo = (s: SchemaLib): DocinfoSchemas => {
 		externalTypes: s.with_default(s.array(s.string), []),
 		props: s.with_default(s.array(ComponentPropJson), []),
 		acceptsChildren: s.with_default(s.boolean, false),
-		lang: s.optional(s.one_of(['js']))
+		lang: s.optional(s.literals(['js']))
 	});
 
 	const SnippetDeclarationJson = s.object({
@@ -473,7 +476,7 @@ export const create_docinfo = (s: SchemaLib): DocinfoSchemas => {
 		module: s.string
 	});
 
-	const DeclarationJson = s.variant('kind', [
+	const DeclarationJson = s.tagged_union('kind', [
 		FunctionDeclarationJson,
 		ClassDeclarationJson,
 		InterfaceDeclarationJson,

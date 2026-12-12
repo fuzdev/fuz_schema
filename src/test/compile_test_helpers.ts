@@ -343,10 +343,10 @@ export const COMPILE_HAND_SCHEMAS: Record<string, s.AnySchema> = {
 	unknown_array: s.array(s.unknown),
 	unknown_record: s.record(s.unknown),
 	void_entry: s.object({ a: s.void }),
-	one_of_undefined: s.object({ a: s.one_of([undefined, 1, 'x']) }),
-	one_of_nan: s.object({ a: s.optional(s.one_of([NaN, 0, 'a'])) }),
-	one_of_empty: s.one_of([]),
-	one_of_many: s.one_of(Array.from({ length: 20 }, (_, i) => i)),
+	literals_undefined: s.object({ a: s.literals([undefined, 1, 'x']) }),
+	literals_nan: s.object({ a: s.optional(s.literals([NaN, 0, 'a'])) }),
+	literals_empty: s.literals([]),
+	literals_many: s.literals(Array.from({ length: 20 }, (_, i) => i)),
 	literal_nan: s.literal(NaN),
 	literal_zero: s.literal(-0),
 	literal_bigint: s.literal(5n),
@@ -386,7 +386,7 @@ export const COMPILE_HAND_SCHEMAS: Record<string, s.AnySchema> = {
 	record: s.record(s.number),
 	keyed_record: s.keyed_record(s.pipe(s.string, s.regex(/^[a-z]+$/)), s.number),
 	keyed_record_lower: s.keyed_record(s.pipe(s.string, s.to_lower_case), s.unknown),
-	keyed_record_one_of: s.keyed_record(s.one_of(['a', 'b']), s.optional(s.number)),
+	keyed_record_literals: s.keyed_record(s.literals(['a', 'b']), s.optional(s.number)),
 	loose: s.loose_object({ a: s.optional(s.number) }),
 	loose_default: s.loose_object({ a: s.with_default(s.number, 1) }),
 	strip: s.strip_object({ a: s.optional(s.number) }),
@@ -417,7 +417,7 @@ export const COMPILE_HAND_SCHEMAS: Record<string, s.AnySchema> = {
 	out_loose_nested: s.loose_object({ a: s.optional(s.strip_object({ a: s.optional(s.number) })) }),
 	out_record_of_defaults: s.record(s.with_default(s.number, 1)),
 	out_record_of_strip: s.record(s.strip_object({ a: s.optional(s.unknown) })),
-	out_variant_default: s.variant('a', [
+	out_tagged_union_default: s.tagged_union('a', [
 		s.object({ a: s.literal(1), b: s.with_default(s.string, 'D') }),
 		s.strip_object({ a: s.literal('x') })
 	]),
@@ -485,14 +485,14 @@ export const COMPILE_HAND_SCHEMAS: Record<string, s.AnySchema> = {
 		toString: s.with_default(s.unknown, 1)
 	}),
 	strip_empty: s.strip_object({}),
-	variant: s.variant('a', [
+	tagged_union: s.tagged_union('a', [
 		s.object({ a: s.literal('x'), b: s.number }),
 		s.object({ a: s.literal(1), b: s.string }),
 		s.strip_object({ a: s.literal(undefined) }),
 		s.loose_object({ a: s.literal(null) }),
 		s.object({ a: s.literal(NaN) })
 	]),
-	variant_dupe: s.variant('a', [
+	tagged_union_dupe: s.tagged_union('a', [
 		s.object({ a: s.literal(1) }),
 		s.object({ a: s.literal(1), b: s.string })
 	]),
@@ -500,8 +500,8 @@ export const COMPILE_HAND_SCHEMAS: Record<string, s.AnySchema> = {
 	memo: Memo,
 	hostile_key: s.object({ [HOSTILE]: s.number }),
 	hostile_keys: s.object({ [HOSTILE]: s.number, [HOSTILE_2]: s.optional(s.string) }),
-	hostile_literal: s.union([s.literal(HOSTILE), s.one_of([HOSTILE_2, '\\'])]),
-	hostile_variant: s.variant(HOSTILE, [
+	hostile_literal: s.union([s.literal(HOSTILE), s.literals([HOSTILE_2, '\\'])]),
+	hostile_tagged_union: s.tagged_union(HOSTILE, [
 		s.loose_object({ [HOSTILE]: s.literal(HOSTILE_2) }),
 		s.loose_object({ [HOSTILE]: s.literal(1) })
 	]),

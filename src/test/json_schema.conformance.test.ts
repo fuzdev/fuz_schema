@@ -132,12 +132,12 @@ const DIFFERENCES: Record<string, JsonSchemaDifference> = {
 			if (!node.required.length) delete node.required;
 		}
 	},
-	variant_any_of: {
+	tagged_union_any_of: {
 		reason:
-			"a `variant` whose discriminator is written as other than a `const`, as with `'any'`, is `anyOf`, where zod writes `oneOf`",
-		docs: 'a `variant` whose discriminator is written as other than a `const` is `anyOf`',
+			"a `tagged_union` whose discriminator is written as other than a `const`, as with `'any'`, is `anyOf`, where zod writes `oneOf`",
+		docs: 'a `tagged_union` whose discriminator is written as other than a `const` is `anyOf`',
 		rewrite: (node, side) => {
-			const key = node[MARK + 'variant_key'];
+			const key = node[MARK + 'tagged_union_key'];
 			if (side !== 'zod' || typeof key !== 'string' || !Array.isArray(node.oneOf)) return;
 			// a `const` that the option requires: one it may lack is no `literal` entry
 			if (
@@ -154,8 +154,8 @@ const DIFFERENCES: Record<string, JsonSchemaDifference> = {
 	},
 	non_finite_literal: {
 		reason:
-			'a `literal` or a `one_of` value past the finite numbers is refused, or dropped, where zod writes `null`',
-		docs: 'a `literal` or a `one_of` value past the finite numbers is refused',
+			'a `literal` or a `literals` value past the finite numbers is refused, or dropped, where zod writes `null`',
+		docs: 'a `literal` or a `literals` value past the finite numbers is refused',
 		rewrite: (node, side) => {
 			if (side !== 'zod' || node.type !== 'number') return;
 			if (node.const === null) {
@@ -170,11 +170,11 @@ const DIFFERENCES: Record<string, JsonSchemaDifference> = {
 		}
 	},
 	non_finite_literal_refused: {
-		reason: 'a `literal` or a `one_of` value past the finite numbers is refused',
-		docs: 'a `literal` or a `one_of` value past the finite numbers is refused',
+		reason: 'a `literal` or a `literals` value past the finite numbers is refused',
+		docs: 'a `literal` or a `literals` value past the finite numbers is refused',
 		refusal: {
 			side: 'ours',
-			message: /^cannot express `(literal|one_of)` .*: a literal of -?(NaN|Infinity)/
+			message: /^cannot express `(literal|literals)` .*: a literal of -?(NaN|Infinity)/
 		}
 	},
 	non_finite_bound: {
@@ -242,7 +242,7 @@ const DIFFERENCES: Record<string, JsonSchemaDifference> = {
 	},
 	bigint_literal: {
 		reason:
-			'a `literal` or a `one_of` value that is a `bigint` is dropped with `any`, where zod writes it as a number',
+			'a `literal` or a `literals` value that is a `bigint` is dropped with `any`, where zod writes it as a number',
 		docs: "a `bigint` value is dropped with `'any'`, where zod writes it as a number",
 		rewrite: (node, side) => {
 			const at: Array<number> | undefined = node[MARK + 'bigint_literal'];
@@ -328,10 +328,10 @@ const DIFFERENCES: Record<string, JsonSchemaDifference> = {
 			message: /: it reads (the lowercase of the input|what the output is the lowercase of)$/
 		}
 	},
-	variant_discriminator_refused: {
+	tagged_union_discriminator_refused: {
 		reason:
-			"a `variant` option whose discriminator is no `literal` entry is refused, as the variant picks it by a value its node doesn't say, where zod writes the option",
-		docs: 'a `variant` option whose discriminator is no `literal` entry is refused',
+			"a `tagged_union` option whose discriminator is no `literal` entry is refused, as the tagged_union picks it by a value its node doesn't say, where zod writes the option",
+		docs: 'a `tagged_union` option whose discriminator is no `literal` entry is refused',
 		refusal: { side: 'ours', message: /: its discriminator is not a `literal` entry$/ }
 	},
 	step_after_transform: {
@@ -501,15 +501,15 @@ const ZOD: JsonSchemaLib = {
 		const schema = z.literal(value);
 		return typeof value === 'bigint' ? schema.meta({ [MARK + 'bigint_literal']: [0] }) : schema;
 	},
-	one_of: (values) => {
+	literals: (values) => {
 		const schema = z.literal(values);
 		const at = bigints(values);
 		return at.length ? schema.meta({ [MARK + 'bigint_literal']: at }) : schema;
 	},
 	integer: z.number().refine(Number.isInteger).meta(mark('integer')),
 	check: (fn) => z.custom(fn).meta(mark('check_key')),
-	variant: (key, options) =>
-		z.discriminatedUnion(key, options as any).meta({ [MARK + 'variant_key']: key }),
+	tagged_union: (key, options) =>
+		z.discriminatedUnion(key, options as any).meta({ [MARK + 'tagged_union_key']: key }),
 	union: (options) => {
 		const union = z.union(options as any);
 		return zod_union_fills(options) ? union.meta(mark('union_fills_key')) : union;
@@ -612,15 +612,15 @@ const CASES: Array<JsonSchemaCase> = [
 	},
 	{ name: 'union of the same type', schema: (l) => l.union([l.string, l.string]) },
 	{ name: 'union of a union', schema: (l) => l.union([l.union([l.string, l.number]), l.boolean]) },
-	{ name: 'one_of, one value', schema: (l) => l.one_of(['a']) },
-	{ name: 'one_of, none', schema: (l) => l.one_of([]) },
-	{ name: 'one_of, mixed', schema: (l) => l.one_of(['a', 1, null]) },
-	{ name: 'one_of, booleans', schema: (l) => l.one_of([true, false]) },
+	{ name: 'literals, one value', schema: (l) => l.literals(['a']) },
+	{ name: 'literals, none', schema: (l) => l.literals([]) },
+	{ name: 'literals, mixed', schema: (l) => l.literals(['a', 1, null]) },
+	{ name: 'literals, booleans', schema: (l) => l.literals([true, false]) },
 	{ name: 'literal, -0', schema: (l) => l.literal(-0) },
 	{ name: 'literal, null', schema: (l) => l.literal(null) },
 	{ name: 'literal, a bigint', schema: (l) => l.literal(1n) },
-	{ name: 'one_of, a bigint', schema: (l) => l.one_of(['a', 1n]) },
-	{ name: 'one_of, bigints', schema: (l) => l.one_of([1n, 'a', 2n, 'b']) },
+	{ name: 'literals, a bigint', schema: (l) => l.literals(['a', 1n]) },
+	{ name: 'literals, bigints', schema: (l) => l.literals([1n, 'a', 2n, 'b']) },
 	{ name: 'meta, an annotation', schema: (l) => l.meta(l.string, { title: 't', other: 1 }) },
 	{
 		name: 'meta, a keyword over a pipe',
@@ -715,8 +715,8 @@ const CASES: Array<JsonSchemaCase> = [
 	},
 	{ name: 'record of optional', schema: (l) => l.record(l.optional(l.string)) },
 	{
-		name: 'keyed_record of one_of keys, against a record of an enum',
-		schema: (l) => l.finite_record(l.one_of(['a', 'b']), l.number)
+		name: 'keyed_record of literals keys, against a record of an enum',
+		schema: (l) => l.finite_record(l.literals(['a', 'b']), l.number)
 	},
 	{
 		name: 'keyed_record of a literal key, against a record of it, of optionals',
@@ -744,7 +744,7 @@ const CASES: Array<JsonSchemaCase> = [
 			l.strict({
 				m: l.keyed_record(
 					l.regex(l.string, /^[a-z]+$/),
-					l.keyed_record(l.one_of(['x', 'y']), l.array(l.string))
+					l.keyed_record(l.literals(['x', 'y']), l.array(l.string))
 				)
 			})
 	},

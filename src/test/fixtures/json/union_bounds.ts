@@ -50,7 +50,8 @@ const SHAPES: Record<string, (recursive: s.AnySchema, index: number) => s.AnySch
 	array: (L) => s.array(L),
 	pipe_array: (L) => s.pipe(s.array(L), s.min_length(1)),
 	record: (L) => s.record(L),
-	variant: (L, i) => s.variant('t', [s.object({ t: s.literal(VALUES[i]!), x: s.array(L) })]),
+	tagged_union: (L, i) =>
+		s.tagged_union('t', [s.object({ t: s.literal(VALUES[i]!), x: s.array(L) })]),
 	string: () => s.string,
 	unknown: () => s.unknown,
 	object_off_the_cycle: (_L, i) => s.object({ t: s.literal(VALUES[i]!) }),

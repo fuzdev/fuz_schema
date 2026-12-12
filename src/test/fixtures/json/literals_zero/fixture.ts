@@ -3,7 +3,7 @@ import type { JsonFixture } from '../json_test_helpers.ts';
 
 // zero is one value however it is written, and is not the empty string
 export const fixture: JsonFixture = {
-	schema: s.one_of([0, 'a']),
+	schema: s.literals([0, 'a']),
 	cases: {
 		zero: '0',
 		negative_zero: '-0',

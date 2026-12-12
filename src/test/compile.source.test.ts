@@ -232,14 +232,14 @@ describe('what a compile reads and what it refuses', () => {
 				const held = s.union([node, s.string]);
 				return [held, held];
 			},
-			'one variant of it': (node) => {
-				const held = s.variant('k', [s.object({ k: s.literal('a'), v: node })]);
+			'one tagged_union of it': (node) => {
+				const held = s.tagged_union('k', [s.object({ k: s.literal('a'), v: node })]);
 				return [held, held];
 			}
 		};
 		// what an input holds the level below in, where it is not the level itself
 		const wraps: Record<string, (below: unknown) => unknown> = {
-			'one variant of it': (below) => ({ k: 'a', v: below })
+			'one tagged_union of it': (below) => ({ k: 'a', v: below })
 		};
 		for (const [name, hold] of Object.entries(holders)) {
 			const nest = (depth: number): s.AnySchema => {
@@ -257,7 +257,7 @@ describe('what a compile reads and what it refuses', () => {
 				const steps = lengths.slice(1).map((length, i) => length - lengths[i]!);
 				assert.isAbove(steps[0]!, 0, name);
 				// a level adds what a level is, give or take the digits of a counter,
-				// which a level of a union or a variant names more often
+				// which a level of a union or a tagged union names more often
 				assert.isAtMost(Math.max(...steps) - Math.min(...steps), 32, `${name}: ${lengths}`);
 			}
 			// and a nesting whose paths are past counting compiles, and runs
@@ -399,16 +399,16 @@ describe('emitted source is built from safe parts', () => {
 			]),
 			[() => ({ [KEY]: 1, z: 'x' }), () => ({ z: 1 }), () => ({ [KEY]: 'x', z: 1 })]
 		],
-		'a literal and the values of a one_of': [
-			s.union([s.literal(VALUE), s.one_of([hostile('one'), hostile('two')])]),
+		'a literal and the values of a literals': [
+			s.union([s.literal(VALUE), s.literals([hostile('one'), hostile('two')])]),
 			[() => VALUE, () => hostile('two'), () => 'value']
 		],
 		'a default': [
 			s.object({ a: s.with_default(s.string, VALUE) }),
 			[() => ({}), () => ({ a: 'x' })]
 		],
-		'the key and the literals of a variant': [
-			s.variant(KEY, [
+		'the key and the literals of a tagged_union': [
+			s.tagged_union(KEY, [
 				s.loose_object({ [KEY]: s.literal(VALUE) }),
 				s.loose_object({ [KEY]: s.literal(1) })
 			]),
@@ -535,8 +535,8 @@ describe('a schema with no code of the compiler is run in place', () => {
 		'a library kind whose def is not the kind’s': s.object({
 			a: { kind: 'optional', def: undefined, run: Even.run } as s.AnySchema
 		}),
-		'a variant whose option has no entry at its key': {
-			kind: 'variant',
+		'a tagged_union whose option has no entry at its key': {
+			kind: 'tagged_union',
 			def: { key: 'a', options: [s.object({ b: s.literal(1) })] },
 			run: Even.run
 		},
@@ -558,13 +558,13 @@ describe('a schema with no code of the compiler is run in place', () => {
 		'a lazy whose def is no function': s.object({
 			a: { kind: 'lazy', def: 5, run: Even.run } as s.AnySchema
 		}),
-		'a variant with an option that is no object schema': {
-			kind: 'variant',
+		'a tagged_union with an option that is no object schema': {
+			kind: 'tagged_union',
 			def: { key: 'kind', options: [s.record(s.number)] },
 			run: Even.run
 		},
-		'a variant whose key is no string': {
-			kind: 'variant',
+		'a tagged_union whose key is no string': {
+			kind: 'tagged_union',
 			def: { key: NO_STRING, options: [s.object({ [NO_STRING]: s.literal(1) })] },
 			run: Even.run
 		},

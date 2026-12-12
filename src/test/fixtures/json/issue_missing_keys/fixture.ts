@@ -8,14 +8,14 @@ const entries = {
 	bigint: s.bigint,
 	literal: s.literal('a'),
 	literal_null: s.literal(null),
-	one_of: s.one_of(['a', 1, null]),
+	literals: s.literals(['a', 1, null]),
 	object: s.object({}),
 	loose_object: s.loose_object({}),
 	strip_object: s.strip_object({}),
 	record: s.record(s.unknown),
 	array: s.array(s.unknown),
 	union: s.union([s.string, s.nullable(s.number)]),
-	variant: s.variant('k', [s.object({ k: s.literal('a') })]),
+	tagged_union: s.tagged_union('k', [s.object({ k: s.literal('a') })]),
 	integer: s.integer,
 	safe_integer: s.safe_integer,
 	long_string: s.pipe(s.string, s.min_length(1)),
@@ -42,8 +42,8 @@ const entries = {
 };
 
 const all =
-	'"string":"","number":0,"boolean":false,"literal":"a","literal_null":null,"one_of":1,"object":{},' +
-	'"loose_object":{},"strip_object":{},"record":{},"array":[],"union":null,"variant":{"k":"a"},' +
+	'"string":"","number":0,"boolean":false,"literal":"a","literal_null":null,"literals":1,"object":{},' +
+	'"loose_object":{},"strip_object":{},"record":{},"array":[],"union":null,"tagged_union":{"k":"a"},' +
 	'"integer":0,"safe_integer":0,"long_string":"a","bounded_number":0,"bounded_integer":0,' +
 	'"short_array":[],"nullable":null,"lazy":"","unknown":null,"nullable_unknown":null,' +
 	'"lazy_unknown":1,"nullable_lazy_unknown":[],"union_unknown":{},"lazy_union_unknown":0';
@@ -60,7 +60,7 @@ export const fixture: JsonFixture = {
 		nested: s.optional(s.object({ a: s.object({ b: s.object({ c: s.string }) }) })),
 		items: s.optional(s.array(s.object({ id: s.number, tags: s.array(s.string) }))),
 		tagged: s.optional(
-			s.variant('kind', [
+			s.tagged_union('kind', [
 				s.object({ kind: s.literal('a'), x: s.number, y: s.number }),
 				s.object({ kind: s.literal('b') })
 			])

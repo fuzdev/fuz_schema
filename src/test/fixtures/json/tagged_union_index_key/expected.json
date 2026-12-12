@@ -1,7 +1,7 @@
 {
 	"schema": {
 		"schema": {
-			"kind": "variant",
+			"kind": "tagged_union",
 			"def": {
 				"key": "0",
 				"options": [
@@ -43,7 +43,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "\"a\"",
 					"received": "undefined",
 					"path": [
@@ -77,7 +77,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "\"a\"",
 					"received": "string",
 					"path": [
@@ -94,7 +94,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "object",
 					"received": "array",
 					"path": [],

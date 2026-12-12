@@ -237,7 +237,7 @@ const differences = [
 				both: 'ok {a: undefined}',
 				ours: 'ok {} proto=other'
 			},
-			'one_of with undefined entry, key inherited / *': {
+			'literals with undefined entry, key inherited / *': {
 				both: 'ok {a: undefined}',
 				ours: 'ok {} proto=other'
 			},
@@ -265,23 +265,23 @@ const differences = [
 				both: 'ok {a: undefined}',
 				ours: 'ok {} proto=other'
 			},
-			'nullable(one_of with undefined) entry, key inherited / *': {
+			'nullable(literals with undefined) entry, key inherited / *': {
 				both: 'ok {a: undefined}',
 				ours: 'ok {} proto=other'
 			},
-			'lazy(one_of with undefined) entry, key inherited / *': {
+			'lazy(literals with undefined) entry, key inherited / *': {
 				both: 'ok {a: undefined}',
 				ours: 'ok {} proto=other'
 			},
-			'union[number, one_of with undefined] entry, key inherited / *': {
+			'union[number, literals with undefined] entry, key inherited / *': {
 				both: 'ok {a: undefined}',
 				ours: 'ok {} proto=other'
 			},
-			'one_of with undefined then a check entry, key inherited / *': {
+			'literals with undefined then a check entry, key inherited / *': {
 				both: 'ok {a: undefined}',
 				ours: 'ok {} proto=other'
 			},
-			'variant, a literal(undefined) discriminator, key inherited': {
+			'tagged_union, a literal(undefined) discriminator, key inherited': {
 				both: 'ok {t: undefined, x: "x"}',
 				ours: 'ok {x: "x"} proto=other'
 			},
@@ -646,16 +646,16 @@ const differences = [
 	},
 	{
 		reason:
-			"a `variant` finds its option by a map of each option's `literal` discriminator, so an option whose discriminator is another schema is never picked, where both take it. By design: the option is found in constant time, and a discriminator that is no `literal` is a `union`'s",
+			"a `tagged_union` finds its option by a map of each option's `literal` discriminator, so an option whose discriminator is another schema is never picked, where both take it. By design: the option is found in constant time, and a discriminator that is no `literal` is a `union`'s",
 		status: 'declared',
-		docs: 'An option of a `variant` whose discriminator is no `literal` is never picked',
+		docs: 'An option of a `tagged_union` whose discriminator is no `literal` is never picked',
 		rows: {
-			'variant, a one_of discriminator': { both: 'ok {t: "a", x: "x"}', ours: 'fail at t' },
-			'variant, an optional(literal) discriminator': {
+			'tagged_union, a literals discriminator': { both: 'ok {t: "a", x: "x"}', ours: 'fail at t' },
+			'tagged_union, an optional(literal) discriminator': {
 				both: 'ok {t: "a", x: "x"}',
 				ours: 'fail at t'
 			},
-			'variant, an optional(literal) discriminator, key missing': {
+			'tagged_union, an optional(literal) discriminator, key missing': {
 				both: 'ok {x: "x"}',
 				ours: 'fail at t'
 			}
@@ -696,8 +696,8 @@ const sides = {
 	},
 	'record, array': { side: 'zod', zod: 'fail at <root>', valibot: 'ok {}' },
 	'keyed_record, array': { side: 'zod', zod: 'fail at <root>', valibot: 'ok {}' },
-	'variant, array': { side: 'zod', zod: 'fail at <root>', valibot: 'fail at t' },
-	'variant, array with the key': {
+	'tagged_union, array': { side: 'zod', zod: 'fail at <root>', valibot: 'fail at t' },
+	'tagged_union, array with the key': {
 		side: 'zod',
 		zod: 'fail at <root>',
 		valibot: 'ok {t: "b", d: "D"}'
@@ -708,7 +708,7 @@ const sides = {
 
 	// a discriminator that is missing, of an option that has other entries:
 	// valibot stops at the discriminator
-	'variant, a literal(undefined) discriminator, key missing, an entry wrong': {
+	'tagged_union, a literal(undefined) discriminator, key missing, an entry wrong': {
 		side: 'zod',
 		zod: 'fail at t, x',
 		valibot: 'fail at t'
@@ -1396,7 +1396,7 @@ const sides = {
 	},
 	// a key outside a finite set of keys: zod reports one unknown key of the
 	// object, and valibot the key, as here
-	'keyed_record of one_of keys, a key outside': {
+	'keyed_record of literals keys, a key outside': {
 		side: 'valibot',
 		zod: 'fail +unknown keys in <root>',
 		valibot: 'fail at c'
@@ -1408,7 +1408,7 @@ const sides = {
 	},
 	// where the value under such a key is wrong too, valibot reports it beside
 	// the key: here the value of a key that failed is not read, nor run
-	'keyed_record of one_of keys, a key outside, its value wrong': {
+	'keyed_record of literals keys, a key outside, its value wrong': {
 		side: 'neither',
 		zod: 'fail +unknown keys in <root>',
 		valibot: 'fail at c, c.x',
@@ -1422,7 +1422,7 @@ const sides = {
 	},
 	// and one named `constructor`, which valibot leaves out unread, and which
 	// here is a key refused, as any other outside the set
-	'keyed_record of one_of keys, a key named constructor outside': {
+	'keyed_record of literals keys, a key named constructor outside': {
 		side: 'neither',
 		zod: 'fail +unknown keys in <root>',
 		valibot: 'ok {a: 1}',
@@ -1567,7 +1567,7 @@ export const SIDES_LEADS: ReadonlyArray<string> = [
 	'Valibot on the steps after an `optional`.',
 	'Zod or Valibot on the steps after another schema that let the key through.',
 	'Zod or Valibot on a `pipe` that starts with an `optional` under a `nullable`, a `lazy`, or a `union`.',
-	'Zod on the entries of a `variant` option whose discriminator is missing.',
+	'Zod on the entries of a `tagged_union` option whose discriminator is missing.',
 	'Valibot on a default under an `optional`.',
 	'Zod on an own key named `constructor` or `prototype`',
 	'Valibot on a key the input inherits',

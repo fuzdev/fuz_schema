@@ -22,7 +22,7 @@ const ENTRIES = `{
 	),
 	nullable_optional: s.nullable(s.optional(s.string)),
 	union: s.union([s.string, s.optional(s.number)]),
-	keyed: s.keyed_record(s.one_of(['p', 'q']), s.optional(s.number)),
+	keyed: s.keyed_record(s.literals(['p', 'q']), s.optional(s.number)),
 	required: s.string
 }`;
 

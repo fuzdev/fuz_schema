@@ -290,7 +290,7 @@ describe('pipe and actions', () => {
 
 		test('outputs a string, as its value is a new one', () => {
 			// a literal before it is not kept, as the lowercase is another
-			const _literal = s.pipe(s.one_of(['A', 'B']), s.to_lower_case);
+			const _literal = s.pipe(s.literals(['A', 'B']), s.to_lower_case);
 			expectTypeOf<s.Infer<typeof _literal>>().toEqualTypeOf<string>();
 			// a brand before it is not kept, and one around the pipe is
 			const _inner = s.pipe(s.string, s.brand(s.uuid, 'Uuid'), s.to_lower_case);
@@ -428,7 +428,7 @@ describe('pipe and actions', () => {
 			const _Limit = s.pipe(s.string, s.to_integer(), s.min_value(1));
 			expectTypeOf<s.Infer<typeof _Limit>>().toEqualTypeOf<number>();
 			expectTypeOf<s.InferInput<typeof _Limit>>().toEqualTypeOf<string>();
-			const _literal = s.pipe(s.one_of(['1', '2']), s.to_integer());
+			const _literal = s.pipe(s.literals(['1', '2']), s.to_integer());
 			expectTypeOf<s.Infer<typeof _literal>>().toEqualTypeOf<number>();
 			// @ts-expect-error `to_integer` takes a string
 			s.pipe(s.number, s.to_integer());
@@ -852,7 +852,7 @@ describe('message', () => {
 		const O = s.strip_object({ a: s.message(s.optional(s.string), 'x') });
 		assert.strictEqual(O.def.a.kind, 'optional');
 		assert.deepEqual(s.parse_or_throw(O, {}), {});
-		const V = s.variant('kind', [
+		const V = s.tagged_union('kind', [
 			s.message(s.object({ kind: s.literal('a') }), 'x'),
 			s.object({ kind: s.literal('b') })
 		]);
@@ -862,7 +862,7 @@ describe('message', () => {
 	test('labels the issues of every kind of child, and leaves a labeled one alone', () => {
 		const labeled = (schema: s.AnySchema, value: unknown): Array<[Array<PropertyKey>, unknown]> =>
 			issues_of(s.message(schema, 'm'), value).map((i) => [i.path, i.message]);
-		const V = s.variant('t', [
+		const V = s.tagged_union('t', [
 			s.object({ t: s.literal('a'), x: s.string }),
 			s.object({ t: s.literal('b') })
 		]);
@@ -882,10 +882,10 @@ describe('message', () => {
 			],
 			['record value', s.record(s.number), { k: '' }, ['k']],
 			['array item', s.array(s.number), [0, ''], [1]],
-			['variant discriminator', V, { t: 'z' }, ['t']],
-			['variant missing discriminator', V, {}, ['t']],
-			['variant option entry', V, { t: 'a', x: 1 }, ['x']],
-			['variant option unknown_key', V, { t: 'b', q: 1 }, ['q']],
+			['tagged_union discriminator', V, { t: 'z' }, ['t']],
+			['tagged_union missing discriminator', V, {}, ['t']],
+			['tagged_union option entry', V, { t: 'a', x: 1 }, ['x']],
+			['tagged_union option unknown_key', V, { t: 'b', q: 1 }, ['q']],
 			[
 				'pipe',
 				s.pipe(

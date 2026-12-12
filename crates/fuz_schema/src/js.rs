@@ -302,7 +302,7 @@ pub fn quote(text: &str) -> String {
 ///
 /// The TypeScript library reads an object's entries through the prototype, so
 /// an entry with one of these names sees the member when the input lacks the
-/// key, and so does a `variant` whose key is one. A schema with such an entry
+/// key, and so does a `tagged_union` whose key is one. A schema with such an entry
 /// or key is refused instead of emulating that.
 pub const OBJECT_PROTOTYPE_KEYS: [&str; 12] = [
     "__defineGetter__",

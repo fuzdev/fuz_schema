@@ -500,12 +500,12 @@ const PINS: Array<DifferentialPin> = [
 	// a key outside the set of a keyed_record, which a bare check's key given
 	// brings out beside it
 	{
-		recognizers: ['keyed_record of one_of keys, a key outside'],
+		recognizers: ['keyed_record of literals keys, a key outside'],
 		rules: ['check_missing_key', 'split_on_a_side'],
 		spec: {
 			t: 'union',
 			of: [
-				{ t: 'keyed_record', key: { t: 'one_of', vs: ['k0', 'k1', 'z'] }, of: { t: 'string' } },
+				{ t: 'keyed_record', key: { t: 'literals', vs: ['k0', 'k1', 'z'] }, of: { t: 'string' } },
 				strip([
 					['a', { t: 'check', fn: 'is_string' }],
 					['d', { t: 'min_length', of: { t: 'string' }, n: 0 }]
@@ -525,12 +525,12 @@ const PINS: Array<DifferentialPin> = [
 			of: [
 				{
 					t: 'keyed_record',
-					key: { t: 'one_of', vs: ['k0', 'k1', 'z'] },
+					key: { t: 'literals', vs: ['k0', 'k1', 'z'] },
 					of: { t: 'transform', fn: 'to_null' }
 				},
 				{
 					t: 'keyed_record',
-					key: { t: 'one_of', vs: ['k0', '__proto__', 'renamed__proto__'] },
+					key: { t: 'literals', vs: ['k0', '__proto__', 'renamed__proto__'] },
 					of: { t: 'record', of: { t: 'unknown' } }
 				}
 			]
@@ -557,7 +557,7 @@ const PINS: Array<DifferentialPin> = [
 						'b',
 						{
 							t: 'keyed_record',
-							key: { t: 'one_of', vs: ['k0', 'k1', 'z'] },
+							key: { t: 'literals', vs: ['k0', 'k1', 'z'] },
 							of: { t: 'regex', of: { t: 'string' }, re: 'lower' }
 						}
 					]
@@ -680,10 +680,10 @@ const PINS: Array<DifferentialPin> = [
 		spec: {
 			t: 'union',
 			of: [
-				{ t: 'record', of: { t: 'one_of', vs: [0, true, undefined] } },
+				{ t: 'record', of: { t: 'literals', vs: [0, true, undefined] } },
 				{
 					t: 'union',
-					of: [{ t: 'unknown' }, { t: 'one_of', vs: ['y', 1] }]
+					of: [{ t: 'unknown' }, { t: 'literals', vs: ['y', 1] }]
 				}
 			]
 		},
@@ -812,7 +812,7 @@ describe('the differential pins', () => {
 
 	// each of these is a row of `SIDES` of its own, with a case of the matrix
 	test('a recognizer claims no disagreement that is of another row', () => {
-		const keys: DifferentialSpec = { t: 'one_of', vs: ['k0', 'k1'] };
+		const keys: DifferentialSpec = { t: 'literals', vs: ['k0', 'k1'] };
 		const claimed = (spec: DifferentialSpec, input: DifferentialInput): string => {
 			const results = run_differential_case(spec, input);
 			assert.notStrictEqual(results.zod.text, results.valibot.text, show_spec(spec));
@@ -829,7 +829,7 @@ describe('the differential pins', () => {
 		const of_numbers: DifferentialSpec = { t: 'keyed_record', key: keys, of: { t: 'number' } };
 		assert.strictEqual(
 			claimed(of_numbers, obj([['c', v(1)]])),
-			'keyed_record of one_of keys, a key outside'
+			'keyed_record of literals keys, a key outside'
 		);
 		// and not where the value under it is wrong too, which valibot reports
 		// and ours, with neither, doesn't read
@@ -850,7 +850,7 @@ describe('the differential pins', () => {
 		// but of one whose set has the key
 		const named: DifferentialSpec = {
 			t: 'keyed_record',
-			key: { t: 'one_of', vs: ['constructor', 'k1'] },
+			key: { t: 'literals', vs: ['constructor', 'k1'] },
 			of: { t: 'number' }
 		};
 		assert.strictEqual(

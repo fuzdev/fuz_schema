@@ -3,7 +3,7 @@ import { describe, test, assert } from 'vitest';
 import * as s from '#lib/schema.ts';
 import { issues_of } from './schema_test_helpers.ts';
 
-describe('array, union, variant', () => {
+describe('array, union, tagged_union', () => {
 	test('array prefixes the index', () => {
 		assert.deepEqual(s.parse_or_throw(s.array(s.number), [1, 2]), [1, 2]);
 		assert.deepEqual(
@@ -79,30 +79,33 @@ describe('array, union, variant', () => {
 			[s.union([s.number, s.with_default_fn(s.string, () => 'd')]), 'number | string'],
 			[s.union([s.optional(s.nullable(s.string)), s.number]), 'string | null | number'],
 			[s.union([s.nullable(s.optional(s.number))]), 'number | null'],
-			// a literal or a one_of is each value, as standalone they write it, all of them
+			// a literal or a literals is each value, as standalone they write it, all of them
 			[s.union([s.literal('a'), s.literal(1)]), '"a" | 1'],
 			[s.union([s.literal('a"b'), s.literal('x | y'), s.literal('')]), '"a\\"b" | "x | y" | ""'],
 			[
 				s.union([s.literal(true), s.literal(null), s.literal(undefined), s.literal(10n)]),
 				'true | null | undefined | 10'
 			],
-			[s.union([s.one_of(['a', 'b', 'c']), s.number]), '"a" | "b" | "c" | number'],
+			[s.union([s.literals(['a', 'b', 'c']), s.number]), '"a" | "b" | "c" | number'],
 			[
-				s.union([s.one_of(Array.from({ length: 30 }, (_, i) => i))]),
+				s.union([s.literals(Array.from({ length: 30 }, (_, i) => i))]),
 				Array.from({ length: 30 }, (_, i) => i).join(' | ')
 			],
 			// each part by its text: a nullable's `null` and a literal's are one, and
 			// `0` and `-0`, and two `NaN`s, are each one
 			[s.union([s.nullable(s.string), s.literal(null)]), 'string | null'],
 			[s.union([s.literal(null), s.nullable(s.string)]), 'null | string'],
-			[s.union([s.one_of(['a', 'b']), s.literal('a'), s.one_of(['b', 'c'])]), '"a" | "b" | "c"'],
-			[s.union([s.literal(0), s.literal(-0), s.one_of([NaN, NaN])]), '0 | NaN'],
+			[
+				s.union([s.literals(['a', 'b']), s.literal('a'), s.literals(['b', 'c'])]),
+				'"a" | "b" | "c"'
+			],
+			[s.union([s.literal(0), s.literal(-0), s.literals([NaN, NaN])]), '0 | NaN'],
 			// the string `"null"` is quoted, and not the `null` of a `nullable`
 			[s.union([s.literal('null'), s.nullable(s.string)]), '"null" | string | null'],
-			// an empty union or one_of adds nothing, so a union of only those expects ''
-			[s.union([s.one_of([])]), ''],
-			[s.union([s.one_of([]), s.union([])]), ''],
-			[s.union([s.one_of([]), s.string]), 'string'],
+			// an empty union or literals adds nothing, so a union of only those expects ''
+			[s.union([s.literals([])]), ''],
+			[s.union([s.literals([]), s.union([])]), ''],
+			[s.union([s.literals([]), s.string]), 'string'],
 			// every object schema is `object`, an array is `array`
 			[
 				s.union([
@@ -111,11 +114,14 @@ describe('array, union, variant', () => {
 					s.strip_object({ c: s.string }),
 					s.object_with_rest({}, s.string),
 					s.record(s.number),
-					s.variant('k', [s.object({ k: s.literal('a') })])
+					s.tagged_union('k', [s.object({ k: s.literal('a') })])
 				]),
 				'object'
 			],
-			[s.union([s.number, s.variant('k', [s.object({ k: s.literal('a') })])]), 'number | object'],
+			[
+				s.union([s.number, s.tagged_union('k', [s.object({ k: s.literal('a') })])]),
+				'number | object'
+			],
 			[s.union([s.array(s.string), s.record(s.string)]), 'array | object'],
 			[s.union([s.number, s.array(s.union([s.string]))]), 'number | array'],
 			// an entry named `schema` is not a wrapper's
@@ -159,8 +165,8 @@ describe('array, union, variant', () => {
 		);
 	});
 
-	test('variant dispatches on the discriminator', () => {
-		const Shape = s.variant('kind', [
+	test('tagged_union dispatches on the discriminator', () => {
+		const Shape = s.tagged_union('kind', [
 			s.object({ kind: s.literal('circle'), radius: s.number }),
 			s.object({ kind: s.literal('square'), size: s.number })
 		]);
@@ -171,7 +177,7 @@ describe('array, union, variant', () => {
 		assert.deepEqual(issues_of(Shape, { kind: 'circle', radius: 'x' })[0]!.path, ['radius']);
 		assert.deepEqual(issues_of(Shape, { kind: 'line' }), [
 			{
-				kind: 'variant',
+				kind: 'tagged_union',
 				expected: '"circle" | "square"',
 				received: 'string',
 				path: ['kind'],
@@ -181,8 +187,8 @@ describe('array, union, variant', () => {
 		assert(!s.is(Shape, null));
 	});
 
-	test('of two variant options with one discriminator value, the later is picked', () => {
-		const Twice = s.variant('kind', [
+	test('of two tagged_union options with one discriminator value, the later is picked', () => {
+		const Twice = s.tagged_union('kind', [
 			s.object({ kind: s.literal('a'), first: s.number }),
 			s.object({ kind: s.literal('a'), second: s.number })
 		]);
@@ -239,10 +245,10 @@ describe('array, union, variant', () => {
 			assert.deepEqual(runs, { parse: depth + 1, is: depth + 1 });
 		});
 
-		test('is linear as a variant, whatever the order of the entries', () => {
+		test('is linear as a tagged_union, whatever the order of the entries', () => {
 			const runs = count_runs(
 				(n, Node) =>
-					s.variant(
+					s.tagged_union(
 						'op',
 						['a', 'b'].map((op) => s.object({ args: s.array(Node()), n, op: s.literal(op) }))
 					),
@@ -303,11 +309,11 @@ describe('probe mode', () => {
 		assert.strictEqual(ctx.issues, undefined);
 	});
 
-	test('is matches parse on unknown keys, variants, and messages', () => {
+	test('is matches parse on unknown keys, tagged unions, and messages', () => {
 		const Strict = s.object({ a: s.string });
 		assert(s.is(Strict, { a: 'x' }));
 		assert(!s.is(Strict, { a: 'x', b: 1 }));
-		const V = s.variant('kind', [s.object({ kind: s.literal('a') })]);
+		const V = s.tagged_union('kind', [s.object({ kind: s.literal('a') })]);
 		assert(!s.is(V, { kind: 'z' }));
 		assert(!s.is(s.message(s.strip_object({ a: s.message(s.string, 'x') }), 'y'), { a: 1 }));
 	});
@@ -415,9 +421,9 @@ describe('probe mode', () => {
 			}
 		]);
 		assert.strictEqual(reads, 1);
-		// a `variant` reads its discriminator to find the option, and again for the issue
+		// a `tagged_union` reads its discriminator to find the option, and again for the issue
 		reads = 0;
-		const V = s.variant('kind', [s.object({ kind: s.literal('a') })]);
+		const V = s.tagged_union('kind', [s.object({ kind: s.literal('a') })]);
 		const untagged = {
 			get kind() {
 				reads++;

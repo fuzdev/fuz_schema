@@ -37,7 +37,7 @@ import {
 	map_spec_children,
 	materialize_input,
 	show_spec,
-	vary_variants,
+	vary_tagged_unions,
 	type DifferentialKind,
 	type DifferentialSpec
 } from './differential_generate.ts';
@@ -575,7 +575,7 @@ const shrink_spec = (spec: DifferentialSpec): Array<DifferentialSpec> => {
 			spec.entries.forEach((_, i) => out.push({ ...spec, entries: spec.entries.toSpliced(i, 1) }));
 			out.push(...spec.entries.map(([, e]) => e), spec.rest);
 			break;
-		case 'variant':
+		case 'tagged_union':
 			break;
 		default:
 			if ('of' in spec && !Array.isArray(spec.of)) out.push(spec.of);
@@ -716,7 +716,7 @@ export const run_json_schema_differential = (
 	// draws of its own, apart from the generator's
 	const vary = create_seeded_rng(seed + 0x9e3779b9);
 	for (let i = 0; i < count; i++) {
-		const spec = vary_variants(vary, gen_root_spec(rng, focus));
+		const spec = vary_tagged_unions(vary, gen_root_spec(rng, focus));
 		let schema: s.AnySchema;
 		try {
 			schema = build_spec(spec, fuz);

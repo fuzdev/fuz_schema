@@ -115,7 +115,7 @@ describe('arrays are not objects', () => {
 		s.loose_object(entries),
 		s.object_with_rest(entries, s.unknown),
 		s.record(s.unknown),
-		s.variant('kind', [s.object({ kind: s.literal('a') })])
+		s.tagged_union('kind', [s.object({ kind: s.literal('a') })])
 	];
 
 	test('every object schema rejects an array, as it does any non-object', () => {
@@ -159,7 +159,7 @@ describe('arrays are not objects', () => {
 			assert.deepEqual(s.parse_or_throw(s.union([schema, s.array(s.number)]), [1]), [1]);
 			assert.deepEqual(
 				issues_of(s.object({ outer: s.array(schema) }), { outer: [{}, []] }).map((i) => i.path),
-				schema.kind === 'variant'
+				schema.kind === 'tagged_union'
 					? [
 							['outer', 0, 'kind'],
 							['outer', 1]
@@ -417,7 +417,7 @@ describe('copy on write', () => {
 			unknown: s.unknown,
 			number_or_nan: s.union([s.number, s.literal(NaN)]),
 			literal: s.literal(NaN),
-			one_of: s.one_of([1, NaN]),
+			literals: s.literals([1, NaN]),
 			check: s.check(() => true),
 			transform: s.transform((x) => x)
 		};
@@ -1503,10 +1503,10 @@ describe('object_with_rest', () => {
 		assert(s.is(s.object_with_rest({}, s.unknown), { a: undefined }));
 	});
 
-	test('variant refuses it as an option, in its types, and throws when one is forced', () => {
+	test('tagged_union refuses it as an option, in its types, and throws when one is forced', () => {
 		const Option = s.object_with_rest({ t: s.literal('a') }, s.number);
 		// @ts-expect-error its `def` is not the entries
-		assert.throws(() => s.variant('t', [Option]), TypeError);
+		assert.throws(() => s.tagged_union('t', [Option]), TypeError);
 	});
 
 	test('a failed probe has no output, and a union takes the copy of one that passed', () => {

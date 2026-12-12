@@ -28,7 +28,8 @@ use crate::issue::{MAX_ISSUES, PathSegment, Received, SchemaIssue, SchemaIssueKi
 use crate::js;
 use crate::json::{Json, Value};
 use crate::schema::{
-    Container, MAX_NESTING, NodeId, Schema, SchemaEntries, SchemaLiteral, SchemaNode, VariantDef,
+    Container, MAX_NESTING, NodeId, Schema, SchemaEntries, SchemaLiteral, SchemaNode,
+    TaggedUnionDef,
 };
 
 /// Where failures go.
@@ -59,7 +60,7 @@ pub enum Failure {
     /// The value did not match the node, a schema that fails with issues of
     /// this kind.
     Schema(SchemaIssueKind),
-    /// The value is at the discriminator of the `variant` node, and no option
+    /// The value is at the discriminator of the `tagged_union` node, and no option
     /// has it.
     Discriminator,
     /// The value is at a key the `object` node has no entry for.
@@ -74,7 +75,7 @@ impl Failure {
     pub const fn issue_kind(self) -> SchemaIssueKind {
         match self {
             Self::Schema(kind) => kind,
-            Self::Discriminator => SchemaIssueKind::Variant,
+            Self::Discriminator => SchemaIssueKind::TaggedUnion,
             Self::UnknownKey => SchemaIssueKind::UnknownKey,
             Self::MissingKey => SchemaIssueKind::MissingKey,
         }
@@ -281,18 +282,18 @@ fn expected(schema: &Schema, id: NodeId, node: &SchemaNode, failure: Failure) ->
         (Failure::UnknownKey, _) => "no unknown keys".to_owned(),
         (Failure::MissingKey, _) => "a required key".to_owned(),
         // the values of the options, in the order they first appear
-        (Failure::Discriminator, SchemaNode::Variant(variant)) => {
-            format_literals(variant.table.iter().map(|(literal, _)| literal))
+        (Failure::Discriminator, SchemaNode::TaggedUnion(tagged_union)) => {
+            format_literals(tagged_union.table.iter().map(|(literal, _)| literal))
         }
         (
             _,
             SchemaNode::LooseObject(_)
             | SchemaNode::StripObject(_)
             | SchemaNode::Record(_)
-            | SchemaNode::Variant(_),
+            | SchemaNode::TaggedUnion(_),
         ) => "object".to_owned(),
         (_, SchemaNode::Literal(literal)) => format_literals([literal]),
-        (_, SchemaNode::OneOf(literals)) => format_literals(literals.iter()),
+        (_, SchemaNode::Literals(literals)) => format_literals(literals.iter()),
         (_, SchemaNode::Union(options)) => schema
             .union_texts
             .get_or_write(id, || union_expected(&schema.nodes, options))
@@ -344,7 +345,7 @@ impl Parts {
 /// What an option adds to a union's `expected`, as the library's
 /// `describe_option` has it, each part once by its text, where it first
 /// appears: a union its options', at any depth, a `pipe` what its first
-/// schema adds, a `literal` or a `one_of` each value as `format_literals`
+/// schema adds, a `literal` or a `literals` each value as `format_literals`
 /// writes it, any object schema `object`, an `optional` or a `with_default`
 /// what its schema adds, a `nullable` that and then `null`, and any other node
 /// its kind. A `lazy` is its kind, so a recursive union is never followed back
@@ -362,7 +363,7 @@ fn describe_option(nodes: &[SchemaNode], id: NodeId, parts: &mut Parts) {
             }
         }
         SchemaNode::Literal(literal) => parts.add(Cow::Owned(format_literal(literal))),
-        SchemaNode::OneOf(literals) => {
+        SchemaNode::Literals(literals) => {
             for literal in literals {
                 parts.add(Cow::Owned(format_literal(literal)));
             }
@@ -371,7 +372,7 @@ fn describe_option(nodes: &[SchemaNode], id: NodeId, parts: &mut Parts) {
         | SchemaNode::LooseObject(_)
         | SchemaNode::StripObject(_)
         | SchemaNode::Record(_)
-        | SchemaNode::Variant(_) => parts.add(Cow::Borrowed("object")),
+        | SchemaNode::TaggedUnion(_) => parts.add(Cow::Borrowed("object")),
         SchemaNode::Optional(inner) => describe_option(nodes, *inner, parts),
         SchemaNode::WithDefault(def) => describe_option(nodes, def.schema, parts),
         SchemaNode::Nullable(inner) => {
@@ -471,7 +472,7 @@ pub fn run<R: Report>(schema: &Schema, mut id: NodeId, value: Value<'_>, report:
     }
 }
 
-/// What `rest` found: a verdict, or the option of a `variant` to go on with.
+/// What `rest` found: a verdict, or the option of a `tagged_union` to go on with.
 enum Rest {
     Matched(bool),
     Option(NodeId),
@@ -504,14 +505,14 @@ fn rest<R: Report>(schema: &Schema, id: NodeId, value: Value<'_>, report: &mut R
         SchemaNode::Array(inner) => array(schema, id, *inner, value, report),
         // each step reports its own failure, and the first one ends the pipe
         SchemaNode::Pipe(steps) => pipe(schema, steps, value, report),
-        SchemaNode::Variant(variant) => match select(variant, value) {
+        SchemaNode::TaggedUnion(tagged_union) => match select(tagged_union, value) {
             Selected::Option(option) => return Rest::Option(option),
-            Selected::NotObject => fail(id, SchemaIssueKind::Variant, value, report),
+            Selected::NotObject => fail(id, SchemaIssueKind::TaggedUnion, value, report),
             Selected::Unknown(discriminator) => fail_at(
                 id,
                 Failure::Discriminator,
                 discriminator,
-                Segment::Key(variant.key()),
+                Segment::Key(tagged_union.key()),
                 report,
             ),
         },
@@ -643,7 +644,7 @@ fn pipe<'a, R: Report>(
     true
 }
 
-/// What a `variant` makes of a value.
+/// What a `tagged_union` makes of a value.
 enum Selected<'a> {
     Option(NodeId),
     NotObject,
@@ -651,14 +652,14 @@ enum Selected<'a> {
     Unknown(Value<'a>),
 }
 
-fn select<'a>(variant: &VariantDef, value: Value<'a>) -> Selected<'a> {
+fn select<'a>(tagged_union: &TaggedUnionDef, value: Value<'a>) -> Selected<'a> {
     let Value::Object(fields) = value else {
         return Selected::NotObject;
     };
     let discriminator = fields
-        .get(variant.key())
+        .get(tagged_union.key())
         .map_or(Value::Undefined, Json::view);
-    variant
+    tagged_union
         .select(discriminator)
         .map_or(Selected::Unknown(discriminator), Selected::Option)
 }
@@ -683,9 +684,9 @@ fn scalar(node: &SchemaNode, value: Value<'_>) -> Result<(), SchemaIssueKind> {
         // `rest` reports the one value it refuses, as a missing key
         SchemaNode::Unknown => return Ok(()),
         SchemaNode::Literal(literal) => (literal.matches(value), SchemaIssueKind::Literal),
-        SchemaNode::OneOf(literals) => (
+        SchemaNode::Literals(literals) => (
             literals.iter().any(|literal| literal.matches(value)),
-            SchemaIssueKind::OneOf,
+            SchemaIssueKind::Literals,
         ),
         // a length action follows a string or an array, and a number action
         // is never true of anything but a number
@@ -733,7 +734,7 @@ fn scalar(node: &SchemaNode, value: Value<'_>) -> Result<(), SchemaIssueKind> {
         | SchemaNode::StripObject(_)
         | SchemaNode::Record(_)
         | SchemaNode::Array(_)
-        | SchemaNode::Variant(_)
+        | SchemaNode::TaggedUnion(_)
         | SchemaNode::Pipe(_)
         // `pipe` steps through it, the one place `build` lets it be
         | SchemaNode::ToLowerCase => unreachable!("`scalar` is handed a `{}`", node.kind()),

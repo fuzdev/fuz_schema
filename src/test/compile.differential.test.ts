@@ -238,9 +238,9 @@ describe('compiled code against the interpreter over recursive unions and inputs
 // objects of many entries, each with a `check`, a `transform`, or a `regex`
 // of its own, so a schema holds as many captured values as it has entries,
 // defaults beside them, nested `strip_object`s, one schema under two keys,
-// and a `one_of` on either side of the size where its test changes form.
+// and a `literals` on either side of the size where its test changes form.
 // What the emitter does by a count is crossed here: the names it makes
-// against the captured values', the values of a `one_of`, and the places
+// against the captured values', the values of a `literals`, and the places
 // that hold one schema, a union handed its key among them.
 const WIDE_COUNT = 150;
 const WIDE_UUID = '550e8400-e29b-41d4-a716-446655440000';
@@ -249,7 +249,7 @@ type Wide = [schema: s.AnySchema, valid: () => unknown];
 
 const gen_wide_entry = (rng: SeededRng, depth: number, i: number): Wide => {
 	const kinds = ['check', 'checks', 'regex', 'transform', 'lower', 'default', 'default_fn'];
-	kinds.push('optional', 'one_of', 'uuid', 'to_integer', 'check', 'regex', 'present');
+	kinds.push('optional', 'literals', 'uuid', 'to_integer', 'check', 'regex', 'present');
 	if (depth > 0) kinds.push('nested', 'array', 'union', 'record');
 	switch (rng.pick(kinds)) {
 		case 'check':
@@ -290,7 +290,7 @@ const gen_wide_entry = (rng: SeededRng, depth: number, i: number): Wide => {
 			return [s.with_default_fn(s.array(s.string), () => ['made']), () => undefined];
 		case 'optional':
 			return [s.optional(s.boolean), () => (rng.chance(0.5) ? undefined : true)];
-		case 'one_of': {
+		case 'literals': {
 			// on either side of the size where the values are tested one by one
 			const values: Array<s.SchemaLiteral> = Array.from(
 				{ length: 9 + rng.int(8) },
@@ -300,7 +300,7 @@ const gen_wide_entry = (rng: SeededRng, depth: number, i: number): Wide => {
 			const defined = values.slice();
 			// with `undefined`, which a missing key is not
 			if (rng.chance(0.3)) values.push(undefined);
-			return [s.one_of(values), () => rng.pick(defined)];
+			return [s.literals(values), () => rng.pick(defined)];
 		}
 		case 'present':
 			// a union that is handed its key, as an option of it tells a missing key from `undefined`

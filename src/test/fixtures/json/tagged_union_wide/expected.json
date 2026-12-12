@@ -1,7 +1,7 @@
 {
 	"schema": {
 		"schema": {
-			"kind": "variant",
+			"kind": "tagged_union",
 			"def": {
 				"key": "k",
 				"options": [
@@ -242,7 +242,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "\"m\" | 10 | \"b\" | true | -1.5 | null | \"\" | 0 | false | \"z\" | 2 | \"10\" | \"a\"",
 					"received": "string",
 					"path": [
@@ -259,7 +259,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "\"m\" | 10 | \"b\" | true | -1.5 | null | \"\" | 0 | false | \"z\" | 2 | \"10\" | \"a\"",
 					"received": "string",
 					"path": [
@@ -276,7 +276,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "\"m\" | 10 | \"b\" | true | -1.5 | null | \"\" | 0 | false | \"z\" | 2 | \"10\" | \"a\"",
 					"received": "string",
 					"path": [
@@ -321,7 +321,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "\"m\" | 10 | \"b\" | true | -1.5 | null | \"\" | 0 | false | \"z\" | 2 | \"10\" | \"a\"",
 					"received": "number",
 					"path": [
@@ -338,7 +338,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "\"m\" | 10 | \"b\" | true | -1.5 | null | \"\" | 0 | false | \"z\" | 2 | \"10\" | \"a\"",
 					"received": "number",
 					"path": [
@@ -355,7 +355,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "\"m\" | 10 | \"b\" | true | -1.5 | null | \"\" | 0 | false | \"z\" | 2 | \"10\" | \"a\"",
 					"received": "number",
 					"path": [
@@ -424,7 +424,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "\"m\" | 10 | \"b\" | true | -1.5 | null | \"\" | 0 | false | \"z\" | 2 | \"10\" | \"a\"",
 					"received": "array",
 					"path": [
@@ -441,7 +441,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "\"m\" | 10 | \"b\" | true | -1.5 | null | \"\" | 0 | false | \"z\" | 2 | \"10\" | \"a\"",
 					"received": "object",
 					"path": [
@@ -458,7 +458,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "\"m\" | 10 | \"b\" | true | -1.5 | null | \"\" | 0 | false | \"z\" | 2 | \"10\" | \"a\"",
 					"received": "undefined",
 					"path": [
@@ -482,7 +482,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "object",
 					"received": "array",
 					"path": [],

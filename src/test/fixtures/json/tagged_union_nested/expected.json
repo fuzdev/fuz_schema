@@ -8,7 +8,7 @@
 					"schema": {
 						"kind": "record",
 						"def": {
-							"kind": "variant",
+							"kind": "tagged_union",
 							"def": {
 								"key": "t",
 								"options": [
@@ -89,7 +89,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "object",
 					"received": "null",
 					"path": [
@@ -107,7 +107,7 @@
 			"valid": false,
 			"issues": [
 				{
-					"kind": "variant",
+					"kind": "tagged_union",
 					"expected": "\"a\" | \"b\"",
 					"received": "string",
 					"path": [

@@ -135,7 +135,7 @@ export const BENCHMARK_MISSING_REASONS = ['uncompiled', 'no_equivalent', 'differ
  *   would compare different work
  */
 export const BenchmarkMissing = s.object({
-	none: s.one_of(BENCHMARK_MISSING_REASONS),
+	none: s.literals(BENCHMARK_MISSING_REASONS),
 	/** What the script says of this cell, where it says more than the reason. */
 	why: s.nullable(NonEmptyString)
 });
@@ -164,7 +164,7 @@ const to_cell = <T extends s.Schema>(figure: T): s.Schema<s.Infer<T> | Benchmark
 export const is_benchmark_missing = (cell: object): cell is BenchmarkMissing => 'none' in cell;
 
 /** The regime a timing script ran in: every row in its library's process, or a process a row. */
-export const BenchmarkRegime = s.one_of(['shared', 'alone']);
+export const BenchmarkRegime = s.literals(['shared', 'alone']);
 
 /** How a timing script's rows were timed. */
 const timing_plan_shape = {
@@ -223,7 +223,7 @@ export const RunData = s.object({
 			 * output, and `issues` its parse of the invalid input with the list of
 			 * issues read, where `invalid` reads only whether the parse failed.
 			 */
-			input: s.one_of(['valid', 'invalid', 'guard', 'issues']),
+			input: s.literals(['valid', 'invalid', 'guard', 'issues']),
 			libs: s.record(TimingCell)
 		})
 	)
@@ -441,7 +441,7 @@ export const BundleData = s.object({
 	}),
 	/** This library alone, in bytes of `measure`. */
 	library: s.object({
-		measure: s.one_of(['gzip', 'minified']),
+		measure: s.literals(['gzip', 'minified']),
 		/** A bundle of `parse`. */
 		parse: PositiveInt,
 		/** A bundle of every runtime export of `schema.ts`. */
@@ -546,7 +546,7 @@ export const ColdstartData = s.object({
 	rows: s.array(
 		s.object({
 			scenario: NonEmptyString,
-			form: s.one_of(['bundled', 'unbundled']),
+			form: s.literals(['bundled', 'unbundled']),
 			/** A library with no entry of the form has a cell that says so, in place of its figures. */
 			libs: s.record(to_cell(ColdstartFigures))
 		})
@@ -589,7 +589,7 @@ export const WasmData = s.object({
 	payloads: s.array(
 		s.object({
 			size: NonEmptyString,
-			outcome: s.one_of(['valid', 'first_bad', 'last_bad']),
+			outcome: s.literals(['valid', 'first_bad', 'last_bad']),
 			items: PositiveInt,
 			/** Bytes of UTF-8. */
 			bytes: PositiveInt,
@@ -598,8 +598,8 @@ export const WasmData = s.object({
 			rows: s.array(
 				s.object({
 					/** How the caller holds the text, `null` for a row there to read the others by. */
-					holding: s.nullable(s.one_of(['string', 'bytes'])),
-					side: s.one_of(['js', 'wasm', 'reference']),
+					holding: s.nullable(s.literals(['string', 'bytes'])),
+					side: s.literals(['js', 'wasm', 'reference']),
 					label: NonEmptyString,
 					/** The median of the rounds, nanoseconds per call. */
 					ns: PositiveNumber,
@@ -664,7 +664,7 @@ const section_command_shape = {
  * one the run didn't start.
  */
 const to_section = <T extends s.Schema<any, any, string, s.SchemaEntries>>(data: T) =>
-	s.variant('status', [
+	s.tagged_union('status', [
 		s.object({ status: s.literal('measured'), ...section_command_shape, data }),
 		s.object({
 			status: s.literal('failed'),
@@ -716,7 +716,7 @@ export type BenchmarkFigureKind = (typeof BENCHMARK_FIGURE_KINDS)[number];
  */
 export const BenchmarkLibNote = s.object({
 	/** The kinds of figure the note qualifies. A chart or table of any of them prints it. */
-	about: s.pipe(s.array(s.one_of(BENCHMARK_FIGURE_KINDS)), s.min_length(1)),
+	about: s.pipe(s.array(s.literals(BENCHMARK_FIGURE_KINDS)), s.min_length(1)),
 	text: NonEmptyString
 });
 export type BenchmarkLibNote = s.Infer<typeof BenchmarkLibNote>;
@@ -768,9 +768,9 @@ export const BenchmarkLib = s.object({
 	 * theirs, its bar is drawn cut short, beside its number and its ratio, and
 	 * the chart says so. A table's numbers are whole either way.
 	 */
-	off_scale: s.array(s.one_of(BENCHMARK_FIGURE_KINDS)),
+	off_scale: s.array(s.literals(BENCHMARK_FIGURE_KINDS)),
 	/** How it runs a schema. The charts stripe the entries that are compiled. */
-	tier: s.one_of(BENCHMARK_LIB_TIERS)
+	tier: s.literals(BENCHMARK_LIB_TIERS)
 });
 export type BenchmarkLib = s.Infer<typeof BenchmarkLib>;
 
@@ -781,7 +781,7 @@ export type BenchmarkLib = s.Infer<typeof BenchmarkLib>;
  * tests and for building the site without a run. Only a `full` run's numbers
  * are results.
  */
-export const BenchmarkRunKind = s.one_of(['full', 'smoke', 'fixture']);
+export const BenchmarkRunKind = s.literals(['full', 'smoke', 'fixture']);
 export type BenchmarkRunKind = s.Infer<typeof BenchmarkRunKind>;
 
 const CommitHash = s.pipe(s.string, s.regex(/^[0-9a-f]{40}$/, 'a full commit hash'));
@@ -792,7 +792,7 @@ export const BenchmarkMeta = s.object({
 	generated_at: s.pipe(s.string, s.iso_datetime),
 	kind: BenchmarkRunKind,
 	/** The sections the run was narrowed to, `null` for a run of them all. */
-	only: s.nullable(s.pipe(s.array(s.one_of(BENCHMARK_IDS)), s.min_length(1))),
+	only: s.nullable(s.pipe(s.array(s.literals(BENCHMARK_IDS)), s.min_length(1))),
 	machine: s.object({
 		/** The name the machine is published under. */
 		name: NonEmptyString,
@@ -1217,7 +1217,7 @@ export const parse_benchmark_data = <TId extends BenchmarkId>(
 /**
  * A copy of `value`, which `schema` accepts, with every object's keys in the
  * order `schema` names them, so a file serializes the same however its
- * objects were built. A record keeps its own order, and a union or variant
+ * objects were built. A record keeps its own order, and a union or tagged union
  * takes the order of the first option that accepts the value.
  */
 export const order_keys_by_schema = (schema: s.AnySchema, value: unknown): unknown => {
@@ -1249,7 +1249,7 @@ export const order_keys_by_schema = (schema: s.AnySchema, value: unknown): unkno
 		case 'pipe':
 			return node.def.reduce((v: unknown, step) => order_keys_by_schema(step, v), value);
 		case 'union':
-		case 'variant': {
+		case 'tagged_union': {
 			const options: ReadonlyArray<s.AnySchema> =
 				node.kind === 'union' ? node.def : node.def.options;
 			const option = options.find((o) => s.is(o, value));

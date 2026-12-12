@@ -4,7 +4,7 @@ import type { JsonFixture } from '../json_test_helpers.ts';
 // a union names its options as `received` names values, each part once by its
 // text: a union among them by its own options, at any depth, a `pipe` by its
 // first schema, through a pipe that starts with a pipe, a wrapper by its
-// schema and a `nullable` then `null`, a `literal` or a `one_of` by its values,
+// schema and a `nullable` then `null`, a `literal` or a `literals` by its values,
 // and any object schema as `object`. A `lazy` is its kind
 export const fixture: JsonFixture = {
 	schema: s.object({
@@ -27,8 +27,8 @@ export const fixture: JsonFixture = {
 				s.nullable(s.union([s.string])),
 				s.lazy(() => s.union([s.number])),
 				s.array(s.union([s.boolean])),
-				s.variant('k', [s.object({ k: s.literal('a') })]),
-				s.one_of(['a', 1])
+				s.tagged_union('k', [s.object({ k: s.literal('a') })]),
+				s.literals(['a', 1])
 			])
 		),
 		twice: s.optional(
@@ -38,13 +38,13 @@ export const fixture: JsonFixture = {
 			s.union([
 				s.nullable(s.string),
 				s.literal(null),
-				s.one_of(['a', 'x | y', 'a"b', 0, 'a']),
+				s.literals(['a', 'x | y', 'a"b', 0, 'a']),
 				s.literal(-0),
 				s.optional(s.boolean),
 				s.with_default(s.array(s.number), []),
 				s.strip_object({ schema: s.number }),
 				s.union([]),
-				s.one_of([])
+				s.literals([])
 			])
 		)
 	}),

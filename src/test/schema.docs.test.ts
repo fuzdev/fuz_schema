@@ -39,7 +39,7 @@ const Holder = s.object({
 	/** The items doc. */
 	items: s.array(Strict)
 });
-const Variant = s.variant('kind', [
+const TaggedUnion = s.tagged_union('kind', [
 	s.object({
 		/** The discriminator doc. */
 		kind: s.literal('a'),
@@ -63,8 +63,8 @@ type UnionEntries =
 			/** The added doc. */
 			added: typeof s.string;
 	  };
-interface NamedOutput extends s.SchemaStrictObjectOutput<typeof Entries> {}
-interface NamedInput extends s.SchemaStrictObjectInput<typeof Entries> {}
+interface NamedOutput extends s.SchemaObjectOutput<typeof Entries> {}
+interface NamedInput extends s.SchemaObjectInput<typeof Entries> {}
 
 declare const strict_out: s.Infer<typeof Strict>;
 declare const strict_in: s.InferInput<typeof Strict>;
@@ -81,7 +81,7 @@ declare const union_out: s.Infer<s.LooseObjectSchema<UnionEntries>>;
 declare const union_rest_out: s.Infer<s.ObjectWithRestSchema<UnionEntries, typeof s.unknown>>;
 declare const extended_out: s.Infer<typeof Extended>;
 declare const holder_out: s.Infer<typeof Holder>;
-declare const variant_out: s.Infer<typeof Variant>;
+declare const tagged_union_out: s.Infer<typeof TaggedUnion>;
 declare const named_out: NamedOutput;
 declare const named_in: NamedInput;
 
@@ -111,8 +111,8 @@ holder_out./*holder_out.nested*/nested;
 holder_out.nested./*holder_out.nested.optional*/optional;
 holder_out./*holder_out.items*/items;
 holder_out.items[0]!./*holder_out.items.defaulted*/defaulted;
-if (variant_out.kind === 'a') variant_out./*variant_out.a*/a;
-variant_out./*variant_out.kind*/kind;
+if (tagged_union_out.kind === 'a') tagged_union_out./*tagged_union_out.a*/a;
+tagged_union_out./*tagged_union_out.kind*/kind;
 named_out./*named_out.required*/required;
 named_out./*named_out.defaulted*/defaulted;
 named_in./*named_in.optional*/optional;

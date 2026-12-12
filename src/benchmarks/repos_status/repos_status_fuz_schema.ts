@@ -4,14 +4,16 @@
  * parameter so `grade` can build it against two versions.
  *
  * Every object is strict and every union but the last is discriminated, so
- * nothing differs in kind: `discriminatedUnion` is `variant`, `enum` is
- * `one_of`, and a count is `pipe(number, safe_integer, min_value(0))`,
+ * nothing differs in kind: `discriminatedUnion` is `tagged_union`, `enum` is
+ * `literals`, and a count is `pipe(number, safe_integer, min_value(0))`,
  * since zod's `int` is an integer a double holds exactly.
  *
  * @module
  */
 
 import type * as schema_lib from '#lib/schema.ts';
+
+import { to_current_lib } from '../renamed_exports.ts';
 
 type SchemaLib = typeof schema_lib;
 
@@ -71,12 +73,13 @@ export type ReposStatusSchemas = Record<
 	schema_lib.AnySchema
 >;
 
-export const create_repos_status = (s: SchemaLib): ReposStatusSchemas => {
+export const create_repos_status = (lib: SchemaLib): ReposStatusSchemas => {
+	const s = to_current_lib(lib);
 	const REPOS_STATUS_FORMAT_VERSION = 20;
 	const Count = s.pipe(s.number, s.safe_integer, s.min_value(0));
 	const UnixSeconds = s.pipe(s.number, s.safe_integer, s.min_value(0));
 
-	const ReposSessionSource = s.one_of(['session_file', 'roster_worker']);
+	const ReposSessionSource = s.literals(['session_file', 'roster_worker']);
 
 	const ReposSession = s.object({
 		pid: Count,
@@ -86,7 +89,7 @@ export const create_repos_status = (s: SchemaLib): ReposStatusSchemas => {
 		source: ReposSessionSource
 	});
 
-	const ReposUnavailable = s.variant('kind', [
+	const ReposUnavailable = s.tagged_union('kind', [
 		s.object({ kind: s.literal('home_unknown') }),
 		s.object({ kind: s.literal('relative_config_dir'), path: s.string }),
 		s.object({ kind: s.literal('unreadable'), path: s.string, error: s.string }),
@@ -99,20 +102,20 @@ export const create_repos_status = (s: SchemaLib): ReposStatusSchemas => {
 		})
 	]);
 
-	const ReposSessions = s.variant('kind', [
+	const ReposSessions = s.tagged_union('kind', [
 		s.object({ kind: s.literal('available'), unscoped: s.array(ReposSession) }),
 		s.object({ kind: s.literal('unavailable'), reason: ReposUnavailable })
 	]);
 
-	const ReposEntryKind = s.one_of(['repo', 'reference']);
+	const ReposEntryKind = s.literals(['repo', 'reference']);
 
-	const ReposVisibility = s.one_of(['public', 'private']);
+	const ReposVisibility = s.literals(['public', 'private']);
 
-	const ReposCheckoutList = s.one_of(['requires', 'consults']);
+	const ReposCheckoutList = s.literals(['requires', 'consults']);
 
 	const ReposEntryName = s.object({ kind: ReposEntryKind, key: s.string });
 
-	const ReposRegistryIssue = s.variant('kind', [
+	const ReposRegistryIssue = s.tagged_union('kind', [
 		s.object({ kind: s.literal('repo_not_owned'), key: s.string, account: s.string }),
 		s.object({ kind: s.literal('fork_not_owned'), key: s.string }),
 		s.object({ kind: s.literal('dir_not_a_name'), entry: ReposEntryName, dir: s.string }),
@@ -134,7 +137,7 @@ export const create_repos_status = (s: SchemaLib): ReposStatusSchemas => {
 		s.object({ kind: s.literal('requires_and_consults'), key: s.string, target: s.string })
 	]);
 
-	const ReposBranchHold = s.one_of([
+	const ReposBranchHold = s.literals([
 		'pinned',
 		'entry',
 		'push_url',
@@ -148,16 +151,16 @@ export const create_repos_status = (s: SchemaLib): ReposStatusSchemas => {
 		'lfs_unscanned'
 	]);
 
-	const ReposRefreshHold = s.one_of(['pinned', 'entry', 'origin_not_https']);
+	const ReposRefreshHold = s.literals(['pinned', 'entry', 'origin_not_https']);
 
-	const ReposCloneHold = s.one_of(['entry', 'busy', 'unprobed_worktree']);
+	const ReposCloneHold = s.literals(['entry', 'busy', 'unprobed_worktree']);
 
-	const ReposRefreshVerdict = s.variant('kind', [
+	const ReposRefreshVerdict = s.tagged_union('kind', [
 		s.object({ kind: s.literal('act') }),
 		s.object({ kind: s.literal('held'), by: ReposRefreshHold })
 	]);
 
-	const ReposPresence = s.variant('kind', [
+	const ReposPresence = s.tagged_union('kind', [
 		s.object({ kind: s.literal('present') }),
 		s.object({ kind: s.literal('missing') }),
 		s.object({ kind: s.literal('not_a_repo') })
@@ -170,19 +173,19 @@ export const create_repos_status = (s: SchemaLib): ReposStatusSchemas => {
 		sparse: s.nullable(s.string)
 	});
 
-	const ReposCloneVerdict = s.variant('kind', [
+	const ReposCloneVerdict = s.tagged_union('kind', [
 		s.object({ kind: s.literal('act'), recipe: ReposCloneRecipe }),
 		s.object({ kind: s.literal('held'), recipe: ReposCloneRecipe, by: ReposCloneHold })
 	]);
 
-	const ReposSyncAction = s.variant('kind', [
+	const ReposSyncAction = s.tagged_union('kind', [
 		s.object({ kind: s.literal('push'), commits: Count }),
 		s.object({ kind: s.literal('fast_forward'), commits: Count }),
 		s.object({ kind: s.literal('move') }),
 		s.object({ kind: s.literal('rebase'), ahead: Count, behind: Count })
 	]);
 
-	const ReposBranchNeedsHuman = s.one_of([
+	const ReposBranchNeedsHuman = s.literals([
 		'diverged',
 		'diverged_published',
 		'diverged_merge',
@@ -193,9 +196,9 @@ export const create_repos_status = (s: SchemaLib): ReposStatusSchemas => {
 		'upstream_not_a_branch'
 	]);
 
-	const ReposCleanupReason = s.one_of(['merged', 'upstream_gone']);
+	const ReposCleanupReason = s.literals(['merged', 'upstream_gone']);
 
-	const ReposVerdict = s.variant('kind', [
+	const ReposVerdict = s.tagged_union('kind', [
 		s.object({ kind: s.literal('quiet') }),
 		s.object({ kind: s.literal('act'), action: ReposSyncAction }),
 		s.object({ kind: s.literal('held'), action: ReposSyncAction, by: ReposBranchHold }),
@@ -214,7 +217,7 @@ export const create_repos_status = (s: SchemaLib): ReposStatusSchemas => {
 		partial_filter: s.nullable(s.string)
 	});
 
-	const ReposHead = s.variant('kind', [
+	const ReposHead = s.tagged_union('kind', [
 		s.object({ kind: s.literal('branch'), name: s.string }),
 		s.object({ kind: s.literal('detached'), commit: s.string })
 	]);
@@ -226,7 +229,7 @@ export const create_repos_status = (s: SchemaLib): ReposStatusSchemas => {
 		conflicted: Count
 	});
 
-	const ReposInProgressOp = s.one_of([
+	const ReposInProgressOp = s.literals([
 		'rebase',
 		'merge',
 		'cherry_pick',
@@ -248,7 +251,7 @@ export const create_repos_status = (s: SchemaLib): ReposStatusSchemas => {
 		busy: s.array(ReposSession)
 	});
 
-	const ReposRelation = s.variant('kind', [
+	const ReposRelation = s.tagged_union('kind', [
 		s.object({ kind: s.literal('in_sync') }),
 		s.object({ kind: s.literal('ahead'), commits: Count }),
 		s.object({ kind: s.literal('behind'), commits: Count }),
@@ -277,7 +280,7 @@ export const create_repos_status = (s: SchemaLib): ReposStatusSchemas => {
 		followed: s.nullable(ReposRelation)
 	});
 
-	const ReposUnprobedWhy = s.variant('kind', [
+	const ReposUnprobedWhy = s.tagged_union('kind', [
 		s.object({ kind: s.literal('prunable') }),
 		s.object({ kind: s.literal('missing') }),
 		s.object({ kind: s.literal('failed'), error: s.string })
@@ -289,7 +292,7 @@ export const create_repos_status = (s: SchemaLib): ReposStatusSchemas => {
 		staged: s.nullable(s.boolean)
 	});
 
-	const ReposPruneLoss = s.variant('kind', [
+	const ReposPruneLoss = s.tagged_union('kind', [
 		s.object({ kind: s.literal('operation'), op: ReposInProgressOp }),
 		s.object({ kind: s.literal('detached_head') }),
 		s.object({ kind: s.literal('unknown_head') }),
@@ -301,7 +304,7 @@ export const create_repos_status = (s: SchemaLib): ReposStatusSchemas => {
 		s.object({ kind: s.literal('relative_gitdir'), git_dir: s.string })
 	]);
 
-	const ReposPrune = s.variant('kind', [
+	const ReposPrune = s.tagged_union('kind', [
 		s.object({ kind: s.literal('safe') }),
 		s.object({ kind: s.literal('loses'), losses: s.array(ReposPruneLoss) }),
 		s.object({ kind: s.literal('moved'), to: s.array(s.string) })
@@ -325,34 +328,34 @@ export const create_repos_status = (s: SchemaLib): ReposStatusSchemas => {
 		}
 	});
 
-	const ReposOriginRemote = s.variant('kind', [
+	const ReposOriginRemote = s.tagged_union('kind', [
 		s.object({ kind: s.literal('url'), url: s.string }),
 		s.object({ kind: s.literal('no_url') }),
 		s.object({ kind: s.literal('missing') })
 	]);
 
-	const ReposOriginByHand = s.one_of([
+	const ReposOriginByHand = s.literals([
 		'outside_repo_file',
 		'valueless_url',
 		'empty_value',
 		'several_urls'
 	]);
 
-	const ReposOriginFix = s.variant('kind', [
+	const ReposOriginFix = s.tagged_union('kind', [
 		s.object({ kind: s.literal('add') }),
 		s.object({ kind: s.literal('set_url') }),
 		s.object({ kind: s.literal('by_hand'), reason: ReposOriginByHand })
 	]);
 
-	const ReposUnreachableCause = s.one_of(['dns', 'connection', 'host_key', 'auth']);
+	const ReposUnreachableCause = s.literals(['dns', 'connection', 'host_key', 'auth']);
 
-	const ReposRefGoneFix = s.variant('kind', [
+	const ReposRefGoneFix = s.tagged_union('kind', [
 		s.object({ kind: s.literal('unset_refspec'), pattern: s.string }),
 		s.object({ kind: s.literal('set_branches'), branch: s.nullable(s.string) }),
 		s.object({ kind: s.literal('by_hand') })
 	]);
 
-	const ReposFetchFailure = s.variant('kind', [
+	const ReposFetchFailure = s.tagged_union('kind', [
 		s.object({ kind: s.literal('ref_gone'), refname: s.string, fix: ReposRefGoneFix }),
 		s.object({
 			kind: s.literal('unreachable'),
@@ -374,13 +377,13 @@ export const create_repos_status = (s: SchemaLib): ReposStatusSchemas => {
 		s.object({ kind: s.literal('legacy_remotes_unreadable'), path: s.string })
 	]);
 
-	const ReposVisibilityCheck = s.variant('kind', [
+	const ReposVisibilityCheck = s.tagged_union('kind', [
 		s.object({ kind: s.literal('leak') }),
 		s.object({ kind: s.literal('private') }),
 		s.object({ kind: s.literal('unknown'), failure: ReposFetchFailure })
 	]);
 
-	const ReposProbeErrorKind = s.one_of([
+	const ReposProbeErrorKind = s.literals([
 		'path_unreadable',
 		'non_utf8_path',
 		'config_unreadable',
@@ -397,7 +400,7 @@ export const create_repos_status = (s: SchemaLib): ReposStatusSchemas => {
 		message: s.string
 	});
 
-	const ReposNeedsHuman = s.variant('kind', [
+	const ReposNeedsHuman = s.tagged_union('kind', [
 		s.object({ kind: s.literal('not_a_repo'), detail: s.string }),
 		s.object({
 			kind: s.literal('operation_in_progress'),
@@ -475,7 +478,7 @@ export const create_repos_status = (s: SchemaLib): ReposStatusSchemas => {
 		visibility_check: s.nullable(ReposVisibilityCheck)
 	});
 
-	const ReposRepairBlock = s.variant('kind', [
+	const ReposRepairBlock = s.tagged_union('kind', [
 		s.object({ kind: s.literal('rewrites'), path: s.string, git_dir: s.string }),
 		s.object({ kind: s.literal('claimed_dir'), git_dir: s.string }),
 		s.object({ kind: s.literal('swapped'), git_dir: s.string, with: s.string }),
@@ -490,7 +493,7 @@ export const create_repos_status = (s: SchemaLib): ReposStatusSchemas => {
 		owned: s.boolean
 	};
 
-	const ReposUnregisteredClone = s.variant('kind', [
+	const ReposUnregisteredClone = s.tagged_union('kind', [
 		s.object({ ...unregistered_clone_fields, kind: s.literal('clone') }),
 		s.object({ ...unregistered_clone_fields, kind: s.literal('worktree') }),
 		s.object({
@@ -528,7 +531,7 @@ export const create_repos_status = (s: SchemaLib): ReposStatusSchemas => {
 		hint: s.nullable(s.string)
 	};
 
-	const ReposStatusErrorBody = s.variant('kind', [
+	const ReposStatusErrorBody = s.tagged_union('kind', [
 		s.object({ ...error_body_fields, kind: s.literal('references_with_targets') }),
 		s.object({ ...error_body_fields, kind: s.literal('root_not_found') }),
 		s.object({ ...error_body_fields, kind: s.literal('registry_not_found') }),
