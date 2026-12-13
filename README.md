@@ -102,7 +102,8 @@ with a human steering the design.
 
 - You are happy with your existing schema library, want to avoid adding risk to your supply chain,
 	or want to support an existing community.
-	I only recommend fuz_schema for those interested in the [Fuz stack](https://www.fuz.dev/stack).
+	I only recommend fuz_schema for those interested in the [Fuz stack](https://www.fuz.dev/stack)
+	([Fuz intro post](https://www.fuz.dev/blog/1-fuz-is-a-free-software-stack-for-human-agency)).
 - When valid input must parse as fast as possible without compiling at runtime:
   ArkType AOT is faster there, and this library's AOT mode writes only a guard.
 - When refusing invalid input fast matters most: TypeBox, ArkType, and ArkType AOT are faster.
