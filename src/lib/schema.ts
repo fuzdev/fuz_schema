@@ -1877,8 +1877,13 @@ export interface RecordSchema<T extends Schema> extends Schema<
 > {}
 
 /**
- * Matches an object with string keys whose values all match `schema`.
- * The output is the input itself when no value changed.
+ * Matches an object where the value of every own enumerable string key matches `schema`.
+ * An array is refused, and any other object is taken, such as a `Map` or a `Date`. A key that is
+ * not one of those, such as an inherited key or a symbol, isn't looked at: it stays on an input that comes back as the output, and a copy leaves it out.
+ *
+ * The output is the input itself when no value changed and there is no own `__proto__` key.
+ * That key's value is validated as any other's, and the key is then left out of the output,
+ * since assigning it would set the prototype.
  */
 // @__NO_SIDE_EFFECTS__
 export const record = <T extends Schema>(schema: T): RecordSchema<T> => ({
@@ -1922,17 +1927,21 @@ export interface SchemaKeyedRecordDef<K extends Schema, V extends Schema> {
 	readonly value: V;
 }
 
-// whether two types are the same type, not only assignable both ways
+/** Whether two types are the same type, not only assignable both ways. */
 type SchemaSame<A, B> =
 	(<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 
-// the mark of the names `N`, a brand or a flavor
+/** The marker of the names `N`: a `Brand` where `TBrand` is `true`, and otherwise a `Flavor`. */
 type SchemaMark<TBrand extends boolean, N extends string> = TBrand extends true
 	? Brand<N>
 	: Flavor<N>;
 
-// `M` with one round of the marks of `Brand` or of `Flavor` taken off, a name
-// at a time, or all of a mark's names at once where they are one mark
+/**
+ * `M` with one round of its marks taken off, brands or flavors as `TBrand` says. `N` is the
+ * names of those marks. The result is a union with one member for each name: `M` without the
+ * mark of that name, or `M` as it is where that mark holds other names too. A mark of several
+ * names comes off whole where it is the only brand, or the only flavor.
+ */
 type SchemaMarkOff<M, N extends string, TBrand extends boolean> = (N extends unknown
 	? M extends infer L & SchemaMark<TBrand, N>
 		? L
@@ -1953,7 +1962,11 @@ type SchemaUnmarkOnce<M> =
 				: SchemaMarkOff<M, N, false>
 			: M;
 
-// `M`, a string, with every `Brand` and `Flavor` taken off, a few deep
+/**
+ * `M`, a string, with its brands and flavors taken off, in at most four rounds. A string with
+ * more nested marks than that keeps some, and so does one with a mark of several names beside
+ * another mark of its sort.
+ */
 type SchemaUnmarked<M, D extends Array<1> = []> = D['length'] extends 4
 	? M
 	: M extends unknown
@@ -1964,8 +1977,10 @@ type SchemaUnmarked<M, D extends Array<1> = []> = D['length'] extends 4
 			: M
 		: never;
 
-// each member of `K` that is a literal with a mark as the literal alone, as a
-// property name can't carry a mark, and every other member as it is
+/**
+ * Each member of `K` that is a literal with a mark as the literal alone, as a property name
+ * can't carry a mark, and every other member as it is.
+ */
 type SchemaKeyedRecordKeys<K> = K extends unknown
 	? SchemaUnmarked<K> extends infer L extends string
 		? Partial<Record<L, unknown>> extends Record<L, unknown>
@@ -1975,14 +1990,13 @@ type SchemaKeyedRecordKeys<K> = K extends unknown
 	: never;
 
 /**
- * An object of the keys `K` and the values `V`: `Record<K, V>` where `K` is
- * every string, or a branded or flavored one, and every key optional where `K`
- * is a set of literals, as `keyed_record` needs no key. A literal key loses a
- * brand or a flavor, as a property name can't carry one:
- * `keyed_record(brand(literals(['a', 'b']), 'L'), number)` outputs
- * `{a?: number; b?: number}`, where `keyed_record(Uuid, number)` outputs
- * `Record<Uuid, number>`. Only this library's marks are taken off: a literal
- * intersected with any other type is no property name, and gives no key.
+ * An object of the keys `K` and the values `V`. Where `K` holds a literal every key is
+ * optional, as `keyed_record` needs no key. Otherwise it is `Record<K, V>`.
+ *
+ * A literal key loses a brand or a flavor, as a property name can't carry one:
+ * `keyed_record(brand(literals(['a', 'b']), 'L'), number)` outputs `{a?: number; b?: number}`,
+ * where `keyed_record(Uuid, number)` outputs `Record<Uuid, number>`. A literal intersected
+ * with any other type gives no key.
  */
 export type SchemaKeyedRecord<K extends string, V> =
 	// a record of the keys whose every key is optional needs none of them only
@@ -2010,33 +2024,19 @@ export interface KeyedRecordSchema<
 > {}
 
 /**
- * Matches an object whose every own enumerable string key matches `key` and
- * whose every value matches `value`, as `record` matches the values:
- * `keyed_record(pipe(string, regex(/^[a-z]+$/)), number)` matches `{a: 1}`
- * and refuses `{A: 1}`, at the key `A`.
+ * Matches an object where every own enumerable string key matches `key` and its value matches
+ * `value`: `keyed_record(pipe(string, regex(/^[a-z]+$/)), number)` matches `{a: 1}` and refuses
+ * `{A: 1}`. What `record` says of arrays and of other keys holds here too.
  *
- * - No key is needed: a `literals` or a `literal` key types the output's keys
- *   as optional, and an object without them matches.
- * - What `key` gives is the output's key, so `pipe(string, to_lower_case)`
- *   writes `{A: 1}` as `{a: 1}`. Two keys that give one, as `a` and `A` there,
- *   are the last one's value in the first one's place, and a key that gives
- *   `__proto__` is left out, as assigning it would set the prototype.
- * - A key that fails is an issue of kind `invalid_key`, with the `expected`
- *   and `received` of `key`, `'string'` unless a step of `key` changed the
- *   type, and the key last in its path unless `key` added to it with a
- *   `check_at`, in the input's order among the values' issues. `value` is not
- *   run on its value. `get_issue_value` gives the last key of the path for
- *   it. A `message` on `key` labels it, and its function is handed the key
- *   and the issue `key` reported.
- * - Keys are read as `record` reads them: own enumerable string keys, an own
- *   `__proto__` key run through `key` and its value through `value`, and
- *   left out where `key` gives it as `__proto__`, an array refused, and a
- *   class instance taken.
- * - The output is the input itself when every key gives itself and no value
- *   changed.
- *
- * @param key - the schema of every key, run on the key as a string
- * @param value - the schema of every value
+ * - No key is needed. Where `key` is a `literal` or a `literals`, `{}` still matches, and the
+ *   output's keys are typed as optional.
+ * - The output's key is what `key` gives, so `pipe(string, to_lower_case)` makes `{a: 1}` of
+ *   `{A: 1}`. When two keys give the same one, the last one's value is kept.
+ * - When `key` gives `__proto__`, the key and its value are left out, since assigning it would
+ *   set the prototype.
+ * - A key that `key` refuses is an `invalid_key` issue, and `value` isn't run on its value.
+ * - The output is the input itself when every key gives itself, no value changed, and no key
+ *   was left out.
  */
 // @__NO_SIDE_EFFECTS__
 export const keyed_record = <K extends Schema<string, string>, V extends Schema>(
@@ -2135,46 +2135,25 @@ export interface UnionSchema<T extends ReadonlyArray<Schema>> extends Schema<
 > {}
 
 /**
- * Matches the first of `options` that accepts the value.
- * On failure reports one issue, not the options' own. It names the options
- * as `received` names values, each part once by its text, where it first
- * appears: a union among them by its own options, at any depth, a `pipe` by
- * its first schema, a `nullable` by its schema's and then `null`, an
- * `optional`, a `with_default`, or a `with_default_fn` by its schema's, a
- * `literal` or a `literals` by each of its values as they write them, any object
- * schema, a `record`, a `keyed_record`, and a `tagged_union` included, as
- * `object`, and any other schema by its kind, but a kind defined outside the
- * library whose name holds `object`, `record`, or `tagged`, which is `object`
- * too. So
- * `union([number, union([nullable(string), pipe(literals(['a', 'b']), check(..)), loose_object({})])])`
- * expects `number | string | null | "a" | "b" | object`, and a union with
- * nothing to name, as `union([])` has, expects `''`.
+ * Matches the first of `options` that accepts the value. When none does, it reports one issue
+ * of its own and none of the options'. Its `expected` names what the options take, such as
+ * `number | "a" | object`, where any object schema or record is `object`.
  *
- * As an object entry it hands every option the object and the key when any of
- * them takes them. So a missing key matches only where an option lets its key
- * be missing, as an `optional` does and an `unknown` doesn't, and with none it
- * fails as any other value does, with the union's issue. The first option
- * that matches is the union's, and a missing key it leaves `undefined` stays
- * out: `union([unknown, optional(string)])` accepts a missing key with the
- * `optional`. When the option that matches fills a value in, as a
- * `with_default` or a `with_default_fn` does, the key is optional and the
- * `undefined` it reads as is for the options before to match: each of them
- * that takes the object and the key is run again without them, and the first
- * that matches is the union's. So
- * `union([pipe(unknown, ...), with_default(...)])` runs the pipe's steps on
- * `undefined` in place of filling the default in, and
- * `union([unknown, with_default(...)])` leaves the key out. The `make` of a
- * `with_default_fn` there is called, and what it returns dropped. An option
- * run again runs twice in the parse, and a `transform` in it that the first
- * run reached runs twice too, once more for each enclosing union that tries
- * it again.
+ * As an object entry, a missing key matches where an option lets the key be missing, as an
+ * `optional` does and an `unknown` doesn't. When none does, the issue is the union's and not a
+ * `missing_key`.
  *
- * A recursive union whose options walk a node's children before an entry
- * tells them apart takes time exponential in the input's depth, as each
- * option walks them again at every level: with two such options the time
- * doubles with each level. On untrusted input of that shape use `tagged_union`,
- * which dispatches on a `literal` discriminator, put each option's `literal`
- * entries first, or use `memo_union`.
+ * An option that fills a missing key in, as a `with_default` does, gives way to an option
+ * before it that accepts `undefined`, even one that needs its key. So
+ * `union([unknown, with_default(string, 'd')])` leaves the key out. To fill the key in, put the
+ * default first, or around the union. Options before it can be run again to find this out, so
+ * a `transform` in one can run more than once in a parse, and a `with_default_fn` can call its
+ * `make` for a value that isn't used.
+ *
+ * A recursive union can take time exponential in the input's depth. It does where the options
+ * walk a node's children before an entry tells them apart, since each option walks them again
+ * at every level. On untrusted input, use `tagged_union`, put the `literal` entries that tell
+ * the options apart first in each, or use `memo_union`.
  */
 // @__NO_SIDE_EFFECTS__
 export const union = <const T extends ReadonlyArray<Schema>>(options: T): UnionSchema<T> => {
@@ -2250,56 +2229,32 @@ export const union = <const T extends ReadonlyArray<Schema>>(options: T): UnionS
 };
 
 /**
- * A `union` that keeps, for one parse, what it gave for each object or array
- * it is probed with, and gives that back when it is probed with the same one
- * again. A recursive `union` whose options walk a node's children before an
- * entry rules them out takes time exponential in the input's depth, as each
- * option walks them again at every level; this one reads back what it gave
- * a node, so its options walk a node's children once where every recursive
- * schema they read is a `memo_union` too. Its `kind` and `def` are `union`'s,
- * and so are its verdicts
- * and its issues: a reader of a schema's data, `to_schema_json` included,
- * takes it as a `union`, and one that must tell it apart asks
- * `is_memo_union`.
+ * A `union` for recursive schemas, which keeps what it gave for each object or array during a
+ * parse, and gives it back when it is tried on the same one again. A `union` whose options walk
+ * a node's children before an entry tells them apart can take exponential time, see `union`.
+ * This one walks them once.
  *
- * Use it where two options could take the same object or array and reach a
- * `lazy` without a `literal` entry telling them apart first, as in
- * `lazy(() => memo_union([object({args: array(Node), op: literal('a')}), ...]))`.
- * `tagged_union` is the cheaper way out when the options have a `literal`
- * discriminator, and so is putting first in each option the `literal`
- * entries that tell the options apart.
- * The memo is in the union that tries the options again, so on a chain of
- * such unions each link is a `memo_union`, and where an option reads into
- * another recursive union, as `M` in
- * `L = lazy(() => memo_union([object({x: array(L), t: literal('a')}), loose_object({x: array(M)})]))`,
- * that union is one too. The memo is by the object: a step before it that
- * returns a new object, as a `transform` that copies does, leaves it nothing
- * to find, so such a step goes inside an option.
+ * Use it where two options could take the same object or array and reach a `lazy` before a
+ * `literal` entry tells them apart, as in
+ * `lazy(() => memo_union([object({args: array(Node), op: literal('a')}), ...]))`. A
+ * `tagged_union`, or `literal` entries put first, is cheaper where the options allow it.
  *
- * It keeps only what it gives while probing, which is how a `union` runs its
- * options and how `is` runs: a union that is itself not probed runs as
- * `union` does, and what its options hold is probed. What it keeps assumes
- * the answer on an object depends on the object alone, which a getter, a
- * `Proxy`, or a `check` with state can break. Where one does, `is` and
- * `parse` can differ, as only probing reads the memo: `is` probes everything,
- * and `parse` probes only what a union holds. Where a value comes back from
- * the memo:
+ * Avoid two things that leave the time exponential:
  *
- * - a `transform`, a `check`, or a `with_default_fn`'s `make` beneath the
- *   union is not run again for an object the union is probed with again, by
- *   another option or where the input holds it twice, where under `union` it
- *   runs each time
- * - an input that holds the same object twice gets the same output object in
- *   both places
- * - a cyclic input still recurses until the stack runs out, as with `union`
+ * - An option reads into another recursive union that is a plain `union`. Make each one a
+ *   `memo_union`.
+ * - A step before the union returns a new object, as a `transform` that copies does. What is
+ *   kept is found by the object's identity, so put such a step inside an option, and have
+ *   it keep the children as they are.
  *
- * The memo is a `WeakMap` for each parse, from each object or array probed to
- * what came back, held in a `WeakMap` by the parse's context and dropped with
- * it, so nothing of one parse reaches another. A context is one parse: a
- * `SchemaContext` run again keeps its memo, which answers for an object it
- * kept, changed since or not. Each probe of an object or an array looks it
- * up, which costs a union that walks nothing again, and a parse that probes
- * one allocates the map.
+ * Its verdicts and issues are those of a `union` as long as the answer for an object depends on
+ * that object alone. A getter, a `Proxy`, or a `check` with state can break that, and `is` and
+ * `parse` can then differ. Where a kept answer is given back:
+ *
+ * - A `transform`, a `check`, or a `with_default_fn`'s `make` under the union isn't run again.
+ * - An input that holds one object in two places gets one output object in both.
+ *
+ * Its `kind` and `def` are those of a `union`, and `is_memo_union` tells it apart.
  */
 // @__NO_SIDE_EFFECTS__
 export const memo_union = <const T extends ReadonlyArray<Schema>>(options: T): UnionSchema<T> => {
@@ -2335,7 +2290,9 @@ export const memo_union = <const T extends ReadonlyArray<Schema>>(options: T): U
 		return output;
 	};
 	// what tells a reader it is a `memo_union`, see `is_memo_union`: its
-	// options, in a registry beside the schemas, so the schema stays its three fields
+	// options, in a registry beside the schemas, so the schema stays its three fields.
+	// Every copy of this module in the JS realm shares the registry, so its shape is a
+	// contract between versions, and one that changes it takes a new key
 	(
 		(globalThis as unknown as Record<symbol, WeakSet<object> | undefined>)[
 			Symbol.for('@fuzdev/fuz_schema/memo_union')
@@ -2351,28 +2308,15 @@ export const memo_union = <const T extends ReadonlyArray<Schema>>(options: T): U
 };
 
 /**
- * Whether `schema` was made by `memo_union`, which its `kind` doesn't say, as
- * it is a `union`'s. For a reader that runs a schema by other code than its
- * `run`, as `compile.ts` does, and must keep what a `memo_union` keeps.
+ * Whether `schema` was made by `memo_union`, whose `kind` is `'union'` too. It is for a reader
+ * that runs a schema by code of its own, as `compile.ts` does. Such a reader has to keep what a
+ * `memo_union` keeps, or its time can be exponential.
  *
- * It is told by the schema's `def`, the options array, which `memo_union`
- * records in a registry beside the schemas. So a `flavor`, a `brand`, a
- * `meta`, and a `message` of a `memo_union` are one too, as each has that
- * `def`. A `union` is not one, nor is a schema written by hand with a
- * `union`'s `kind` and options of its own.
+ * The mark is on the options array, which is the schema's `def`. So a `flavor`, a `brand`, a
+ * `meta`, or a `message` of a `memo_union` is one too. So is a `union` made from the same array:
+ * give it its own, as `union([...options])`, to keep the two apart.
  *
- * The mark is of the array, so every schema that holds the one array is told
- * alike: a `union` made from a `memo_union`'s own `def`, or from an array a
- * `memo_union` was made from, is told as one. A reader then keeps a memo for
- * a `union`, which gives the same verdicts and outputs. Give each its own
- * array, as `union([...options])`, to tell them apart.
- *
- * The registry is one for the whole JS realm, on `globalThis` under
- * `Symbol.for('@fuzdev/fuz_schema/memo_union')`, as the metadata registry of
- * `meta.ts` is, so a `memo_union` made through one copy of this module is
- * told through any other. That makes its shape a contract between versions:
- * a `WeakSet` of the options arrays. A version that changes it takes a new
- * key.
+ * It also tells a `memo_union` made through another copy of this module.
  */
 export const is_memo_union = (schema: AnySchema): boolean =>
 	!!(globalThis as unknown as Record<symbol, WeakSet<object> | undefined>)[
@@ -2401,9 +2345,11 @@ export interface TaggedUnionSchema<
  *
  * An input without the key reads as `undefined` there, so it selects an option
  * whose literal is `undefined`, and that option's entry then fails it as a
- * `missing_key`.
+ * `missing_key`. A value no option has is one issue at `key`.
  *
- * @param key - the discriminator, which must be a `literal` entry in every option
+ * Of two options with the same literal, the later is the one selected.
+ *
+ * @param key - the discriminator, which must be a `literal` entry in every option. One that is a `literals` or an `optional` compiles, and its option never matches
  */
 // @__NO_SIDE_EFFECTS__
 export const tagged_union = <
@@ -2434,18 +2380,16 @@ export const tagged_union = <
 //
 
 /**
- * The `def` of a `pipe`: its schema, then its actions. An interface, so a
+ * The `def` of a `pipe`: its schema, then its steps. An interface, so a
  * declaration that holds one names it and doesn't write out `SchemaNode`, the
  * union of every kind.
  */
 export interface SchemaPipeDef extends ReadonlyArray<SchemaNode> {}
 
 /**
- * A `pipe` that starts with `T`. Its type-only `~types` holds as `first` what
- * a value reaches first, `T` or, where `T` is a pipe, the first of that, as
- * the runtime reads it, which an object schema reads to tell whether a missing
- * key can match it. So a pipe that starts with a pipe of a `string` is a
- * `PipeSchema` of a `string` too.
+ * The type of a `pipe` that starts with `T` and outputs `TOutput`. Its type-only `first` is what
+ * a value reaches first: `T`, or the `first` of `T` where `T` is itself a pipe. The object
+ * schemas read it to tell whether a missing key can match.
  */
 export type PipeSchema<TOutput, T extends Schema> = Schema<
 	TOutput,
@@ -2454,8 +2398,10 @@ export type PipeSchema<TOutput, T extends Schema> = Schema<
 	SchemaPipeDef
 > & { readonly '~types'?: { readonly input: InferInput<T>; readonly first: PipeHead<T> } };
 
-// what a value reaches first in a pipe that starts with `T`: the `first` of a
-// pipe, which is never a pipe, and `T` itself otherwise
+/**
+ * What a value reaches first in a pipe that starts with `T`: the `first` of a pipe, which is
+ * never a pipe, and `T` itself otherwise.
+ */
 type PipeHead<T> = T extends {
 	readonly kind: 'pipe';
 	readonly '~types'?: { readonly first: infer U };
@@ -2463,14 +2409,16 @@ type PipeHead<T> = T extends {
 	? U
 	: T;
 
-// what a `pipe` takes as a step. An action, whose `~types` says `action`, is
-// checked by its `~accepts` alone, as a parameter is, so one that takes more
-// than it is given is taken. Any other schema is checked by its input, as a
-// property is, so its input must be assignable to `TInput`: a wider one is
-// refused though it would match, and a `union` or a `lazy` that holds an
-// action, or a `pipe` that starts with one, keeps the action's input, so one
-// narrower is taken.
-// `TRefines` is `true` for a `SchemaRefinement`
+/**
+ * What a `pipe` takes as a step given a `TInput`. `TRefines` is `true` for a `SchemaRefinement`.
+ *
+ * An action, whose `~types` says `action`, is checked by its `~accepts` alone, as a parameter
+ * is, so one that takes more than it is given is taken.
+ *
+ * Any other schema is checked by its input, as a property is, so its input must be assignable
+ * to `TInput`. A wider one is refused though it would match. A narrower one is taken, such as
+ * that of a `union` or a `lazy` that holds an action, or of a `pipe` that starts with one.
+ */
 interface PipeStep<TInput, TOutput, TRefines> {
 	readonly kind: string;
 	readonly def: unknown;
@@ -2481,18 +2429,16 @@ interface PipeStep<TInput, TOutput, TRefines> {
 	readonly '~refines'?: TRefines;
 }
 
-// what a step given `TInput` outputs: `TInput` itself, for a refinement. The
-// fold is of the pipe's output only: each step is given the declared output of
-// the step before it, so in `pipe(literals([1, 2]), integer, check(...))` the
-// `check` is given a `number` and the pipe outputs `1 | 2`, and a `flavor` of a
-// step after `integer` flavors that `number`
+/**
+ * What a step given `TInput` outputs: `TInput` itself for a refinement, and otherwise `TOutput`.
+ *
+ * Only the pipe's own output is worked out this way. Each step is given the declared output of
+ * the step before it, so in `pipe(literals([1, 2]), integer, check(...))` the `check` is given a
+ * `number`, and the pipe outputs `1 | 2`.
+ */
 type PipeStepOutput<TInput, TOutput, TRefines> = [TRefines] extends [true] ? TInput : TOutput;
 
-/**
- * The overloads of `pipe`: a schema and one to four steps, each an action or
- * a schema. A pipe of more starts with a pipe,
- * `pipe(pipe(schema, a, b, c, d), e)`, which runs as one.
- */
+/** The overloads of `pipe`, for a schema and one to four steps. */
 export interface SchemaPipeFactory {
 	<T extends Schema, O1, R1>(
 		schema: T,
@@ -2531,27 +2477,21 @@ export interface SchemaPipeFactory {
 }
 
 /**
- * Runs `schema` then each action on its output, stopping at the first failure.
- * It takes one to four actions, which its types can follow. A pipe of more
- * starts with a pipe of four, `pipe(pipe(schema, a, b, c, d), e)`, which runs
- * as one pipe.
+ * Runs `schema`, then each step on the output of the one before, stopping at the first failure.
+ * It takes one to four steps, each an action or another schema. A longer one starts with a
+ * pipe, `pipe(pipe(schema, a, b, c, d), e)`, which runs as one.
  *
- * As an object entry it hands `schema` the object and the key when `schema`
- * takes them, so `pipe(unknown, ...)` fails a missing key and runs no action.
- * The actions are handed neither.
+ * As an object entry, a pipe that starts with an `optional` runs no step when the key is
+ * missing, and the key stays out of the output. So
+ * `object({a: pipe(optional(string), check(...))})` accepts `{}` whatever the check says, and a
+ * `transform` there can't fill the key in: use `with_default` for that. When the key is there
+ * every step runs, on `undefined` too.
  *
- * As an object entry whose key is missing, a pipe that starts with an
- * `optional` runs no action, and the key stays out of the output:
- * `object({a: pipe(optional(string), check(...))})` accepts `{}` whatever the
- * check says, and a `transform` there writes no key. `with_default` and
- * `with_default_fn` are what fill a missing key in. With the key there every
- * action runs, on `undefined` too.
+ * That is for a pipe that is the entry itself, or is under a `message` that is. Inside a
+ * `nullable`, a `lazy`, or a `union` its steps run on the `undefined` a missing key reads as.
+ * So do the steps of a pipe that starts with one of those around an `optional`.
  *
- * That is of an `optional` itself, and of a pipe that starts with such a
- * pipe, as the entry itself or under a `message`. Under a `nullable`, a
- * `lazy`, or a `union` its actions run on the `undefined` a missing key reads
- * as, and so do a pipe's after a `nullable`, a `lazy`, or a `union` that
- * reaches an `optional`.
+ * A pipe that starts with an `unknown` fails a missing key, as `unknown` does.
  */
 // @__NO_SIDE_EFFECTS__
 export const pipe: SchemaPipeFactory = (
@@ -2617,34 +2557,20 @@ export const pipe: SchemaPipeFactory = (
 //
 
 /**
- * Resolves to `T`, in a form nothing is inferred through. An action's `T` is the
- * type it is given, which comes from its input in a `pipe` and never from what
- * the schema around that `pipe` expects, which is any schema and would make it
- * `any`. For the same reason the bound of a value action is typed by whether
- * it is a number or a bigint and its `def` apart from `T`: either of them
- * typed `T` would have the bound's literal type inferred as the value's. A
- * `pipe` writes its output in it too: inferred from what the schema around it
- * expects, the output would be `any`, and so would the value an unannotated
- * `check` or `transform` at its end is given. The `extends T` bound keeps the
- * result assignable to `T` while `T` is still generic, and the tuple keeps it
- * from distributing over a generic `T`, which would have the `check` at the
- * end of a pipe of a generic schema typed from the pipe's declared type and
- * not as the schema's output. So a function that pipes its own generic action
- * or schema can return the pipe as its declared type, and inference is blocked
- * all the same.
+ * Resolves to `T`, in a form TypeScript infers nothing through. The outputs of a `pipe` and of
+ * the refinements with a type parameter are written in it, so that a step is typed by the step
+ * before it and not by what the code around the `pipe` expects. Without it an unannotated
+ * `check` in a `message` at the end of a `pipe` can be given `unknown` or `any`.
  *
- * Exported so a declaration emitted for such a function can name it: inlined,
- * the bound would refer to a type parameter the emitted file doesn't declare.
+ * The `extends T` bound keeps the result assignable to `T` while `T` is generic, so a function
+ * that pipes its own generic action or schema can return the pipe as its declared type.
+ *
+ * Exported so a declaration emitted for such a function can name it: inlined, the bound would
+ * refer to a type parameter the emitted file doesn't declare.
  */
 export type Uninferred<T> = [T] extends [infer U extends T] ? U : never;
 
-/**
- * Fails a value whose `length` is less than `min`: of a string its UTF-16
- * code units, and of an array its items. In a `pipe` its output is the type
- * of the step before it.
- *
- * @param min - the least length that passes
- */
+/** Fails a value whose `length` is less than `min`, in UTF-16 code units for a string. */
 // @__NO_SIDE_EFFECTS__
 export const min_length = <T extends { length: number }>(
 	min: number
@@ -2660,12 +2586,7 @@ export const min_length = <T extends { length: number }>(
 	};
 };
 
-/**
- * Fails a value whose `length` is more than `max`, as `min_length` reads it.
- * In a `pipe` its output is the type of the step before it.
- *
- * @param max - the greatest length that passes
- */
+/** Fails a value whose `length` is more than `max`, in UTF-16 code units for a string. */
 // @__NO_SIDE_EFFECTS__
 export const max_length = <T extends { length: number }>(
 	max: number
@@ -2681,14 +2602,11 @@ export const max_length = <T extends { length: number }>(
 	};
 };
 
-/**
- * Fails a number or a bigint that is not `>= min`, so `NaN` fails. In a
- * `pipe` its output is the type of the step before it.
- *
- * @param min - the least value that passes, a bigint for a bigint and a number for a number
- */
+/** Fails a number or a bigint that is not `>= min`, so `NaN` fails. */
 // @__NO_SIDE_EFFECTS__
 export const min_value = <T extends number | bigint>(
+	// the bound isn't typed `T`, here and in `max_value`: TypeScript would infer its literal type
+	// as the value's
 	min: T extends bigint ? bigint : number
 ): SchemaRefinement<Uninferred<T>, T, 'min_value', number | bigint> => {
 	let expected: string | undefined;
@@ -2700,12 +2618,7 @@ export const min_value = <T extends number | bigint>(
 	};
 };
 
-/**
- * Fails a number or a bigint that is not `<= max`, so `NaN` fails. In a
- * `pipe` its output is the type of the step before it.
- *
- * @param max - the greatest value that passes, a bigint for a bigint and a number for a number
- */
+/** Fails a number or a bigint that is not `<= max`, so `NaN` fails. */
 // @__NO_SIDE_EFFECTS__
 export const max_value = <T extends number | bigint>(
 	max: T extends bigint ? bigint : number
@@ -2720,10 +2633,8 @@ export const max_value = <T extends number | bigint>(
 };
 
 /**
- * Fails a number that isn't an integer: one with a fraction, and alone `NaN`
- * and the infinities too. An integer past the safe range passes, as it is an
- * integer: `safe_integer` is the stricter test. In a `pipe` its output is
- * the type of the step before it: `pipe(literals([1, 2]), integer)` gives `1 | 2`.
+ * Fails a number that isn't an integer. One past the safe range passes, such as `1e300`, which
+ * `safe_integer` refuses.
  */
 export const integer: SchemaRefinement<number, number, 'integer', undefined> = {
 	kind: 'integer',
@@ -2732,10 +2643,8 @@ export const integer: SchemaRefinement<number, number, 'integer', undefined> = {
 };
 
 /**
- * Fails a number that isn't a safe integer: an integer from
- * `Number.MIN_SAFE_INTEGER` to `Number.MAX_SAFE_INTEGER`, the range in which
- * every integer is a double of its own. In a `pipe` its output is the type of
- * the step before it, as `integer`'s is.
+ * Fails a number that isn't an integer from `Number.MIN_SAFE_INTEGER` to
+ * `Number.MAX_SAFE_INTEGER`, where each integer is the only one that rounds to its double.
  */
 export const safe_integer: SchemaRefinement<number, number, 'safe_integer', undefined> = {
 	kind: 'safe_integer',
@@ -2744,23 +2653,18 @@ export const safe_integer: SchemaRefinement<number, number, 'safe_integer', unde
 };
 
 /**
- * Fails a string that `pattern` doesn't match. In a `pipe` it is typed as the
- * step before it, so a literal or a brand is kept.
+ * Fails a string that `pattern` doesn't match. For a UUID or a date and time in UTC, use `uuid`
+ * or `iso_datetime`: `to_schema_json` can write those, and refuses a `regex`.
  *
- * `to_schema_json` refuses it, as it holds a `RegExp`. For a UUID or a date
- * and time in UTC, use `uuid` or `iso_datetime`, which it writes.
- *
- * @param pattern - without the `g` or `y` flag, under which a test starts where the last one ended
  * @param expected - describes what was expected, defaulting to the pattern as `String` writes it
- * @throws TypeError when `pattern` has the `g` or `y` flag
+ * @throws TypeError when `pattern` has the `g` or `y` flag, under which a test starts where the last one ended
  */
 // @__NO_SIDE_EFFECTS__
 export const regex = <T extends string>(
 	pattern: RegExp,
 	expected: string = String(pattern)
 ): SchemaRefinement<Uninferred<T>, T, 'regex', RegExp> => {
-	// either keeps a `lastIndex` between parses: a `y` then matches from where
-	// the last match ended, and a `g` fails every other string it should take
+	// either keeps a `lastIndex` between parses, so a test starts where the last match ended
 	if (pattern.global || pattern.sticky) throw TypeError('g or y flag');
 	return {
 		kind: 'regex',
@@ -2769,16 +2673,20 @@ export const regex = <T extends string>(
 	};
 };
 
-// the grammars are in `docs/formats.md`, which says why each is the one it is.
-// A UUID is read by its char codes, which takes less time than a `RegExp` of
-// its grammar: one loop over the 36 chars, a `-` where the mask of the dash
-// positions 8, 13, 18, and 23 has a bit and a hex digit of either case
-// elsewhere, as a shift takes its count modulo 32. Then the version, from 1 to
-// 8, and the variant, 8, 9, a, or b of either case, each by a bit of a mask the
-// same way: of the hex digits only those take a bit that is set. On a version
-// or a variant outside the RFC's, the nil and the max UUID.
+/** Matches the nil and the max UUID, of a string that already has the layout of a UUID. */
 const NIL_OR_MAX = /^[-0]+$|^[-f]+$/i;
 
+/**
+ * Whether `value` is a UUID by the grammar in `docs/formats.md`. That grammar is also in
+ * `json_schema.ts` and in the Rust crate's `format.rs`, and a change to one is a change to all.
+ * It reads char codes, which takes less time than a `RegExp`.
+ *
+ * Each mask is shifted by a position or a char code, a count that a shift takes modulo 32, and
+ * the low bit of the result is the answer. The first mask has the positions of the dashes, 8,
+ * 13, 18, and 23. The last two have the versions, 1 to 8, and the variants, 8, 9, a, and b of
+ * either case. No other hex digit takes a set bit of theirs, and by then both chars are known
+ * to be hex digits.
+ */
 const is_uuid = (value: string): boolean => {
 	if (value.length !== 36) return false;
 	for (let i = 0; i < 36; i++) {
@@ -2793,16 +2701,19 @@ const is_uuid = (value: string): boolean => {
 	);
 };
 
+/**
+ * The grammar of `iso_datetime`, from `docs/formats.md`. It is also in `json_schema.ts` and in
+ * the Rust crate's `format.rs`, and a change to one is a change to all.
+ */
 const ISO_DATETIME =
 	/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,9})?Z$/;
 
 /**
- * Fails a string that isn't a UUID of RFC 9562: five groups of hex digits,
- * 8-4-4-4-12, with a version from 1 to 8 and the RFC's variant, or the nil
- * or the max UUID. Either case of hex digit passes, and the output is the
- * string as given. Fails any value that isn't a string, where `regex` would
- * convert it.
- * In a `pipe` its output is the type of the step before it.
+ * Fails a string that isn't a UUID of RFC 9562: five groups of hex digits, 8-4-4-4-12, with a
+ * version from 1 to 8 and the RFC's variant, or the nil or the max UUID. Hex digits of either
+ * case pass, and the output keeps their case.
+ *
+ * It fails any value that isn't a string, where a `regex` would convert it.
  */
 export const uuid: SchemaRefinement<string, string, 'uuid', undefined> = {
 	kind: 'uuid',
@@ -2816,7 +2727,7 @@ export const uuid: SchemaRefinement<string, string, 'uuid', undefined> = {
  * `2024-02-29T23:59:59.123Z`: a real date of a four-digit year, a `T`, the
  * time with its seconds, a fraction of 1 to 9 digits or none, and a `Z`.
  * No offset, no lowercase `t` or `z`, and no leap second. Fails any value
- * that isn't a string. In a `pipe` its output is the type of the step before it.
+ * that isn't a string.
  */
 export const iso_datetime: SchemaRefinement<string, string, 'iso_datetime', undefined> = {
 	kind: 'iso_datetime',
@@ -2826,21 +2737,11 @@ export const iso_datetime: SchemaRefinement<string, string, 'iso_datetime', unde
 };
 
 /**
- * Replaces a string with `value.toLowerCase()`, its lowercase by Unicode's
- * mappings and in no locale, and never fails. A step after it in a `pipe` is
- * given the lowercase: `pipe(string, to_lower_case, min_length(2))` reads the
- * length of what `toLowerCase` gave, which is not always the input's.
+ * Replaces a string with its `toLowerCase()`, which can be of another length: a `min_length`
+ * after it in a `pipe` reads the length of the lowercase.
  *
- * In a `pipe` it outputs a `string`, as the value is a new one: a literal or
- * a brand of the step before it is not kept, and one around the pipe is,
- * `brand(pipe(string, uuid, to_lower_case), 'Uuid')`. Outside a `pipe` it
- * calls `toLowerCase` on whatever it is given, which throws on a value that
- * has none, as `undefined`, a missing key included, does.
- *
- * `to_json_schema` writes no keyword for it, as Zod writes none for its
- * `toLowerCase`, and refuses a step but a `uuid` that reads another string
- * than its document: after it on the input side, and before it on the output
- * side. `to_schema_json` writes it after a `string`.
+ * It outputs a plain `string`, so a literal type or a brand from a step before it is lost. Brand
+ * the whole pipe instead, see `brand`.
  */
 export const to_lower_case: SchemaAction<string, string, 'to_lower_case', undefined> = {
 	kind: 'to_lower_case',
@@ -2848,28 +2749,31 @@ export const to_lower_case: SchemaAction<string, string, 'to_lower_case', undefi
 	run: (value) => value.toLowerCase()
 };
 
-/** The `def` of `to_integer`: the grammar it reads, both options written. */
+/** The `def` of `to_integer`: its `ToIntegerOptions`, with each default filled in. */
 export interface SchemaToIntegerDef {
-	/** Whether a `-` is refused, so only an optional `+` comes before the digits. */
 	readonly unsigned: boolean;
-	/** Whether Unicode `White_Space` before and after the integer is taken and dropped. */
 	readonly trim: boolean;
 }
 
 /** Options of `to_integer`. */
 export interface ToIntegerOptions {
-	/** Refuse a `-`, as Rust's `str::parse::<u64>` does. Defaults to `false`. */
+	/**
+	 * Whether to refuse a `-`, as Rust's `str::parse::<u64>` does. A `+` is still taken.
+	 * @default false
+	 */
 	unsigned?: boolean;
 	/**
-	 * Take Unicode `White_Space` before and after the integer, the characters
-	 * Rust's `str::trim` drops: JavaScript's `\s` and U+0085, but U+FEFF.
-	 * Defaults to `false`.
+	 * Whether to take and drop white space around the integer, as Rust's `str::trim` drops it.
+	 * It is Unicode's `White_Space`: JS's `\s` with U+0085 and without U+FEFF.
+	 * @default false
 	 */
 	trim?: boolean;
 }
 
-// the grammars of `to_integer`, by `unsigned` and twice `trim`. Unicode
-// `White_Space`, which Rust's `str::trim` drops, is `\s` but U+FEFF, and U+0085
+/**
+ * The grammars of `to_integer`, indexed by `unsigned + 2 * trim`. The white space is Unicode's
+ * `White_Space`, which is `\s` without U+FEFF and with U+0085.
+ */
 const INTEGER_PATTERNS = [
 	/^[+-]?\d+$/,
 	/^\+?\d+$/,
@@ -2880,28 +2784,15 @@ const INTEGER_EXPECTED = 'a safe integer in decimal digits';
 const UNSIGNED_INTEGER_EXPECTED = 'an unsigned safe integer in decimal digits';
 
 /**
- * Replaces a string of decimal digits with the integer it spells, a `number`,
- * and fails a string that spells none or one past the safe integers. The
- * grammar is Rust's `str::parse::<i64>`: an optional `+` or `-`, then one or
- * more ASCII digits, leading zeros taken, and nothing else, so `''`, a space,
- * an exponent, a fraction, `0x10`, and `1_000` fail. `unsigned` refuses the
- * `-`, as `str::parse::<u64>` does, and `trim` takes Unicode `White_Space`
- * around it, as `str::trim` drops it. A `-0` gives `0`.
+ * Replaces a string of decimal digits with the integer it spells, a `number`:
+ * `pipe(string, to_integer(), min_value(1), max_value(1000))`. It fails a string in any other
+ * form, and one that spells an integer past the safe range.
  *
- * In a `pipe` it follows a string and outputs a `number`, so the bounds after
- * it are of the integer: `pipe(string, to_integer(), min_value(1), max_value(1000))`.
- * Its issue is of kind `to_integer`, expected `'a safe integer in decimal
- * digits'`, or `'an unsigned safe integer in decimal digits'`, whether the
- * grammar or the range failed, and received `'string'` in a `pipe` and the
- * type of the value given outside one. Outside a `pipe` it fails any value
- * that isn't a string, where a test of its grammar alone would convert it.
+ * By default the grammar is that of Rust's `str::parse::<i64>`: an optional `+` or `-`, then one
+ * or more ASCII digits, with leading zeros allowed. So `''`, `'1e3'`, `'1.0'`, and `'0x10'`
+ * fail, all of which `Number` reads as an integer. `'-0'` gives `0`.
  *
- * `to_json_schema` writes it on the output side as an `integer` within the
- * bounds after it, and on the input side as a `pattern` of exactly the
- * strings those bounds take. `to_schema_json` refuses it, as the Rust crate
- * does not carry it.
- *
- * @param options - `unsigned` refuses a `-`, and `trim` takes white space around the integer
+ * It fails any value that isn't a string.
  */
 // @__NO_SIDE_EFFECTS__
 export const to_integer = (
@@ -2932,13 +2823,6 @@ export const to_integer = (
 /**
  * Fails when `fn` returns `false`.
  *
- * In a `pipe` it is typed as the step before it, and `fn` may take more than
- * that, as `check((v: unknown) => ...)` after `string`, whose output is still
- * a `string`. Outside a `pipe` it takes what `fn` does.
- *
- * `to_schema_json` refuses it, as it holds a function.
- *
- * @param fn - returns `false` for a value that fails
  * @param expected - describes what was expected, defaulting to `'check'`
  */
 // @__NO_SIDE_EFFECTS__
@@ -2951,11 +2835,15 @@ export const check = <V extends T, T = V>(
 	run: (value, ctx) => (fn(value) ? value : fail(ctx, 'check', value, expected))
 });
 
-// what `TPath`, keys from a value of type `T` in, outermost first, leads to:
-// `never` where a key isn't one of the value's. A key of an array or a tuple
-// is a number, any of them, and of a union a key of every member; `null` and
-// `undefined` are skipped, as the walk reads `undefined` through them. Any
-// key of `unknown` and `any` leads to `unknown`, as nothing says it isn't one
+/**
+ * What `TPath`, keys from a value of type `T` in, outermost first, leads to, and `never` where
+ * a key isn't one of the value's.
+ *
+ * - A key of an array or a tuple is any number.
+ * - A key of a union is one that every member has.
+ * - `null` and `undefined` are skipped, as `check_at` reads `undefined` through them.
+ * - Any key of `unknown` or `any` leads to `unknown`, as nothing says it isn't one.
+ */
 type SchemaPathValue<T, TPath extends ReadonlyArray<PropertyKey>> = TPath extends readonly []
 	? T
 	: unknown extends T
@@ -2970,10 +2858,10 @@ type SchemaPathValue<T, TPath extends ReadonlyArray<PropertyKey>> = TPath extend
 					: never
 			: never;
 
-// a key of a value of type `T`, any of `unknown` and `any`
+/** A key of a value of type `T`, and any key where `T` is `unknown` or `any`. */
 type SchemaKeyOf<T> = unknown extends T ? PropertyKey : keyof NonNullable<T>;
 
-// `TPath` where it leads somewhere in a `T`, and `never` where it doesn't
+/** `TPath` where it leads somewhere in a `T`, and `never` where it doesn't. */
 type SchemaPathOf<T, TPath extends ReadonlyArray<PropertyKey>> = [
 	SchemaPathValue<T, TPath>
 ] extends [never]
@@ -2981,34 +2869,21 @@ type SchemaPathOf<T, TPath extends ReadonlyArray<PropertyKey>> = [
 	: TPath;
 
 /**
- * Fails when `fn` returns `false`, as `check` does, with its issue at `path`
- * below the value: a check of an object that is about one of its fields, as
- * `check_at('confirm', (v) => v.password === v.confirm)` is. The issue's path
- * is from the root, as every issue's is, the keys above the value then `path`.
+ * A `check` that reports its issue at `path` below the value, for a check of an object that is
+ * about one of its fields: `check_at('confirm', (v) => v.password === v.confirm)`. A `pipe`
+ * stops at its first failure, so of several `check_at`s in one only the first to fail reports.
  *
- * `path` is a key of the value, or the keys from the value in, each a key of
- * what the one before leads to, and a typo fails to compile in either form.
- * A key of a `union` is one of every option's, of a `record` any string, of
- * an array any number, and of `unknown` anything; a `nullable` is read
- * through. It is checked against the value's type and never
- * types it, which comes from the step before in a `pipe`, as a `check`'s does.
- * Of a value of a generic type, a key is checked against the type's
- * constraint, and a path of keys is refused unless `fn` names the type of
- * its parameter, which the path is then checked against, as is a key or
- * path typed wider than a literal.
+ * `path` is checked against the value's type, and a key that type doesn't have fails to compile.
+ * Where the type is generic, an array of keys compiles only when `fn` annotates its parameter
+ * with a type that isn't, which the path is then checked against.
  *
- * Its `received` is the type of the value at `path`, read through the value's
- * keys, own or inherited, as an object schema reads an entry, and `undefined`
- * where it leads through something that isn't an object. So
- * `get_issue_value(issue, input)` finds it where the path is of own keys, and
- * refuses otherwise.
+ * The issue's `received` is the type of the value at `path`, and `undefined` where the path
+ * leads through something that isn't an object.
  *
- * It is a `check` to every reader: its `kind` is `'check'`, its `def` is `fn`,
- * and `path` is in neither. A `pipe` stops at the first step that fails, so
- * of several `check_at`s one at a time reports its issue.
+ * Its `kind` is `'check'` and its `def` is `fn`, so code that reads a schema as data can't see
+ * `path`.
  *
  * @param path - a key, or the keys from the value in, outermost first
- * @param fn - returns `false` for a value that fails
  * @param expected - describes what was expected, defaulting to `'check'`
  */
 // @__NO_SIDE_EFFECTS__
@@ -3051,13 +2926,8 @@ export const check_at: {
 };
 
 /**
- * Replaces the value with what `fn` returns, and reports no failure. It is an
- * action that changes the value, so not a refinement: in a `pipe` the steps
- * after it are given what `fn` returns, and the output is typed from it.
- *
- * `to_schema_json` refuses it, as it holds a function.
- *
- * @param fn - given the value, and returns the output
+ * Replaces the value with what `fn` returns. It reports no failure, and an error `fn` throws is
+ * thrown by the parse.
  */
 // @__NO_SIDE_EFFECTS__
 export const transform = <T, O>(

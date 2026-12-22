@@ -328,6 +328,9 @@ Things that are easy to break without a test noticing:
   `src/test/schema.emit.test.ts` reads the declared type of every export of
   `schema.ts` and `meta.ts` that is or returns a schema, and fails on one
   outside those.
+- **Some types are exported only so consumers' emitted declarations can name
+  them**, and their comments say so. Unexporting one fails a consumer's
+  declaration emit, or writes the type out in place.
 - **Outside probe mode `ctx.issues.length` is `Math.min(ctx.fails, 100)`.**
   Past the hundredth failure `fail` counts and builds no issue, a cap that is
   fixed and silent in `parse`'s result, and `MAX_ISSUES` in the Rust crate.
