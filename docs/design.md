@@ -1050,7 +1050,7 @@ which carries metadata over and so holds its read of the registry.
   attaches it to one object, and a layer that has the key as `undefined` has
   cleared it for the layers under it, as `to_json_schema` reads it too.
   `collect_schema_meta` reads every schema a value
-  can reach instead, each once: every step of a `pipe`, every option, and
+  can reach instead: every step of a `pipe`, every option, and
   with `structural` what a container holds, but the layers under one that
   cleared the key. Both find metadata attached to
   the schema given to `message`, which carries it over.
@@ -1223,8 +1223,8 @@ Where zod writes something else, this library:
 - `uuid` and `iso_datetime` write this library's grammars as their `pattern`,
   see [formats.md](formats.md).
 - a `with_default_fn` writes no `default`, since calling `make` to read one
-  could do anything, nor the `default` of what it holds, which `make`
-  replaces.
+  could do anything, and drops one the schema it holds wrote in the same node,
+  which `make` replaces.
 - `integer` writes `type: 'integer'`, where the nearest zod schema is a
   refined number, which zod writes as a `number`.
 - a `pipe` that is the entry and starts with an `optional` leaves its key

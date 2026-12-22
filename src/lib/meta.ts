@@ -1,6 +1,6 @@
 /**
  * Metadata for schemas, kept beside them in a registry so a schema stays the
- * three-field object it is and a bundle that attaches none pays nothing.
+ * three-field object it is.
  *
  * `meta` returns a copy of a schema with metadata attached, and `get_meta`
  * reads it back. The metadata belongs to that one object:
@@ -9,24 +9,13 @@
  *   is still there.
  * - `message` builds a new schema and carries the metadata over to it, the
  *   same object, so it is found on either.
- * - Every wrapper and container builds a new schema, which has none. A
- *   wrapper holds the schema it was given under `def.schema`, so metadata
- *   on a wrapped schema is found by walking to it.
+ * - Every wrapper and container builds a new schema, which has none. It holds
+ *   the schema it was given in its `def`, so that schema's metadata is found by
+ *   walking to it. `introspect.ts` has the walks.
  *
- * `SchemaMeta` has `description` built in and takes other keys by
- * declaration merging.
- *
- * The registry is one for the whole JS realm, on `globalThis` under
- * `Symbol.for('@fuzdev/fuz_schema/meta')`, so every copy of this module
- * shares it: a second install of the package, a bundler's duplicate, another
- * version that keeps it there. Metadata attached through one copy is read through any other.
- * That makes the registry's shape a contract between versions: a `WeakMap`
- * from schema object to its metadata object, which `meta` replaces with a
- * merged copy and never mutates. A version that changes it takes a new key.
- * `message` in `schema.ts` reads and writes it by the same key.
- *
- * Import as a namespace or by name:
- * `import {meta, get_meta} from '@fuzdev/fuz_schema/meta.ts'`.
+ * From version 0.2.1 on, every copy of this module in a JS realm shares one
+ * registry, so metadata attached through a second install or a bundler's duplicate
+ * is read through any other. `docs/design.md` §Metadata has the reasons.
  *
  * @module
  */
@@ -53,12 +42,15 @@ export interface SchemaMeta {
 
 type Registry = WeakMap<AnySchema, SchemaMeta>;
 
-// held weakly, so metadata lives as long as its schema and no longer.
-// The key holds the package's name, which no other package can publish under,
-// and no version: the shape is the contract. `message` in `schema.ts` reads
-// it by the same key, and writes to it only what it found there. The call is
-// pure as far as a bundler needs: only this module and `message` read what it
-// writes, and a copy that is kept writes it when it runs, so dropping an
+/**
+ * The registry the copies of this module in the realm share. They can be of
+ * different versions, so its shape is a contract between them: a `WeakMap` from
+ * schema object to metadata object, which `meta` replaces with a merged copy and
+ * never mutates. A change to the shape takes a new key. `message` in `schema.ts`
+ * reads and writes the registry by the same key.
+ */
+// The call is pure as far as a bundler needs: only this module and `message` read
+// what it writes, and a copy that is kept writes it when it runs, so dropping an
 // unused one loses nothing.
 const registry: Registry = /* @__PURE__ */ (() =>
 	((globalThis as unknown as Record<symbol, Registry | undefined>)[
@@ -74,7 +66,6 @@ const registry: Registry = /* @__PURE__ */ (() =>
  * Metadata `schema` already has is merged key by key, the new keys winning.
  * A key given as `undefined` wins too, which is how one is cleared.
  *
- * @param schema - the schema to copy
  * @param meta - copied one level deep, so changing its keys afterwards changes nothing
  */
 // @__NO_SIDE_EFFECTS__

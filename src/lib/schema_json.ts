@@ -1,23 +1,10 @@
 /**
  * Serializes a schema to the interchange form the Rust crate loads.
  *
- * A node is `{kind, def}` as `SchemaDefs` has it, with `def` left out where it
- * is `undefined`. A `lazy` holds a function there, so its `def` becomes a name,
- * and the document is an envelope, `{schema, defs}`, whose `defs` are what the
- * names stand for.
+ * `docs/rust.md` describes the form in §The interchange form, and what the crate
+ * refuses in §What is refused.
  *
- * The crate refuses what it can't carry across, and so does this: it throws,
- * naming the kind and the path, on anything `Schema::from_json` would reject,
- * and on what the crate's parser would not read of the document itself: a
- * string that is not well-formed Unicode, and nesting deeper than
- * `SCHEMA_JSON_MAX_DEPTH`. A schema that serializes is one the crate loads.
- * The reverse does not hold: schemas are counted through every `lazy`, so
- * that a function making a new `lazy` each call ends, and a schema more than
- * `SCHEMA_JSON_MAX_DEPTH` schemas deep that way is refused though its
- * document would load.
- *
- * It is a module of its own, so a bundle that serializes no schema carries
- * none of it. It needs `String.prototype.isWellFormed`.
+ * It needs `String.prototype.isWellFormed`.
  *
  * @module
  */
@@ -31,7 +18,11 @@ export interface SchemaJson {
 	defs?: Record<string, SchemaJsonNode>;
 }
 
-/** A node of the interchange form. */
+/**
+ * A schema as a node of the interchange form. `def` is what `SchemaDefs` says the
+ * kind holds, with nodes for schemas, and is left out where that is `undefined`.
+ * A `lazy` holds a function, so its `def` is a name in `defs` of `SchemaJson`.
+ */
 export interface SchemaJsonNode {
 	kind: string;
 	def?: unknown;
@@ -85,12 +76,9 @@ const BARE_KINDS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The kinds that hold a JavaScript value, which the form has no way to write,
- * and which the crate refuses by name. `with_default_fn` holds one too and is
- * refused the same way here, and the crate refuses it as a kind it doesn't
- * know. The crate refuses `object_with_rest`, `keyed_record`, and
- * `to_integer` as kinds it doesn't know too, as ones it doesn't carry yet, and
- * `to_schema_json` refuses them as not portable.
+ * The kinds the crate refuses by name, each holding a JS value the form can't
+ * write. The crate's `UNSUPPORTED_KINDS`. `to_schema_json` refuses others too:
+ * the ones the crate doesn't know, such as `with_default_fn` and `keyed_record`.
  */
 export const SCHEMA_JSON_UNSUPPORTED_KINDS: ReadonlyArray<string> = ['regex', 'check', 'transform'];
 
@@ -111,9 +99,9 @@ const NUMBER_ACTIONS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The actions that mean something only in a `pipe`, where the library would
- * coerce or throw, and the actions for a string, which are for one a `pipe`
- * has fixed.
+ * The actions refused outside a `pipe`. A length or a bound there can coerce its
+ * value or throw, and the others are for a string, which only a `pipe` fixes.
+ * `integer` and `safe_integer` answer for any value, so they are not here.
  */
 const PIPE_ONLY_ACTIONS: ReadonlySet<string> = new Set([
 	'min_length',
@@ -149,10 +137,10 @@ const value_type = (schema: AnySchema): 'string' | 'number' | 'array' | undefine
 const ILL_FORMED = 'a string that is not well-formed Unicode, which the crate does not read';
 
 /**
- * Why `value` is not a default the crate loads, when it is not: it must be
- * what `JSON.parse` could have returned, of well-formed strings and keys, and
- * nested no deeper than `SCHEMA_JSON_MAX_DEPTH`, which a value that holds
- * itself is.
+ * Why `value` is not a default the crate loads, when it is not: it must be a JSON
+ * value of well-formed strings and keys, nested no deeper than
+ * `SCHEMA_JSON_MAX_DEPTH`. That depth is also what refuses a value that holds
+ * itself.
  */
 const default_refusal = (value: unknown): string | undefined => {
 	const stack: Array<[value: unknown, depth: number]> = [[value, 0]];
@@ -210,13 +198,17 @@ const too_deep_at = (document: unknown): string | undefined => {
 };
 
 /**
- * Serializes `schema` to the interchange form.
+ * Serializes `schema` to the interchange form, which the crate's
+ * `Schema::from_json` loads.
+ *
+ * It writes a schema's `kind` and `def` alone, so metadata, the text of a
+ * `message`, and a `run` of your own are left out without an error.
  *
  * A `lazy` is named by what it defers to, `$0`, `$1`, and so on in the order
  * they are met, so two `lazy` that return the same schema share a name. Each
  * function a `lazy` holds is called once, however many schemas hold it.
  *
- * @throws Error naming the kind and the path of anything the Rust crate refuses
+ * @throws Error saying where in the document, on a kind the form can't hold, such as a `check`, on a default that holds an `undefined` or a `Date`, and on more than `SCHEMA_JSON_MAX_DEPTH` schemas around one, counted through every `lazy`
  */
 export const to_schema_json = (schema: AnySchema): SchemaJson => {
 	const defs: Record<string, SchemaJsonNode> = {};
@@ -231,7 +223,7 @@ export const to_schema_json = (schema: AnySchema): SchemaJson => {
 		throw Error(`cannot serialize \`${kind}\` at ${path}: ${reason}`);
 	};
 
-	// a schema held by another, which a bound, a length, or a format test can't be outside a pipe
+	/** The node of a schema held by another, which is refused where it means something only in a `pipe`. */
 	const child = (value: unknown, path: string, depth: number): SchemaJsonNode => {
 		if (is_schema(value) && PIPE_ONLY_ACTIONS.has(value.kind)) {
 			refuse(value.kind, path, 'it means something only in a pipe');
@@ -293,13 +285,14 @@ export const to_schema_json = (schema: AnySchema): SchemaJson => {
 		return made;
 	};
 
-	// `depth` is how many schemas are around this one, through every lazy
+	/** `depth` is how many schemas are around this one, counted through every `lazy`. */
 	const make = (value: unknown, path: string, depth: number): SchemaJsonNode => {
 		if (!is_schema(value)) throw Error(`cannot serialize at ${path}: not a schema`);
 		// read as data, whatever the kind turns out to be
 		const kind: string = value.kind;
 		const def: any = value.def;
-		// a function that makes a new schema each time it is called never ends
+		// a function that makes a new schema each time it is called never ends.
+		// Counting through every lazy ends it, and so refuses some documents that would load
 		if (depth > SCHEMA_JSON_MAX_DEPTH) {
 			return refuse(
 				kind,
@@ -504,7 +497,7 @@ const check_nesting = (json: SchemaJson, paths: Map<SchemaJsonNode, string>): vo
 		}
 	};
 
-	// every schema held by `node`, to find the ones nesting starts again at
+	/** Every schema held by `node`, to find the ones nesting starts again at. */
 	const held = (node: SchemaJsonNode): Array<SchemaJsonNode> => {
 		const def: any = node.def;
 		switch (node.kind) {

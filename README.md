@@ -330,7 +330,7 @@ and a key that gives `__proto__` is left out: [`docs/design.md`](docs/design.md#
 
 ### Missing keys
 
-A key the input lacks reads as `undefined`, so it fails unless its entry accepts that.
+A key the input neither has nor inherits reads as `undefined`, so it fails unless its entry accepts that.
 `optional`, `with_default`, and `with_default_fn` do, which is how a key is made optional,
 and so does a `nullable`, a `lazy`, or a `union` that reaches one of them, as in Zod; Valibot needs the key under each.
 
@@ -755,7 +755,7 @@ whose output type is `unknown`.
 
 - `unwrap_schema` goes through `optional`, `nullable`, `with_default`, `with_default_fn`, `pipe`, and `lazy`
 - `resolve_schema_meta` finds a key on the outermost layer that has it
-- `collect_schema_meta` finds every value of a key on any schema a value can reach, `{structural: true}` for containers' children too, reading each schema once so a recursion ends
+- `collect_schema_meta` finds every value of a key on any schema a value can reach, `{structural: true}` for containers' children too
 - `get_schema_entries` reads an object schema's entries under its wrappers
 - `get_schema_fields` reads each entry with its default and description, never calling a `with_default_fn`'s function
 - `format_schema_type` renders the type a schema accepts, for help output

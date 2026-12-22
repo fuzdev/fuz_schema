@@ -3,6 +3,12 @@
  * `~standard` property they'd pay for in bytes and in a second object shape.
  * Wrap a schema with `to_standard_schema` where a library asks for one.
  *
+ * The types are copied from version 1.1 of the spec, so there's no dependency on
+ * `@standard-schema/spec`. The spec nests them in namespaces, and here each is
+ * flat, named by its path. Its JSON Schema interface is left out, as
+ * `to_json_schema` is a module of its own, and so are its inference helpers, which
+ * work on these types when taken from the spec.
+ *
  * @see https://standardschema.dev/
  *
  * @module
@@ -11,22 +17,16 @@
 import { parse, type AnySchema, type Infer, type InferInput } from './schema.ts';
 
 /**
- * The Standard Schema types for an adapter without JSON Schema output,
- * copied from version 1.1 of the spec as it recommends so there's no
- * dependency on `@standard-schema/spec`. The spec nests its types in
- * namespaces. Here each is flat, named by its path.
- *
- * Left out: the spec's JSON Schema interface, which this adapter doesn't
- * produce (`to_json_schema` is a module of its own), and its inference
- * helpers, which a consumer takes from the spec itself and which work on
- * these types as they are.
+ * The spec's `StandardSchemaV1`, which `to_standard_schema` returns: an object
+ * whose `~standard` holds a `validate`.
  */
 export interface StandardSchemaV1<TInput = unknown, TOutput = TInput> {
 	readonly '~standard': StandardSchemaV1Props<TInput, TOutput>;
 }
 
 /**
- * The base the spec's other interfaces extend: a vendor, a version, and types.
+ * The spec's `StandardTypedV1`, the base its other interfaces share: a `~standard`
+ * with no `validate`.
  */
 export interface StandardTypedV1<TInput = unknown, TOutput = TInput> {
 	readonly '~standard': StandardTypedV1Props<TInput, TOutput>;
@@ -90,9 +90,7 @@ export interface StandardSchemaV1Issue {
 /**
  * Wraps `schema` in a Standard Schema, for passing to libraries that accept one.
  * The result is not itself a `Schema`, so it can't be nested in other schemas.
- *
- * Its `validate` is synchronous and ignores the options argument, and `types`
- * is left unset: the input and output types are carried by the return type.
+ * Its `validate` never returns a promise.
  */
 // @__NO_SIDE_EFFECTS__
 export const to_standard_schema = <T extends AnySchema>(

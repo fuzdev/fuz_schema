@@ -3,24 +3,17 @@
  * hold, finding metadata and defaults on the way, listing an object's
  * entries, and rendering a schema's input type as text for help output.
  *
- * A module of its own, so a bundle that never reads a schema pays nothing,
- * and each export is dropped when unused. It reads schemas and makes none.
+ * The layers of a schema are the schema itself and then each schema a walk
+ * passes through to reach what the value is, outermost first. `optional`,
+ * `nullable`, `with_default`, and `with_default_fn` lead to their `def.schema`,
+ * a `pipe` to its first schema, and a `lazy` to the schema its function returns.
+ * That function is called to find it. Nothing else a schema holds is called: the
+ * `make` of a `with_default_fn` never is. `message`, `flavor`, and `brand` add no
+ * layer, as they keep the `kind` and `def` of what they were given.
  *
- * The layers of a schema are the schemas a walk passes through to reach what
- * the value is: `optional`, `nullable`, `with_default`, and `with_default_fn`
- * lead to their `def.schema`, a `pipe` to its first schema, and a `lazy` to
- * the schema its function returns, which is called to find it. Nothing else is
- * called: the `make` of a `with_default_fn` never is. `message`, `flavor`, and
- * `brand` are no layer: they keep the `kind` and `def` of what they were
- * given. Metadata is found on any layer, as `meta` attaches it to one object,
- * so `with_default(meta(s.boolean, {description}), true)` and
- * `meta(with_default(s.boolean, true), {description})` read the same.
- * `message` carries the metadata of the schema it was given over to the one
- * it returns, so it is found there too.
- * `collect_schema_meta` reads every schema a value can reach, not only the
- * layers.
- *
- * Import by name: `import {get_schema_fields} from '@fuzdev/fuz_schema/introspect.ts'`.
+ * `meta` attaches metadata to one schema object, so it is looked for on every
+ * layer: `with_default(meta(boolean, {description}), true)` and
+ * `meta(with_default(boolean, true), {description})` read the same.
  *
  * @module
  */
@@ -28,11 +21,11 @@
 import type { AnySchema, SchemaNode } from './schema.ts';
 import { get_meta, type SchemaMeta } from './meta.ts';
 
-// the layers of `schema`, outermost first, ending at the first that isn't a
-// wrapper. A `lazy` is followed by calling its function, so one that leads
-// back to itself through wrappers alone, as `lazy(() => optional(L))` as `L`
-// does, never ends and exhausts memory, where a parse of it on a value no
-// wrapper answers throws a `RangeError`
+/**
+ * The layers of `schema`, outermost first, as the module comment defines them. For
+ * a schema with no innermost layer, such as `const L = lazy(() => optional(L))`,
+ * this never ends, and the process runs out of memory.
+ */
 const to_layers = (schema: AnySchema): Array<SchemaNode> => {
 	const layers: Array<SchemaNode> = [];
 	let s = schema as SchemaNode;
@@ -66,13 +59,11 @@ export const unwrap_schema = (schema: AnySchema): SchemaNode => to_layers(schema
 
 /**
  * The value of metadata `key` on the outermost layer of `schema` that has
- * the key. A layer that has it as `undefined` has cleared it, as `meta` says,
- * and gives `undefined` whatever a layer under it holds, as `to_json_schema`
- * reads the layers. The later steps of a `pipe` are no layers and are not
- * read, where `to_json_schema` writes what they hold over the first's.
- * `get_meta` reads the one object it is given.
+ * the key. A layer that has it as `undefined` has cleared it, and gives
+ * `undefined` whatever a layer under it holds.
  *
- * @param key - a key of `SchemaMeta`, `description` or one added by declaration merging
+ * The later steps of a `pipe` are no layers and are not read, though
+ * `to_json_schema` can write what one holds over the first's.
  */
 export const resolve_schema_meta = <TKey extends keyof SchemaMeta>(
 	schema: AnySchema,
@@ -92,42 +83,31 @@ export interface CollectSchemaMetaOptions {
 	 * every object schema, the `rest` of an `object_with_rest`, what an
 	 * `array` and a `record` hold for each item, and the key schema and then
 	 * the value schema of a `keyed_record`.
+	 *
+	 * @default false
 	 */
 	structural?: boolean;
 }
 
 /**
- * Every value of metadata `key` other than `undefined` on any schema
- * reachable from `schema`, for a key that must not be missed wherever it is
- * attached, as a mark on a shared schema reused deep inside another. The
- * caller decides what several values mean, as which of them is the strongest.
+ * Every value of metadata `key` other than `undefined` on any schema reachable
+ * from `schema`, inside arrays, objects, and records only with `structural`. It is
+ * for a key that must not be missed wherever it is attached, as a mark on a shared
+ * schema reused deep inside another. The caller decides what several values mean,
+ * as which of them is the strongest.
  *
- * - It goes through every layer, as `resolve_schema_meta` does, and also every
- *   schema and action of a `pipe`, not only its first, every option of a
- *   `union`, a `memo_union`, and a `tagged_union`, and with `structural` the
- *   schemas of a value's parts.
- * - A layer that has the key as `undefined` has cleared it for the layers
- *   under it, as `resolve_schema_meta` reads it, and not for what those hold: the
- *   options, the later steps of a `pipe`, and the parts are read as ever. A
- *   schema reached again past no such layer is read there.
- * - Each schema object is read once for its value, and walked at most
- *   twice, under a layer that cleared the key and under none, a `lazy`'s
- *   function called at each, so a recursive schema ends,
- *   `lazy(() => optional(L))` as `L` included.
- *   A cycle that builds a new `lazy` each time round, as
- *   `const f = () => optional(lazy(f))`, never meets a schema it has read and
- *   ends in a stack overflow, though a parse of a finite value can end on it.
+ * - It reads every layer, every step of a `pipe`, every option of a `union`, a
+ *   `memo_union`, and a `tagged_union`, and with `structural` the schemas of a
+ *   value's parts.
+ * - A layer that has the key as `undefined` clears it for the layers under it only.
+ *   The options of a `union`, the later steps of a `pipe`, and a value's parts are
+ *   read as ever. So is a schema that is also reached another way, under no such
+ *   layer.
  * - The values come depth first, a schema before what it holds, which comes
- *   in the order of its `def`: a pipe's steps, a union's options, an object's
- *   entries, then the `rest`. A value is there once for each schema object it
+ *   in the order of its `def`. A value is there once for each schema object it
  *   is attached to, so the same value can come more than once.
- * - `flavor` and `brand` return the schema they were given, and `message`
- *   carries its metadata over to the one it returns, so metadata on the
- *   schema given to any of them is found.
- * - Nothing but a `lazy`'s function is called, and a kind defined outside the
- *   library is read and not looked into.
- *
- * @param key - a key of `SchemaMeta`, `description` or one added by declaration merging
+ * - A schema of a kind defined outside the library is read, and what it holds is
+ *   not.
  */
 export const collect_schema_meta = <TKey extends keyof SchemaMeta>(
 	schema: AnySchema,
@@ -218,26 +198,26 @@ export const get_schema_entries = (
 
 /** What `get_schema_fields` reads of one entry of an object schema. */
 export interface SchemaField {
-	/** The entry's key. */
 	name: string;
 	/** The entry as given. */
 	schema: SchemaNode;
 	/**
-	 * Whether the outermost layer that is an `optional`, a `with_default`, or a
-	 * `with_default_fn` is one of the two defaults: an `optional` outside one
-	 * answers `undefined` before the default is asked. `default` is then the
-	 * value of a `with_default`, even when that is `undefined`.
+	 * Whether the entry has a default, the outermost `with_default` or
+	 * `with_default_fn` of its layers. One with an `optional` outside it doesn't
+	 * count, as that answers `undefined` before the default is asked. One in an
+	 * option of a `union` is not looked for.
 	 */
 	has_default: boolean;
 	/**
-	 * Whether that default is a `with_default_fn`'s, made by its `make` on each
-	 * parse that fills it in. `default` is then `undefined`, as `make` is not
-	 * called to read it.
+	 * Whether the entry's default, as `has_default` finds it, is a
+	 * `with_default_fn`'s, made by its `make` on each parse that fills it in.
 	 */
 	default_computed: boolean;
 	/**
-	 * The value of that `with_default`, before any step of a `pipe` it starts,
-	 * and `undefined` when there is none or it is a `with_default_fn`.
+	 * The value of the entry's default, as `has_default` finds it, before any later
+	 * step of a `pipe` it starts. It is `undefined` when `has_default` is `false`, when
+	 * `default_computed` is `true`, as `make` is not called to read it, and when the
+	 * default is `undefined`.
 	 */
 	default: unknown;
 	/** The `description` metadata, as `resolve_schema_meta` finds it. */
@@ -290,14 +270,11 @@ export const get_schema_fields = (schema: AnySchema): Array<SchemaField> => {
  * - The other keys of a `loose_object` render as `[key: string]: unknown`,
  *   and those of an `object_with_rest` as its `rest`, after the entries.
  * - A `pipe` renders as its first schema, what it accepts.
- * - A `keyed_record` renders as `Record<K, V>`, its key schema as `K`, a
- *   finite one too, whose keys are each optional.
- * - A `lazy` renders as the schema its function returns, once, and one
- *   that returns a `lazy` as what that returns: a `lazy` inside that renders
- *   as `...`, recursive or not. So a recursive schema shows one level of
- *   itself, whatever its functions build, short of a `lazy` that only
- *   returns a `lazy`, which a parse can't end either, and a `lazy` nested
- *   in another shows as `...` though it would end.
+ * - A `keyed_record` renders as `Record<K, V>`, its key schema as `K`. With a
+ *   finite one, as in `Record<"a" | "b", number>`, a key can still be missing.
+ * - A `lazy` renders as the schema its function returns, and a `lazy` inside
+ *   that as `...`, recursive or not. So a recursive schema shows one level of
+ *   itself. A `lazy` that returns a `lazy` directly renders as what that returns.
  * - A string literal is quoted as JSON, as the `expected` text of an issue
  *   has it, and a bigint ends in `n`.
  * - A kind with no text of its own, an action or one defined outside the
@@ -305,9 +282,11 @@ export const get_schema_fields = (schema: AnySchema): Array<SchemaField> => {
  */
 export const format_schema_type = (schema: AnySchema): string => to_type(schema as SchemaNode);
 
-// `inside` says the walk is inside what a `lazy` returned, where a `lazy`
-// renders as `...`, which bounds the text of any recursive schema short of
-// a `lazy` that only returns a `lazy`
+/**
+ * Renders `s` for `format_schema_type`. `inside` says the walk is inside what a
+ * `lazy` returned. A `lazy` there renders as `...`, which is what ends a recursive
+ * schema. One that only leads from `lazy` to `lazy` still overflows the stack.
+ */
 const to_type = (s: SchemaNode, inside?: boolean): string => {
 	switch (s.kind) {
 		case 'string':

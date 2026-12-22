@@ -301,6 +301,8 @@ it in the interchange form. Nothing is guessed at.
 | `regex`, `check`, `transform` | `UnsupportedKind` |
 | `with_default_fn`, which holds a function, `object_with_rest`, `keyed_record`, and `to_integer`, which the crate doesn't carry yet, and a kind that isn't the library's | `UnknownKind` |
 | an `undefined` or bigint literal, or one that isn't a scalar | `UnsupportedLiteral` |
+| a `with_default` whose value isn't JSON: `to_schema_json` refuses it, since `JSON.stringify` could leave it out or write another value in its place, which the crate would load | `Malformed` when it is left out |
+| a string or a key that isn't well-formed Unicode, which a document writes as a `\u` escape of half a surrogate pair, and a document nested deeper than `MAX_DEPTH` | `Json` |
 | a literal or bound that isn't finite, which only a builder can be given: a document has no such number, and `to_schema_json` refuses the one `JSON.stringify` would write as `null`, which the crate would load as a `null` | `NonFiniteNumber` |
 | an entry, or the key of a `tagged_union`, named like a member of `Object.prototype`, which the library reads through the prototype | `PrototypeKey` |
 | a `pipe` that is empty, or starts with a schema that doesn't fix its value's type | `EmptyPipe`, `PipeHead` |

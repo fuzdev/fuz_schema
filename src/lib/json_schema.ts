@@ -2,29 +2,9 @@
  * Writes a schema as JSON Schema, draft 2020-12, in the shapes zod's
  * `toJSONSchema` writes where the two libraries express the same schema.
  *
- * What a schema does that JSON Schema can't say is unrepresentable: a
- * `bigint`, a `check`, a `transform` on the output side, a `literal` of
- * `undefined`, a `bigint`, or a number past the finite ones, an action outside
- * a `pipe` or of another type than its step, a step after a `transform` on
- * the input side, a step but a `uuid` after a `to_lower_case` on the input
- * side and before one on the output side, a step that asserts something of
- * the string before a `to_integer` on the output side, a `regex` with flags
- * beyond `d` and `u` or whose source is no pattern under `u` or means
- * something else there, a bound that isn't finite, a length that isn't whole,
- * a default that isn't JSON, a `tagged_union` option whose discriminator is no
- * `literal` entry, and a kind defined outside the library.
- * By default it throws, naming the kind and where in the document, and with
- * `unrepresentable: 'any'` it writes `{}` there, or leaves the keyword out, or
- * keeps the `tagged_union` option, under `anyOf`.
- * Some things are refused in both modes, as they are the schema's author's
- * mistakes: an entry named like a member of `Object.prototype`, a schema that
- * comes back to itself without reading into the value, metadata that isn't
- * JSON, and a metadata key that is a keyword of JSON Schema other than an
- * annotation.
- *
- * It is a module of its own, so a bundle that writes no JSON Schema carries
- * none of it. It reads schemas and makes none, and calls nothing but a
- * `lazy`'s function, once each.
+ * `docs/design.md` §JSON Schema says how the kinds are written, what is refused,
+ * where a document takes other values than its schema, and where it differs from
+ * zod's.
  *
  * @module
  */
@@ -73,28 +53,29 @@ export interface JsonSchema {
 export interface JsonSchemaOptions {
 	/**
 	 * Which side of a parse to describe: `'output'`, what it returns, or
-	 * `'input'`, what it accepts. They differ where a default fills a key in,
-	 * which is required of the output and optional in the input, where
-	 * `strip_object` drops unknown keys, where a `transform` runs, which has
-	 * no output to write and whose input is the steps before it, where a
-	 * `to_lower_case` runs, whose steps before it are of the input and those
-	 * after it of the output, and where a `to_integer` reads a string, an
-	 * `integer` of the output and a `pattern` of the input.
+	 * `'input'`, what it accepts. For example, an entry
+	 * `with_default(number, 0)` has its key required on the output side and not on
+	 * the input side. A `pipe` that ends in a `transform` can be written only on the
+	 * input side, as the steps before the `transform`.
 	 *
 	 * @default 'output'
 	 */
 	io?: 'input' | 'output';
 	/**
-	 * What to do with what JSON Schema can't say: `'throw'`, or `'any'`, which
-	 * writes `{}` for it, or leaves out the keyword for a step of a `pipe`.
+	 * What to do with what JSON Schema can't say, such as a `bigint` or a `check`:
+	 * `'throw'`, or `'any'`, which writes `{}` there, or leaves out only the keyword
+	 * or the value where the rest can still be written. With `'any'` the document can
+	 * take values the schema refuses.
+	 *
+	 * A mistake in the schema throws with either, such as metadata that isn't JSON.
 	 *
 	 * @default 'throw'
 	 */
 	unrepresentable?: 'throw' | 'any';
 }
 
-// the grammars of `uuid` and `iso_datetime`, which a test holds to
-// `docs/formats.md` and to the source of `schema.ts`
+// the grammars of `uuid` and `iso_datetime`, which are also in `schema.ts`,
+// `docs/formats.md`, and the Rust crate's `format.rs`: a change to one is a change to all
 const UUID_PATTERN =
 	/^(?:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$/
 		.source;
@@ -104,12 +85,14 @@ const ISO_DATETIME_PATTERN =
 
 const MAX_SAFE = Number.MAX_SAFE_INTEGER;
 
-// Unicode `White_Space`, written out, as a validator's `\s` is its engine's
+/** Unicode `White_Space`, written out, as a validator's `\s` is its engine's. */
 const WHITE_SPACE =
 	'[\\t-\\r \\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]*';
 
-// pushes to `out` the alternatives of the digit strings from `lo` to `hi`,
-// both of one length, each after `before` and the digits they share
+/**
+ * Pushes to `out` the regex alternatives that together match the digit strings
+ * from `lo` to `hi`, which are of one length, each written after `before`.
+ */
 const span = (lo: string, hi: string, before: string, out: Array<string>): void => {
 	let p = 0;
 	while (lo[p] !== undefined && lo[p] === hi[p]) p++;
@@ -120,7 +103,7 @@ const span = (lo: string, hi: string, before: string, out: Array<string>): void 
 	let b = +hi[p]!;
 	const low = lo.slice(p + 1);
 	const high = hi.slice(p + 1);
-	// a digit whose rest is of every digit string is one of a class
+	// the leading digits that any digits can follow go in one class
 	if (/[1-9]/.test(low)) span(low, '9'.repeat(n), prefix + a++, out);
 	const top = /[0-8]/.test(high);
 	if (top) b--;
@@ -128,13 +111,16 @@ const span = (lo: string, hi: string, before: string, out: Array<string>): void 
 	if (top) span('0'.repeat(n), high, prefix + (b + 1), out);
 };
 
-// from `m` to `n` digits
+/** The regex source of `m` to `n` digits. */
 const digits = (m: number, n: number): string =>
 	n ? `\\d${m < n ? `{${m},${n}}` : n > 1 ? `{${n}}` : ''}` : '';
 
-// the alternatives of the decimal of every integer from `lo` to `hi`, with no
-// leading zero, `0 <= lo <= hi`: of `lo`'s length unless it is a power of
-// ten, of every length from there to the one before `hi`'s, and of `hi`'s
+/**
+ * The regex alternatives that match the decimal, with no leading zero, of each
+ * integer from `lo` to `hi`, where `0 <= lo <= hi`. When `hi` is longer, the
+ * lengths of `lo` and `hi` are written apart, and the whole lengths between as one
+ * alternative. When `lo` is then a power of ten, its length is one of the whole ones.
+ */
 const range = (lo: number, hi: number): string => {
 	const a = String(lo);
 	const b = String(hi);
@@ -162,12 +148,14 @@ const GROUP_I = /\(\?[ms]*i/y;
 
 /**
  * Whether a regex source that compiles with and without the flag `u` matches
- * other strings under it, beyond the astral characters each reads otherwise:
- * a `\u{`, `\p{`, or `\P{`, in a class or out of one, is a code point or a
- * property under `u` and letters and a quantifier or braces without it, an
- * `(?i:` group folds case by Unicode's tables under `u` only, where `k` also
- * matches the Kelvin sign, and a surrogate, written or escaped, can be half of
- * an astral character, which under `u` a quantifier or a range takes whole.
+ * other strings under it, beyond the astral characters each reads otherwise.
+ *
+ * - A `\u{`, `\p{`, or `\P{`, in a class or out of one, is a code point or a
+ *   property under `u`, and letters and a quantifier or braces without it.
+ * - An `(?i:` group folds case by Unicode's tables under `u` only, where `k` also
+ *   matches the Kelvin sign.
+ * - A surrogate, written or escaped, can be half of an astral character, which
+ *   under `u` a quantifier or a range takes whole.
  */
 const reads_else_under_u = (source: string): boolean => {
 	let in_class = false;
@@ -230,7 +218,7 @@ const json_literal = (s: SchemaNode | undefined): boolean => {
 	);
 };
 
-// whether two options of a `tagged_union` have one discriminator, as its `Map` reads them
+/** Whether two options of a `tagged_union` have one discriminator, as its `Map` reads them. */
 const same_discriminator = (a: SchemaNode, b: SchemaNode, key: string): boolean => {
 	const x = (a.def as Record<string, SchemaNode>)[key]?.def;
 	const y = (b.def as Record<string, SchemaNode>)[key]?.def;
@@ -240,17 +228,15 @@ const same_discriminator = (a: SchemaNode, b: SchemaNode, key: string): boolean 
 
 type Node = JsonSchema;
 
-// the keys of `JsonSchema` that aren't its index signature
+/** The keys of `JsonSchema` that aren't its index signature. */
 type WrittenKey = keyof { [K in keyof JsonSchema as string extends K ? never : K]: 0 };
 
 /**
- * The keywords of JSON Schema that metadata can't write, in either mode: each
- * that asserts, applies a subschema, or is the document's structure, in draft
- * 2020-12, and those of an older draft or OpenAPI that some validators still apply
- * in a 2020-12 document, as each changes what the document accepts.
- * Annotations, such as `title`, `description`, `examples`, and `default`, and
- * every other key are copied. Every keyword this module writes is one, but
- * `default`.
+ * The keywords metadata is refused for, in either mode, as writing one could
+ * change what the document accepts: each that asserts, applies a subschema, or is
+ * the document's structure, in draft 2020-12, and those of an older draft or
+ * OpenAPI that some validators still apply in a 2020-12 document. No other key is
+ * refused for its name, annotations such as `title` and `default` among them.
  */
 const KEYWORDS = {
 	$schema: 1,
@@ -303,58 +289,37 @@ const KEYWORDS = {
 	exclusiveMinimum: 1,
 	exclusiveMaximum: 1,
 	multipleOf: 1,
-	// OpenAPI's, which validators such as Ajv apply beside `type`
+	// OpenAPI's, which some validators apply beside `type`
 	nullable: 1
 } satisfies Record<Exclude<WrittenKey, 'default'>, 1> & Record<string, 1>;
 
-// sets an own key, a `__proto__` one included, which an assignment would make the prototype
+/** Sets an own key, a `__proto__` one included, which an assignment would make the prototype. */
 const put = (node: Node, key: string, value: unknown): void => {
 	Object.defineProperty(node, key, { value, enumerable: true, writable: true, configurable: true });
 };
 
 /**
- * Writes `schema` as a JSON Schema document, with `$schema` naming draft
- * 2020-12.
+ * Writes `schema` as a JSON Schema document, draft 2020-12.
  *
- * - An object schema is `{type: 'object', properties, required}`: `object`
- *   closes it with `additionalProperties: false`, `strip_object` too on the
- *   output side, `loose_object` writes `{}` there, and `object_with_rest`
- *   its `rest`. A key is optional where the parse can do without it: on the
- *   input side where a missing key passes, and on the output side where the
- *   parse can leave it out, read as the library runs the entry on a missing
- *   key, through a `nullable`, a `lazy`, a `pipe` and its steps, and a
- *   `union`'s options in the order it tries them.
- * - A `record` is `{type: 'object', propertyNames, additionalProperties}`, and
- *   a `keyed_record` the same with its key schema's node as `propertyNames`.
- * - A `nullable` and a `union` are `anyOf`, folded into a `type` array where
- *   every option is a bare `type`, and a `tagged_union` is `oneOf` of the options
- *   it can pick, or `anyOf` where a discriminator is written as other than a
- *   `const`.
- * - The actions of a `pipe` are keywords of its first schema's node: lengths,
- *   bounds, `integer`, formats, and patterns, the tightest bound winning. A
- *   `to_lower_case` writes none, and the keyword of a step that reads another
- *   string than the document's, after it on the input side or before it on
- *   the output side, is unrepresentable, but a `uuid`'s, which holds of both.
- * - A `to_integer` is an `integer` within the bounds after it on the output
- *   side, with nothing of the string, its metadata included, and on the input
- *   side a `pattern` of exactly the strings it reads within them, `not: {}`
- *   where none is. On the output side a step before it
- *   that asserts something of the string is unrepresentable, as the output
- *   can't be narrowed by it, and on the input side its default is left out,
- *   as for a `transform`.
- * - A `with_default` writes `default`, unless its schema transforms on the
- *   input side. A `with_default_fn` writes none, as its `make` is never called,
- *   and drops one of the schema it holds.
- * - A `lazy` is written in place, unless the schema comes back to itself, when
- *   it is in `$defs` and referred to, or is `#` when it is the root.
- * - The metadata of every layer is copied into the node it is written in,
- *   the outer layer winning, a `with_default`'s `default` included, and
- *   `undefined` clearing a key. A key that is a keyword of JSON Schema, but
- *   an annotation, is refused, as it would change what the document accepts.
+ * - A key is optional where the parse can do without it: on the input side where a
+ *   missing key passes, and on the output side where the parse can leave it out. A
+ *   `transform` and a `with_default_fn` are taken to give a value, though either can
+ *   give `undefined`.
+ * - Metadata is copied into the node its schema is written in, an outer layer's
+ *   over an inner one's. A key that is `undefined` is cleared, and a `default`
+ *   attached to a `with_default` replaces its own.
+ * - A `with_default_fn` writes no `default`, as its `make` is never called, and
+ *   drops one the schema it holds wrote in the same node.
+ * - On the input side, a schema that holds a `transform` or a `to_integer` has no
+ *   `default` and no `examples` of its own, as they are of its output.
+ * - A schema that comes back to itself is in `$defs` and referred to, or is `#`
+ *   when it is the root. Any other is written in place each time it is met, so one
+ *   that reuses schemas at many levels can write a document exponentially larger
+ *   than itself.
+ * - A document can take other values than its schema does: `minLength` counts code
+ *   points where `min_length` counts UTF-16 code units, for one.
  *
- * @param schema - the schema to write
- * @param options - which side of a parse, and what to do with what can't be written
- * @throws Error naming the kind and the place in the document of what can't be written, or is refused
+ * @throws Error saying what and where in the document, on what JSON Schema can't say unless `unrepresentable` is `'any'`, and on a mistake in the schema, such as an entry named `toString` or a metadata key that is a keyword of JSON Schema
  */
 export const to_json_schema = (schema: AnySchema, options?: JsonSchemaOptions): JsonSchema => {
 	const input = options?.io === 'input';
@@ -377,20 +342,22 @@ export const to_json_schema = (schema: AnySchema, options?: JsonSchemaOptions): 
 	const error = (kind: string, path: string, reason: string): never => {
 		throw Error(`cannot express \`${kind}\` at ${path}: ${reason}`);
 	};
-	// returns only with `unrepresentable: 'any'`
+	/** Returns only with `unrepresentable: 'any'`. */
 	const unrepresentable = (kind: string, path: string, reason: string): void => {
 		if (!any) error(kind, path, reason);
 	};
 
-	// a copy of `node`, which may be another's
+	/** A copy of `node`, which `done` can hold as another schema's. */
 	const copy = (node: Node): Node => {
 		const c: Node = {};
 		for (const key of Object.keys(node)) put(c, key, node[key]);
 		return c;
 	};
 
-	// copies the metadata of `s` into `node`, over what inner layers wrote,
-	// and a `default` over the keyword, as zod does
+	/**
+	 * `inner` with the metadata of `s` over what inner layers wrote, a `default`
+	 * over the keyword included, as zod does.
+	 */
 	const with_meta = (inner: Node, s: SchemaNode, path: string): Node => {
 		const m = get_meta(s);
 		if (!m) return inner;
@@ -419,8 +386,10 @@ export const to_json_schema = (schema: AnySchema, options?: JsonSchemaOptions): 
 		return targets.get(s.def);
 	};
 
-	// whether a parse of `s` runs a `transform`, as zod reads it, or a
-	// `to_integer`, whose output is no string, so its default is of no input
+	/**
+	 * Whether a parse of `s` can run a `transform` or a `to_integer`. A default of
+	 * such a schema is of its output type, so it isn't written on the input side.
+	 */
 	const transforms = (s: SchemaNode, seen: Set<SchemaNode> = new Set()): boolean => {
 		if (!is_schema(s) || seen.has(s)) return false;
 		seen.add(s);
@@ -457,15 +426,20 @@ export const to_json_schema = (schema: AnySchema, options?: JsonSchemaOptions): 
 		}
 	};
 
-	// what a run of `s` can do with the `undefined` of a missing key, a set of
-	// `REFUSES`, `LEAVES_OUT` (it matches and gives `undefined`, so the key stays
-	// out), and `FILLS` (it matches and gives a value). `keyed` says `s` is handed
-	// the object and the key, which `unknown`, the `literal` of `undefined`, and a
-	// `literals` holding `undefined` read, and `entry` the `1`, which only a `pipe`
-	// that starts with an `optional` reads. Where the walk can't tell, as of what
-	// a `check` says, in a `pipe` or not, it gives every outcome that can be. A
-	// `transform` and a `with_default_fn` are taken to give a value, as zod
-	// takes a `transform`, though either can give `undefined` and leave the key out
+	/**
+	 * What a run of `s` can do with the `undefined` of a missing key, a set of
+	 * `REFUSES`, `LEAVES_OUT` (it matches and gives `undefined`, so the key stays
+	 * out), and `FILLS` (it matches and gives a value).
+	 *
+	 * `keyed` says `s` is handed the object and the key, which `unknown`, the
+	 * `literal` of `undefined`, and a `literals` holding `undefined` read. `entry`
+	 * says it is handed the `1`, which only a `pipe` that starts with an `optional`
+	 * reads.
+	 *
+	 * What a `check` says isn't known, so it gives each outcome that can be. A
+	 * `transform` and a `with_default_fn` are taken to give a value, as zod takes a
+	 * `transform`, though either can give `undefined` and leave the key out.
+	 */
 	const missing = (
 		s: SchemaNode,
 		keyed: boolean,
@@ -550,10 +524,12 @@ export const to_json_schema = (schema: AnySchema, options?: JsonSchemaOptions): 
 		return outcomes;
 	};
 
-	// a `union`'s outcomes, as its `run` in `schema.ts` tries the options: the
-	// first that matches is the union's, and when it fills a missing key in,
-	// each option before it that takes the object and the key is run again
-	// without them, and the first of those that matches is the union's
+	/**
+	 * A `union`'s outcomes, as its `run` in `schema.ts` tries the options. The first
+	 * that matches is the union's. When that one fills a missing key in, each option
+	 * before it that takes the object and the key is run again without them, and the
+	 * first of those that matches is the union's.
+	 */
 	const union_missing = (
 		options: ReadonlyArray<SchemaNode>,
 		keyed: boolean,
@@ -589,13 +565,15 @@ export const to_json_schema = (schema: AnySchema, options?: JsonSchemaOptions): 
 		return reached ? outcomes | REFUSES : outcomes;
 	};
 
-	// whether an entry of `s` lets its key be missing on this side: on the input
-	// side where the parse can take it, and on the output side where the parse
-	// can leave it out of what it returns
+	/**
+	 * Whether an entry of `s` lets its key be missing on this side: on the input
+	 * side where the parse can take it, and on the output side where the parse can
+	 * leave it out of what it returns.
+	 */
 	const optional_key = (s: SchemaNode): boolean =>
 		(missing(s, true, true) & (input ? LEAVES_OUT | FILLS : LEAVES_OUT)) !== 0;
 
-	// folds `anyOf` options that are each a bare `type` into one `type`, as zod does
+	/** Folds `anyOf` options that are each a bare `type` into one `type`, as zod does. */
 	// TODO: an error names the path of an option, `anyOf/N`, which the document
 	// written with `unrepresentable: 'any'` folds away when the option is left bare
 	const compact = (node: Node): Node => {
@@ -1069,7 +1047,7 @@ export const to_json_schema = (schema: AnySchema, options?: JsonSchemaOptions): 
 		return node;
 	};
 	const defs: Map<SchemaNode, Node> = new Map();
-	// writes what reads into the value, an entry or an item, which starts the chain again
+	/** Writes what reads into the value, an entry or an item, which starts the chain again. */
 	const into = (value: unknown, path: string): Node => {
 		const outer = chain;
 		chain = new Set();
