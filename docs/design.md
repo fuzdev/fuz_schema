@@ -1425,7 +1425,8 @@ they are listed in full.
 - **What else it refuses**: a value that is no schema where the compiler has
   to read one, the root and what a `lazy`'s function gives, and a schema
   nested deeper than `COMPILE_MAX_DEPTH` through every `lazy`, which is how a
-  `lazy` that makes a new schema each call ends. The error names the path.
+  `lazy` with a new function at each level ends
+  (`node = () => lazy(() => array(node()))`). The error names the path.
 
 ### A guard written as a module
 

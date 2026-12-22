@@ -118,7 +118,7 @@ describe('what a compile reads and what it refuses', () => {
 		);
 	});
 
-	test('a lazy that makes a new schema each call is refused past the depth it is followed to', () => {
+	test('a lazy with a new function at each level is refused past the depth it is followed to', () => {
 		const endless = (): s.Schema => s.lazy(() => s.array(endless()));
 		assert.throws(
 			() => compile_guard(endless()),

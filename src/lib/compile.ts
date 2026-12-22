@@ -1,103 +1,21 @@
 /**
- * Compiles a schema to a function of straight-line code: `compile_guard` to
- * what `is` answers, and `compile_parse` to what `parse` returns. And
- * `to_guard_source` writes the guard as the text of a module, for a build to
- * write to a file.
+ * Compiles a schema to a function of straight-line code: `compile_guard` to what `is` answers, and
+ * `compile_parse` to what `parse` returns. `to_guard_source` writes the guard as the text of an ES
+ * module, for a build to write to a file.
  *
- * The compiler reads a schema's `kind` and `def`, emits JavaScript source, and
- * makes a function of it with `new Function`. The interpreter is the oracle:
- * a compiled guard gives `is`'s verdict, and a compiled parse gives `parse`'s
- * result, the same `ok`, an output that is deep-equal and is the input itself
- * exactly where the interpreter's is, and on failure the interpreter's issues.
+ * The compiler reads each schema's `kind` and `def`, emits JS source, and makes a function of it
+ * with `new Function`. The interpreter, which is the library's own `run`s, is the oracle: a
+ * difference from it is a bug unless `docs/design.md` §Compiling lists it.
  *
- * - **Issues are never compiled.** Compiled code builds no issue. A compiled
- *   parse of an input that fails calls `parse`, so its issues are the
- *   library's own.
- * - **A kind the compiler has no code for runs in place.** A schema of a kind
- *   defined outside the library, or of a library kind whose `def` is not what
- *   the kind holds, is run by its own `run` for that subtree, handed the
- *   object and the key as the library hands them, and the code around it is
- *   compiled. So is, in a compiled parse, a `keyed_record`, an
- *   `object_with_rest`, a `union` that may try an option again without its
- *   key, and a `memo_union` that can change a value.
- * - **A schema is read, never written to**, and nothing is kept on one: the
- *   caller holds the function a compile returns. A `lazy`'s function is called
- *   once, at the compile.
- * - **Where `new Function` is refused**, as under a content security policy
- *   without `unsafe-eval`, the functions returned run the interpreter.
- * - **Where compiled code runs out of stack**, the interpreter answers, or
- *   throws its own `RangeError` where it runs out too. A schema that holds a
- *   `lazy`, a `memo_union`, or a schema of a kind the compiler has no code
- *   for catches a `RangeError` at its root, any `RangeError`, and calls `is`
- *   or `parse`. Another schema has no catch.
- *
- * **What is refused.** A failed parse is the library's walk and so is every
- * subtree run in place, so compiled code can't bound what the library doesn't,
- * and the compiler throws on a schema the library can walk in time
- * exponential in the depth of an input, naming where it is:
- *
- * - a `union` on a cycle, two or more options of which reach a cycle and
- *   could take the same array, or the same object unless a `literal` entry at
- *   one key, with a value of its own in each of those options, comes before
- *   every entry that reaches a cycle. It is the rule by which the Rust crate
- *   keeps a union's verdicts, asked of a union that is on a cycle. What to
- *   write instead: a `memo_union`, or where each option is an object schema,
- *   a `tagged_union` or those `literal` entries first.
- * - a `pipe` on a cycle, two or more steps of which reach a cycle. What to
- *   write instead: the `pipe` as the one option of a `memo_union`.
- *
- * A cycle is one only a `lazy` closes, and one a `memo_union` is on is none,
- * as it is asked of a value once and then read back. So a `memo_union`, which
- * `is_memo_union` tells, is never refused, and compiled code keeps its
- * verdicts for the length of a call, as the library's does while it probes.
- * The rule refuses some unions the library walks in good time, whose options
- * differ below their first level. What it can't see is not refused, and is
- * not bounded: a kind defined outside the library, a function a `check` or a
- * `transform` calls, and a `union` given a `memo_union`'s own options array,
- * which is told as one though its own `run` keeps nothing.
- *
- * **The bound.** What compiles is never exponential in the depth of an input
- * that is a tree, in a guard, a parse that matches, or a parse that fails:
- * the bound is stated in `docs/design.md`, under Compiling, with what it is
- * not of.
- *
- * What may differ from the interpreter, each said at more length in
- * https://github.com/fuzdev/fuz_schema/blob/main/docs/design.md, which lists
- * them in full and is kept in step with this:
- *
- * - **How often a user's function runs.** A compiled parse of an input that
- *   fails has run each `check`, `transform`, and `with_default_fn` it reached
- *   before the failure, and `parse` runs them again, as it does for a call
- *   that ran out of stack. A `RangeError` one throws under a schema that has
- *   the catch is taken for the stack's, and the interpreter runs the
- *   function again. A compiled `memo_union` keeps its verdicts from
- *   its first value, where the library's keeps them only while it probes, so
- *   a `check` under one can run fewer times.
- * - **What is read of the input.** A parse that matches first reads each
- *   value of the input in the library's order, an object's entries in the
- *   schema's and a union's options in theirs. It reads less often: a copy is
- *   filled from the values its entries ran on, and whether a key is present
- *   is asked only where the answer can change the result, by a copy after
- *   the entries have run.
- *   A guard makes no copy, so it reads nothing only a copy reads. A parse that
- *   fails reads the input again, in `parse`. A getter or a `Proxy` can tell.
- * - **A `to_lower_case` whose output nothing reads**, one that ends a `pipe`
- *   after a `string`, is left out of a guard: on a string whose lowercase is
- *   longer than the engine's longest string, `is` throws and the guard
- *   answers.
- * - **A schema that takes a library kind's name and a `run` of its own** is
- *   compiled as the library's kind, by its `kind` and `def` alone, but a
- *   `uuid`, an `iso_datetime`, and a `to_integer`, which are run by the
- *   schema's `run`.
- * - **When a `def` is read**: as the schema is compiled, where the library's
- *   `run`s hold what a factory was given as the schema was made.
- * - **The depth of input at which the stack runs out.** Compiled code can
- *   answer an input so deep that the interpreter throws a `RangeError`, and
- *   never the reverse, but a guard `to_guard_source` writes, which has no
- *   interpreter to ask, can throw where the interpreter answers.
- *
- * It is a module of its own, so a bundle that compiles no schema carries none
- * of it.
+ * - **Compiled code builds no issues.** On an input that fails, a compiled parse calls `parse`.
+ * - **A schema of a kind defined outside the library is run in place**, by its own `run`, and the
+ *   code around it is compiled. One with a library kind's name and `def` is compiled as that kind,
+ *   so a `run` of its own may not be called.
+ * - **A recursive `union` or `pipe` is refused** when two or more of its options or steps can walk
+ *   one value on into the recursion, which can take time exponential in the input's depth. A failed
+ *   parse and a subtree run in place are the interpreter's walk, so compiled code couldn't bound
+ *   it. A `memo_union` is never refused. The same section of `docs/design.md` has the exact rule,
+ *   and the bound on what compiles.
  *
  * @module
  */
@@ -116,31 +34,43 @@ import {
 } from './schema.ts';
 
 /**
- * The most schemas around one, through every `lazy`, that a compile follows.
- * A schema nested deeper is refused, which is how a `lazy` whose function
- * makes a new schema each time it is called ends.
+ * The most schemas around one, counted through every `lazy`, that a compile follows before it
+ * throws. It is what stops the compile of a schema built anew at each level, such as `node()` of
+ * `const node = () => lazy(() => array(node()))`.
  */
 export const COMPILE_MAX_DEPTH = 127;
 
-// Where a value was read from: the expression of the object and of the key,
-// which reach a schema where the library's `run`s pass them on, and whether
-// the schema is the entry itself, the library's `1`
+/**
+ * Where a value was read from, as the emitted expressions of the object and of the key. A schema is
+ * handed one where the library's `run`s pass the object and the key on.
+ */
 interface Key {
 	object: string;
 	key: string;
+	/** Whether the schema is the entry itself, which the library says with a `1`. */
 	entry: boolean;
 }
 
-// what a helper gives for a value that failed, which no output is
+/**
+ * What `handoff`, and an emitted function that gives an output, return for a value that failed,
+ * which no output is.
+ */
 const FAIL = {};
 
-// The context a subtree with no `memo_union` under it is run in, by its own
-// `run`: only its `fails` moves, and `handoff` puts it back. It is probing, as
-// only the verdict and the output are wanted
+/**
+ * The context that a `uuid`, an `iso_datetime`, and a `to_integer` are run in, and every subtree
+ * run in place where the root holds no `memo_union` and nothing that could hold one
+ * (`shares_context`). It outlives a call, and a `memo_union`
+ * keeps its memo by context, so one run in it would answer from an earlier call. It is probing, as
+ * only the verdict and the output are wanted.
+ */
 const PROBE: SchemaContext = { issues: undefined, fails: 0, probe: true };
 
-// The output of `schema`'s own `run` for `value` in `ctx`, or `FAIL`: a
-// subtree run in place, handed what an entry is handed
+/**
+ * Runs a subtree in place, by `schema`'s own `run`, giving its output or `FAIL`. It puts
+ * `ctx.fails` back after a failure. `to_guard_source` writes the same function as text, without the
+ * object and the key.
+ */
 const handoff = (
 	schema: AnySchema,
 	value: unknown,
@@ -158,36 +88,47 @@ const handoff = (
 
 const LINE_SEPARATORS = new RegExp(`[${String.fromCharCode(0x2028, 0x2029)}]`, 'g');
 
-// A string as source text. JSON is ECMAScript, and the two line separators,
-// which only a string literal of ES2019 takes, are escaped as well
+/**
+ * A string as source text. JSON is ECMAScript, and the two line separators, which only a string
+ * literal of ES2019 takes, are escaped as well.
+ */
 const quote = (text: string): string =>
 	JSON.stringify(text).replace(LINE_SEPARATORS, (c) => '\\u' + c.charCodeAt(0).toString(16));
 
 const is_record = (value: unknown): value is Record<string, any> =>
 	value !== null && typeof value === 'object' && !Array.isArray(value);
 
-// the most values a `literals` is tested against one by one: past it, a `Set` of them
+/** The most values a `literals` is tested against one by one. More are looked up in a `Set`. */
 const LITERALS_INLINE_MAX = 12;
 
 const OBJECT_KIND = /^(object|loose_object|strip_object)$/;
 const WRAPPER_KIND = /^(optional|nullable|with_default|with_default_fn)$/;
-// the kinds that match no array and no object
+/**
+ * The kinds that match no array and no object. One missing here is taken to match either, which can
+ * only refuse more unions.
+ */
 const SCALAR_KIND =
 	/^(string|number|boolean|bigint|literal|literals|integer|safe_integer|uuid|iso_datetime|to_integer|to_lower_case)$/;
-// the kinds whose own output can differ from their input: a `record` copies
-// to leave an own `__proto__` key out, and a schema run in place gives what
-// its `run` gives
+/**
+ * The kinds whose output can differ from their input though nothing they hold changes a value: a
+ * `record` copies to leave an own `__proto__` key out. The empty kind is a schema run in place, see
+ * `kind_of` in `to_source`. A `with_default` is not here, as `may_change` reads its value.
+ */
 const CHANGER_KIND =
 	/^(|with_default_fn|transform|to_lower_case|to_integer|strip_object|record|keyed_record|object_with_rest)$/;
-// the kinds that get a function of their own where a schema of one is held in
-// more than one place, so its code is written once
+/**
+ * The kinds called by a function of their own where more than one place holds the schema, and not
+ * written at each. An option of a `tagged_union` is written in place all the same.
+ */
 const SHARED_KIND =
 	/^(object|loose_object|strip_object|object_with_rest|array|record|keyed_record|union|tagged_union)$/;
 
 const every_schema = (values: Array<unknown>): boolean => values.every((value) => is_schema(value));
 
-// Whether `def` is what the library's schema of `kind` holds, as far as the
-// compiler reads it: the shape, and a schema wherever the kind holds one
+/**
+ * Whether `def` is what the library's schema of `kind` holds, as far as the compiler reads it: the
+ * shape, and a schema wherever the kind holds one. A kind with no case here is run in place.
+ */
 const is_def_of = (kind: string, def: any): boolean => {
 	switch (kind) {
 		case 'string':
@@ -265,15 +206,21 @@ interface CompiledSource {
 	body: string;
 	/** What the body reads as `c[i]`: every value that is not written as text. */
 	captures: Array<unknown>;
-	/** The state of a call and the functions beside the root's, and the body of the root's. */
+	/** The part of `body` that declares the state of a call and the functions beside the root's. */
 	rest: string;
+	/** The body of the root's function, which takes `v`. */
 	main: string;
 }
 
-// Writes a captured value as text for a module, each in the order it is
-// captured, given its kind where it is a schema, the text the emitter has for
-// it where it has one, and the kind and the path of the schema being emitted.
-// It throws where the value has no text
+/**
+ * Writes a captured value as text for a module, and throws where it has none. It is called once for
+ * each value, in the order they are captured.
+ *
+ * @param kind - the value's kind where it is a schema, by `kind_of`, and otherwise `''`
+ * @param text - what the emitter would write the value as, where it made the value
+ * @param at - the kind of the schema being emitted
+ * @param path - where that schema is
+ */
 type WriteCaptured = (
 	value: any,
 	kind: string,
@@ -282,49 +229,56 @@ type WriteCaptured = (
 	path: string
 ) => void;
 
-// Emits the body of a factory for `root`: a guard, or with `output` a parse.
-//
-// Emitted source is built only from parts that can't break out of it or meet
-// one another. A name the emitter makes, of a variable, a label, or a
-// function, is `_` and a counter, from the one `fresh`. A captured value is
-// `c` and its index, and is everything that is not text: a regex, a function,
-// a default, a schema run in place. The names written out here (`v`, `p`,
-// `k`, `c`, `ctx`, `keep`, `kept`, `r`, `X`, and the factory's
-// parameters) are of neither form. A string of the schema's goes through
-// `quote`, and a number or a bigint is printed once `typeof` says it is one.
-//
-// With `write`, the text is for a module, which `to_guard_source` puts
-// together: a captured value is written as text too, by `write`, and there
-// is no interpreter behind the code, so no catch and no subtree run in place
+/**
+ * Emits the source of `root` as a guard, or with `output` as a parse.
+ *
+ * Emitted source is built only from parts that can't break out of it or meet one another:
+ *
+ * - A name the emitter makes, of a variable, a label, or a function, is `_` and a number, from
+ *   `fresh`.
+ * - A captured value is `c` and its index, from `capture`. It is what is not written as text, such
+ *   as a regex, a function, or a schema run in place.
+ * - The names written out here (`v`, `p`, `k`, `c`, `ctx`, `keep`, `kept`, `r`, `X`, and the
+ *   factory's parameters) are of neither form.
+ * - A string of the schema's goes through `quote`, and a number or a bigint is printed once
+ *   `typeof` says it is one.
+ *
+ * With `write`, the source is for a module, which `to_guard_source` puts together. `write` gives
+ * each captured value a text or throws, and with no interpreter behind the code there is no catch.
+ */
 const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): CompiledSource => {
 	const captures: Map<unknown, number> = new Map();
-	// the schema being emitted, which a refusal to write names
+	/** The schema being emitted, which a refusal to write names. */
 	let emitting = root;
-	// the functions emitted beside the root's, and the state of one call: a
-	// variable declared beside them, with what it is at the start of a call
 	const fns: Array<string> = [];
+	/** The variables a call writes to, declared beside `fns`, with what each is as a call starts. */
 	const state: Array<[name: string, initial: string]> = [];
-	// what each lazy defers to, by the function it holds, which `message`
-	// copies to a new schema: read once
+	/**
+	 * What each `lazy` defers to, by the function it holds, which is called once. A `message` of the
+	 * `lazy` holds the same function.
+	 */
 	const targets: Map<unknown, AnySchema> = new Map();
 	const kinds: Map<AnySchema, string> = new Map();
-	// the function emitted for a schema, a lazy's target, a schema held in
-	// more than one place, or a `memo_union`, by which of
-	// those it is, whether it gives the output, and whether it takes a key
+	/**
+	 * The names of the functions emitted for a schema, by form: `g` gives whether a value passes, `o`
+	 * its output or `FAIL`, and `u` the verdict a `memo_union` keeps, each with a `k` after it where
+	 * the function takes the object and the key.
+	 */
 	const names: Map<AnySchema, Map<string, string>> = new Map();
 	const changes: Map<AnySchema, boolean> = new Map();
 	const cycles: Map<AnySchema, boolean> = new Map();
-	// the schema whose function body is being emitted, which is not a call of itself
+	/** The schema whose function body is about to be emitted, which `is_called` clears. */
 	let body_of: AnySchema | undefined;
 	let ids = 0;
 
 	const fresh = (): string => `_${ids++}`;
 
-	// A captured value, by the name the code reads it under. `text` makes what
-	// the emitter would write it as in a module, where it made the value: it
-	// is called only for a module, and before the value is numbered, so a
-	// value it captures is numbered and written first, as the module declares
-	// them in the order they are written
+	/**
+	 * Captures `value` and gives the name the code reads it under.
+	 *
+	 * `text` makes what a module writes for a value the emitter made. It is called only for a module,
+	 * and before `value` is numbered, so a value it captures in turn is declared first.
+	 */
 	const capture = (value: unknown, text?: () => string): string => {
 		let i = captures.get(value);
 		if (i === undefined) {
@@ -341,10 +295,11 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 		return `c${i}`;
 	};
 
-	// The kind of `schema` where its `def` is what the library's schema of that
-	// kind holds, and `''` for any other schema: a kind defined outside the
-	// library, or a `def` that is not the kind's. Such a schema is run in
-	// place, by its own `run`
+	/**
+	 * The kind of `schema` where its `def` is what the library's schema of that kind holds, and `''`
+	 * for any other: a kind defined outside the library, or a `def` that is not the kind's. Such a
+	 * schema is run in place, by its own `run`.
+	 */
 	const kind_of = (schema: AnySchema): string => {
 		let kind = kinds.get(schema);
 		if (kind === undefined) {
@@ -358,8 +313,10 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 		return targets.get(schema.def)!;
 	};
 
-	// what `schema` holds, each with where it is from it. A new array each
-	// call: a `union`'s and a `pipe`'s own `def` is never handed out
+	/**
+	 * The schemas `schema` holds, each with its path from there. The array is new each call, so a
+	 * caller can empty it: a `union`'s and a `pipe`'s own `def` is never handed out.
+	 */
 	const children = (schema: AnySchema): Array<[at: string, child: AnySchema]> => {
 		const def: any = schema.def;
 		switch (kind_of(schema)) {
@@ -400,14 +357,19 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 		}
 	};
 
-	// Every schema the root reaches, each with how many places its code is
-	// written in. A wrapper and a pipe are written where they are held, so what
-	// they hold is counted again for each place that holds them.
-	// Refuses a value that is no schema where the compiler has to read one,
-	// the root and what a lazy's function gives, and a schema that never ends,
-	// naming where
+	/**
+	 * Every schema the root reaches, each with how many places hold it. A wrapper and a pipe are
+	 * written where they are held, so what they hold is counted again for each place that holds them.
+	 * An option of a `tagged_union` is written in place too, and what it holds is counted once.
+	 */
 	const held: Map<AnySchema, number> = new Map();
 	const paths: Map<AnySchema, string> = new Map();
+	/**
+	 * Fills `held` and `paths`, and throws on a value that is no schema, which only the root and what
+	 * a `lazy`'s function gives can be here, and on a schema past `COMPILE_MAX_DEPTH`. What is under
+	 * a schema met again is not walked again, unless it is a wrapper or a pipe, so its depth is that
+	 * of the first path to it.
+	 */
 	const visit = (schema: AnySchema, path: string, depth: number): void => {
 		if (!is_schema(schema)) throw Error(`cannot compile at ${path || '/'}: not a schema`);
 		const count = held.get(schema);
@@ -424,14 +386,16 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 	};
 	visit(root, '', 0);
 	const all = [...held.keys()];
-	// the unions that keep their verdicts, as the library's `memo_union` does
+	/** The unions that keep their verdicts, as the library's `memo_union` does. */
 	const memos: Set<AnySchema> = new Set(
 		all.filter((x) => kind_of(x) === 'union' && is_memo_union(x))
 	);
 
-	// Every schema `from` reaches below itself, through every lazy. With
-	// `walked`, only what a walk of one value can come to again and again: not
-	// what a `memo_union` holds, which is asked of a value once and then read back
+	/**
+	 * Every schema `from` reaches below itself, through every `lazy`, and `from` too where it is on a
+	 * cycle. With `walked`, only what a walk of one value can come to again and again: not what a
+	 * `memo_union` holds, which is asked of a value once and then read back.
+	 */
 	const reach_of = (from: AnySchema, walked?: boolean): Set<AnySchema> => {
 		const seen: Set<AnySchema> = new Set();
 		const stack = children(from);
@@ -444,8 +408,10 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 		return seen;
 	};
 
-	// whether the output of `schema` can differ from its input: whether it, or
-	// anything it reaches, is a kind that changes a value or is run in place
+	/**
+	 * Whether the output of `schema` can differ from its input: whether it, or anything it reaches,
+	 * is a kind that changes a value or is run in place.
+	 */
 	const may_change = (schema: AnySchema): boolean => {
 		let known = changes.get(schema);
 		if (known === undefined) {
@@ -459,13 +425,14 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 		return known;
 	};
 
-	// Whether a walk of `schema` reaches a cycle, which only a lazy closes:
-	// whether it is or reaches a lazy that reaches itself. A cycle a
-	// `memo_union` is on is none, as its verdict on a value is kept, and a
-	// `memo_union` reaches none
+	/**
+	 * Each `lazy` that is on a cycle, which only a `lazy` closes. A cycle a `memo_union` is on is
+	 * none, as its verdict on a value is kept.
+	 */
 	const looping: Set<AnySchema> = new Set(
 		all.filter((x) => kind_of(x) === 'lazy' && reach_of(x, true).has(x))
 	);
+	/** Whether `schema` is or reaches a `lazy` of `looping`. A `memo_union` reaches none. */
 	const reaches_cycle = (schema: AnySchema): boolean => {
 		let known = cycles.get(schema);
 		if (known === undefined) {
@@ -475,19 +442,24 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 		return known;
 	};
 
-	// every step of a pipe in order, through the pipes it holds: a pipe that
-	// starts with a pipe runs as one, and a pipe as a later step is called
-	// with the value alone, as any step is. An action alone is a pipe of one
+	/**
+	 * Every step of a pipe in order, through the pipes it holds: a pipe that starts with a pipe runs
+	 * as one, and a pipe as a later step is called with the value alone, as any step is. Any other
+	 * schema is a pipe of one.
+	 */
 	const steps_of = (schema: AnySchema): Array<AnySchema> =>
 		kind_of(schema) === 'pipe' ? schema.def.flatMap(steps_of) : [schema];
 
-	// Whether what holds `schema` hands it the object and the key, where it
-	// has them: the library's `run.length > 2 || kind === 'lazy'`, read of a
-	// library kind from its `kind` and `def`, by which the library chose its
-	// closure, and of a schema run in place from its `run`
-	// Kept by schema: one held in several places is asked once, where asking at
-	// each place walks every path to it, two to the depth of the nesting
+	/**
+	 * What `is_handed` gave, kept by schema: one held in several places is asked once, where asking
+	 * at each place walks every path to it.
+	 */
 	const handed: Map<AnySchema, boolean> = new Map();
+	/**
+	 * Whether what holds `schema` hands it the object and the key, where it has them: the library's
+	 * `run.length > 2 || kind === 'lazy'`. That is read of a library kind from its `kind` and `def`,
+	 * by which the library chose its closure, and of a schema run in place from its `run`.
+	 */
 	const is_handed = (schema: AnySchema): boolean => {
 		let known = handed.get(schema);
 		if (known === undefined) handed.set(schema, (known = handed_of(schema)));
@@ -516,9 +488,10 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 		}
 	};
 
-	// whether the object and the key, handed to `schema`, can matter to it
-	// where it is not the entry itself: whether they reach a schema that reads
-	// them
+	/**
+	 * Whether the object and the key, handed to `schema`, can matter to it where it is not the entry
+	 * itself: whether they reach a schema that reads them.
+	 */
 	const reads_key = (schema: AnySchema, seen: Set<AnySchema> = new Set()): boolean => {
 		if (seen.has(schema)) return false;
 		seen.add(schema);
@@ -546,10 +519,11 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 		}
 	};
 
-	// whether `schema` could match an array, and whether it could an object,
-	// by its kind, looked through wrappers, a lazy, the first schema of a pipe,
-	// and the options of a union. A kind that reads a value as it likes, a
-	// `check` or one run in place, could match either
+	/**
+	 * Whether `schema` could match an array, and whether it could an object, by its kind, looked
+	 * through wrappers, a `lazy`, the first schema of a pipe, and the options of a union. A kind that
+	 * says neither, such as a `check` or one run in place, could match both.
+	 */
 	const holds = (schema: AnySchema, seen: Set<AnySchema> = new Set()): [boolean, boolean] => {
 		if (seen.has(schema)) return [false, false];
 		seen.add(schema);
@@ -579,7 +553,7 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 		return [array, object];
 	};
 
-	// the object schema `schema` is, looked through the wrappers and a lazy
+	/** The object schema `schema` is, looked through wrappers and `lazy`s. */
 	const object_of = (schema: AnySchema): AnySchema | undefined => {
 		let at = schema;
 		for (let depth = 0; depth <= COMPILE_MAX_DEPTH; depth++) {
@@ -592,13 +566,15 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 		return undefined;
 	};
 
-	// Whether one key tells `options` apart before any of them walks on, as
-	// `told_apart` of the Rust crate's `builder.rs` has it: each, looked
-	// through its wrappers and a lazy, is an object schema with a `literal` at
-	// the key, their values distinct, and the entry comes before every entry
-	// that reaches a cycle. The library runs an object's entries in their
-	// order and a probe stops at the first that fails, so of the options asked
-	// of one object at most one gets past the key
+	/**
+	 * Whether one key tells `options` apart before any of them walks on: each, looked through its
+	 * wrappers and `lazy`s, is an object schema with a `literal` at the key, their values distinct,
+	 * and the entry comes before every entry that reaches a cycle. The library runs an object's
+	 * entries in their order and a probe stops at the first that fails, so of the options asked of
+	 * one object at most one gets past the key.
+	 *
+	 * It is `told_apart` of the Rust crate's `builder.rs`, and a change to one is a change to both.
+	 */
 	const told_apart = (options: Array<AnySchema>): boolean => {
 		const firsts = options.map((option) => {
 			const found: Map<string, unknown> = new Map();
@@ -648,26 +624,32 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 		}
 	}
 
-	// The context a subtree is run in place with. Where the schema holds a
-	// `memo_union`, or a schema run in place, which could hold one, it is one
-	// context for the length of a call, as the library's is for a parse, since a
-	// `memo_union` keeps its memo by context: made at the first subtree run,
-	// probing where the library would be, which is everywhere in a guard, and
-	// in a parse inside a union's options. Any other schema runs its subtrees
-	// in the one context of the module
+	/**
+	 * Whether the subtrees run in place share a context made for each call, as the library's is for a
+	 * parse, since a `memo_union` keeps its memo by context. They do where the schema holds a
+	 * `memo_union`, or a schema the compiler can't read, which could hold one. Any other schema runs
+	 * them in `PROBE`.
+	 */
 	const shares_context = memos.size > 0 || all.some((x) => kind_of(x) === '');
 	// a written module runs no subtree in place: an action of the library probes alone
 	if (shares_context && !write) state.push(['ctx', 'undefined']);
+	/**
+	 * The context a subtree is run in place with, as an expression. A context made for a call is
+	 * made where it is first needed, and is probing where the library would be: everywhere in a guard, and in a
+	 * parse inside a union's options.
+	 */
 	const context = shares_context
 		? `(ctx ??= { issues: undefined, fails: 0, probe: ${!output} })`
 		: 'P';
 
-	// whether `schema` has a function of its own because more than one place
-	// holds it. A `memo_union` has one already
+	/**
+	 * Whether `schema` has a function of its own because more than one place holds it. A `memo_union`
+	 * has one already.
+	 */
 	const is_shared = (schema: AnySchema): boolean =>
 		held.get(schema)! > 1 && SHARED_KIND.test(kind_of(schema)) && !memos.has(schema);
 
-	// a primitive as source text, and anything else captured
+	/** A primitive but a symbol as source text, and anything else captured. */
 	const literal = (value: unknown): string => {
 		switch (typeof value) {
 			case 'string':
@@ -685,14 +667,14 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 		}
 	};
 
-	// `v === value`, and `NaN` by the one value that isn't itself, as `literal` matches
+	/** `v === value`, and `NaN` by the one value that isn't itself, as `literal` matches. */
 	const equals = (v: string, value: unknown): string =>
 		// eslint-disable-next-line no-self-compare
 		value !== value ? `${v} !== ${v}` : `${v} === ${literal(value)}`;
 
 	const read = (v: string, name: string): string => `${v}[${quote(name)}]`;
 
-	// `a || b`, in parentheses so it can sit in a `&&`
+	/** `a || b`, in parentheses so it can sit in a `&&`. */
 	const any_of = (conds: Array<string>): string =>
 		conds.length === 0 ? 'false' : conds.length === 1 ? conds[0]! : `(${conds.join(' || ')})`;
 
@@ -702,16 +684,19 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 	const not_object = (v: string): string =>
 		`typeof ${v} !== "object" || ${v} === null || Array.isArray(${v})`;
 
-	// the object and the key as arguments, and the `1` for the entry itself
+	/**
+	 * The object and the key as arguments, and with `entry` the `1` where `key` is the entry's own.
+	 */
 	const key_args = (key: Key | null, entry = false): string =>
 		key ? `, ${key.object}, ${key.key}${entry && key.entry ? ', 1' : ''}` : '';
 
-	// The object and the key as what holds `schemas` hands them on: to a
-	// schema that takes them, by the library's rule, and never the `1`
+	/**
+	 * The object and the key as what holds `schemas` hands them on: to all of them where any takes
+	 * them, by the library's rule, and never with the `1`.
+	 */
 	const key_for = (key: Key | null, ...schemas: Array<AnySchema>): Key | null =>
 		key && schemas.some(is_handed) ? { ...key, entry: false } : null;
 
-	// true of a key no entry names
 	const unknown_key = (k: string, entries: Record<string, AnySchema>): string => {
 		const all_names = Object.keys(entries);
 		return all_names.length
@@ -719,8 +704,12 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 			: 'true';
 	};
 
-	// The name of a function of `schema`, emitting it the first time. It is
-	// named before its body is emitted, which is how a recursive schema ends
+	/**
+	 * The name of a function of `schema`, emitting it the first time. It is named before its body is
+	 * emitted, which is how a recursive schema ends.
+	 *
+	 * @param tagged_union - the form of the function, as `names` has it
+	 */
 	const fn_of = (
 		schema: AnySchema,
 		tagged_union: string,
@@ -738,9 +727,10 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 		return name;
 	};
 
-	// A call of the function of `schema`, what a lazy defers to or a schema
-	// held in more than one place, which gives whether `v` passes, or with
-	// `out` its output or `FAIL`
+	/**
+	 * A call of the function of `schema`, what a `lazy` defers to or a schema held in more than one
+	 * place, which gives whether `v` passes, or with `out` its output or `FAIL`.
+	 */
 	const call_of = (schema: AnySchema, v: string, key: Key | null, out: boolean): string => {
 		const keyed = !!key && reads_key(schema);
 		const name = fn_of(schema, (out ? 'o' : 'g') + (keyed ? 'k' : ''), (fn, of_fn) => {
@@ -755,8 +745,11 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 		return `${name}(${v}${keyed ? key_args(key) : ''})`;
 	};
 
-	// whether `schema` is to be called by its function here, and not written:
-	// one held in more than one place, but where its own function is being written
+	/**
+	 * Whether `schema` is to be called by its function here, and not written: one held in more than
+	 * one place, except as the body of that function. It clears `body_of` there, so the next place
+	 * that holds the schema gets a call.
+	 */
 	const is_called = (schema: AnySchema): boolean => {
 		if (schema === body_of) {
 			body_of = undefined;
@@ -765,11 +758,12 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 		return is_shared(schema);
 	};
 
-	// A `memo_union`: a call of a function that reads the verdict it kept for
-	// an array or an object this call, or runs its options and keeps it, from
-	// the first value, as the library's does while it probes. A value that
-	// isn't an array or an object is never kept, so the object and the key,
-	// which matter only to `undefined`, change no verdict
+	/**
+	 * A call of the function of a `memo_union`, which reads the verdict it kept for an array or an
+	 * object this call, or runs its options and keeps it. It keeps from the first value, where the
+	 * library's keeps only while it probes. Any other value is never kept, so the object and the key,
+	 * which matter only to `undefined`, change no kept verdict.
+	 */
 	const union_call = (schema: AnySchema, v: string, key: Key | null): string => {
 		const keyed = !!key && reads_key(schema);
 		const name = fn_of(schema, keyed ? 'uk' : 'u', (fn, of_fn) => {
@@ -785,14 +779,17 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 		return `${name}(${v}${keyed ? key_args(key) : ''})`;
 	};
 
-	// A boolean expression that is true where `v` passes `schema`, or
-	// `undefined` where the schema needs statements: a loop, or a value made.
-	// Kept by the schema and what it is written about: a `union` and a wrapper
-	// ask for it and then emit what they hold, which asks again at each level
-	// below, and each asking of a long `literals` captures a `Set` of its own.
-	// A schema that is called is not kept: its call is written from inside its
-	// own function too, where the expression is its body's
+	/**
+	 * What `cond` gave, kept by the schema and what it is written about: a `union` and a wrapper ask
+	 * for it and then emit what they hold, which asks again at each level below, and each asking of a
+	 * long `literals` would capture a `Set` of its own. A schema that is called is not kept: inside
+	 * its own function the same `v` has to give the body's expression, not the call.
+	 */
 	const conds: Map<AnySchema, Map<string, string | undefined>> = new Map();
+	/**
+	 * A boolean expression that is true where `v` passes `schema`, or `undefined` where the schema
+	 * needs statements, such as a loop.
+	 */
 	const cond = (schema: AnySchema, v: string, key: Key | null): string | undefined => {
 		if (is_called(schema)) return call_of(schema, v, key, false);
 		emitting = schema;
@@ -898,8 +895,6 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 		}
 	};
 
-	// each option in a block left at its first failure, in the schema's order,
-	// the union left at the first that passes
 	const emit_union = (schema: AnySchema, v: string, key: Key | null, bail: string): string => {
 		const done = fresh();
 		const options: Array<AnySchema> = schema.def;
@@ -911,7 +906,7 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 		return `${code}${bail}\n}\n`;
 	};
 
-	// an object schema as a guard: its entries, then the keys no entry names
+	/** An object schema as a guard. With `is_object`, `v` is already known to be an object. */
 	const emit_object = (schema: AnySchema, v: string, bail: string, is_object: boolean): string => {
 		const kind = kind_of(schema);
 		const def: any = schema.def;
@@ -938,8 +933,10 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 		return code;
 	};
 
-	// Statements that fall through where `v` passes `schema`, and run `bail`
-	// where it doesn't: the guard
+	/**
+	 * The guard: statements that fall through where `v` passes `schema`, and run `bail` where it
+	 * doesn't.
+	 */
 	const emit = (schema: AnySchema, v: string, key: Key | null, bail: string): string => {
 		const c = cond(schema, v, key);
 		if (c !== undefined) {
@@ -1022,15 +1019,17 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 		}
 	};
 
-	// the option of each discriminator value, the last given of two alike, as
-	// the library's map has it
+	/** The option of each discriminator value, the last of two alike, as the library's map has it. */
 	const options_of = (def: any): Map<unknown, AnySchema> => {
 		const by_value: Map<unknown, AnySchema> = new Map();
 		for (const option of def.options) by_value.set(option.def[def.key].def, option);
 		return by_value;
 	};
 
-	// whether a valid output of `schema` is never `undefined`, so a copy always writes its key
+	/**
+	 * Whether a valid output of `schema` is known to never be `undefined`, so a copy writes its key
+	 * without a test. `false` is always safe.
+	 */
 	const is_definite = (schema: AnySchema): boolean => {
 		const kind = kind_of(schema);
 		const def: any = schema.def;
@@ -1043,7 +1042,6 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 		);
 	};
 
-	// The subtree of `schema` run in place, by its own `run`, for its output
 	const emit_handoff = (
 		schema: AnySchema,
 		v: string,
@@ -1058,11 +1056,12 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 		];
 	};
 
-	// How many of a pipe's steps a guard runs, whose output nothing reads: all
-	// but the `to_lower_case` steps it ends with, where a `string` step before
-	// them, with no step between that changes the value, makes the value a
-	// string, on which `toLowerCase` can't throw. Elsewhere the library's
-	// `run` throws where the value is no string, so the step is kept
+	/**
+	 * How many of a pipe's steps a guard runs, whose output nothing reads: all but the
+	 * `to_lower_case` steps it ends with, where a `string` step before them makes the value a string
+	 * and only a `to_lower_case` changes it after. Elsewhere the library's `run` throws where the
+	 * value is no string, so the step is kept.
+	 */
 	const unread_lower_case = (steps: Array<AnySchema>): number => {
 		let ran = steps.length;
 		while (ran && kind_of(steps[ran - 1]!) === 'to_lower_case') ran--;
@@ -1074,10 +1073,14 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 		return steps.length;
 	};
 
-	// Statements that run `bail` where `v` fails `schema` and otherwise leave
-	// its output in the variable they name: `v` itself where nothing under the
-	// schema can change a value, which is the guard's code, and else a copy
-	// made only where a child's output differs, as the library copies
+	/**
+	 * The parse: statements that run `bail` where `v` fails `schema`, and the variable they leave its
+	 * output in. That variable is `v` where nothing under the schema can change a value, and the
+	 * statements are then the guard's. Elsewhere a container is copied only where the output has to
+	 * differ, as the library copies.
+	 *
+	 * @param discard - whether nothing reads the output, as in a guard, which can then skip steps of a pipe by `unread_lower_case`
+	 */
 	const emit_out = (
 		schema: AnySchema,
 		v: string,
@@ -1235,11 +1238,14 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 		}
 	};
 
-	// An object schema's output: its entries' outputs, and a copy where one
-	// differs from what was read or a key is to be dropped. A copy has the
-	// schema's keys in its order, each written from the output its entry gave,
-	// a key the input lacks left out unless its entry gave a value, then for a
-	// `loose_object` the input's other own keys in its order, but `__proto__`
+	/**
+	 * An object schema's output: `v`, or a copy where an entry's output differs from what was read or
+	 * a key is to be dropped. A copy has the schema's keys in its order, each written from the output
+	 * its entry gave, a key the input lacks left out unless its entry gave a value. Then for a
+	 * `loose_object` it has the input's other own keys in their order, but `__proto__`.
+	 *
+	 * @param is_object - whether `v` is already known to be an object
+	 */
 	const emit_object_out = (
 		schema: AnySchema,
 		v: string,
@@ -1348,8 +1354,10 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 	};
 };
 
-// The function of `source`, or `undefined` where the environment refuses to
-// make one from text, which is an `EvalError`
+/**
+ * The function of `source`, or `undefined` where the environment refuses to make one from text,
+ * which is an `EvalError`.
+ */
 const to_function = (source: CompiledSource, fallback: (value: unknown) => unknown): any => {
 	try {
 		// eslint-disable-next-line @typescript-eslint/no-implied-eval, no-new-func
@@ -1367,30 +1375,24 @@ const to_function = (source: CompiledSource, fallback: (value: unknown) => unkno
 };
 
 /**
- * Compiles `schema` to a guard: a function that gives `is(schema, value)`,
- * from straight-line code that builds no issue, and no context or output but
- * where a subtree runs in place, a `memo_union` keeps its verdicts, or a step
- * of a `pipe` makes the value the next step is given.
+ * Compiles `schema` to a guard, a function that answers as `is(schema, value)` does. Nothing is
+ * kept on the schema and each call compiles again, so call it once for a schema and keep the guard.
  *
- * Every kind of the library is compiled. A schema of a kind defined outside
- * it, or whose `def` is not what its kind holds, is run in place by its own
- * `run`, in probe mode, with the code around it compiled. Where `new Function`
- * is refused, the function returned calls `is`.
+ * It calls the function of every `lazy` it reaches, so the schemas those refer to must be defined
+ * by then.
  *
- * A user's `check`, `transform`, and `with_default_fn` run as `is` runs them,
- * and again in `is` where compiled code ran out of stack, see the module's
- * comment for what may differ from `is`, what is refused, and the bound of a
- * schema that compiles.
+ * Where `new Function` is refused, as under a content security policy without `unsafe-eval`, the
+ * guard returned calls `is`.
  *
- * @param schema - read at the compile, by its `kind` and `def`, and never written to
- * @returns the guard, which the caller keeps: nothing is kept on the schema
- * @throws Error naming the path where `schema`, or what a `lazy`'s function returns, is not a schema, the kind and the path of a schema nested deeper than `COMPILE_MAX_DEPTH`, through every `lazy`, and the path of a `union` or a `pipe` the library can walk in time exponential in the depth of an input, with what to write instead
+ * `docs/design.md` §Compiling has what may differ from `is`, such as how often a `check` runs.
+ *
+ * @throws Error saying where in the schema. It throws on a recursive `union` or `pipe` it can't tell is safe from time exponential in an input's depth, with what to write instead. It throws on a schema past `COMPILE_MAX_DEPTH`, and where `schema` or what a `lazy`'s function returns is not a schema.
  * @example
  * ```ts
  * const User = s.object({name: s.string, tags: s.array(s.string)});
  * const is_user = compile_guard(User);
- * is_user({name: 'Ada', tags: []}); // true
- * is_user({name: 'Ada'}); // false
+ * is_user({name: 'Ada', tags: []}); // => true
+ * is_user({name: 'Ada'}); // => false
  * ```
  */
 // @__NO_SIDE_EFFECTS__
@@ -1402,32 +1404,25 @@ export const compile_guard = <T extends Schema>(
 };
 
 /**
- * Compiles `schema` to a parse: a function that gives `parse(schema, value)`.
+ * Compiles `schema` to a parse, a function that returns what `parse(schema, value)` does: the same
+ * issues, or an equal output, which is `value` itself where `parse` gives `value` itself. As
+ * `compile_guard` does, each call compiles again, and calls the function of every `lazy` it
+ * reaches.
  *
- * For an input that matches, the result is built by compiled code: the input
- * itself where nothing changed, and a copy only where the library makes one,
- * with the library's keys, in its order. A `keyed_record`, an
- * `object_with_rest`, a `union` that may try an option again without its key,
- * a `memo_union` that can change a value, and a schema with no code of the
- * compiler's are run in place, by their own `run`, for their output. For an
- * input that fails, the function calls `parse`, so the issues are the
- * library's. Where `new Function` is refused, it calls `parse` for every
- * input.
+ * On an input that fails, the function calls `parse` for the issues. So a `check`, a `transform`,
+ * or the `make` of a `with_default_fn` that ran before the failure runs again. Where `new Function`
+ * is refused, it calls `parse` for every input.
  *
- * A user's `check`, `transform`, and `with_default_fn` that ran before a
- * failure run again in that `parse`, see the module's comment for what may
- * differ from `parse`, what is refused, and the bound of a schema that
- * compiles.
+ * `docs/design.md` §Compiling has what else may differ from `parse`, such as how often it reads an
+ * input's getters.
  *
- * @param schema - read at the compile, by its `kind` and `def`, and never written to
- * @returns the parse, which the caller keeps: nothing is kept on the schema
- * @throws Error naming the path where `schema`, or what a `lazy`'s function returns, is not a schema, the kind and the path of a schema nested deeper than `COMPILE_MAX_DEPTH`, through every `lazy`, and the path of a `union` or a `pipe` the library can walk in time exponential in the depth of an input, with what to write instead
+ * @throws Error on all that `compile_guard` throws on
  * @example
  * ```ts
  * const Settings = s.object({theme: s.with_default(s.string, 'dark')});
  * const parse_settings = compile_parse(Settings);
- * parse_settings({}); // {ok: true, value: {theme: 'dark'}}
- * parse_settings({theme: 1}); // {ok: false, issues: [...]}, from `parse`
+ * parse_settings({}); // => {ok: true, value: {theme: 'dark'}}
+ * parse_settings({theme: 1}); // => {ok: false, issues: [...]}
  * ```
  */
 // @__NO_SIDE_EFFECTS__
@@ -1439,40 +1434,25 @@ export const compile_parse = <T extends Schema>(
 };
 
 /**
- * Writes `schema` as the text of an ES module that exports a guard under
- * `name`: a function that gives `is(schema, value)`, for a build to write to
- * a file, so the guard ships with no `new Function` and, where the schema
- * holds no format action, without the library.
+ * Writes `schema` as the text of an ES module that exports a guard, for a build to write to a file.
+ * The guard answers as `is(schema, value)` does, with no `new Function`. The module imports the
+ * library only where the schema holds a `uuid`, an `iso_datetime`, or a `to_integer`.
  *
- * The text is the code `compile_guard` makes, with what that captures written
- * out. A `regex` is written as its pattern and flags. A `uuid`, an
- * `iso_datetime`, and a `to_integer` are imported from `library` and run as
- * the library's, by their `kind` and `def`, so the text holds no copy of a
- * grammar. A `memo_union` keeps its verdicts for the length of a call. What
- * `compile_guard` refuses is refused, and so is what has no text: a `check`,
- * a `transform`, a `with_default_fn`, a schema of a kind defined outside the
- * library, and a subtree `compile_guard` hands to the interpreter.
+ * Unlike a guard of `compile_guard`, it has no interpreter to fall back on. On input nested too
+ * deep for the stack it throws, and for a recursive schema whose object has many entries, that can
+ * be at a depth where `is` answers.
  *
- * The text is JavaScript, and starts with `// @ts-nocheck` and an
- * `eslint-disable` comment, so that it can be written to a TypeScript file as
- * it is. The guard it exports takes any value and returns a boolean: a type
- * predicate is the importer's to add, of the schema's input type, as `is`
- * narrows to.
+ * The text is JS that starts with a `@ts-nocheck` comment and an `eslint-disable` one, so it can be
+ * written to a TypeScript file as it is. The guard returns a plain `boolean`. For a type predicate,
+ * cast it where it is imported, to `(value: unknown) => value is InferInput<typeof User>`.
  *
- * It differs from `compile_guard` where the interpreter is behind that: a
- * written guard that runs out of stack throws the `RangeError`, and for a
- * recursive schema whose object has many entries it can run out at a depth
- * `is` answers.
- *
- * @param schema - read by its `kind` and `def`, and never written to
- * @param name - what the module exports the guard as: an identifier but `then`, and `default` for the default export
- * @param library - the specifier the module imports the format actions from, a string
- * @returns the text of the module
- * @throws Error where `name` is no identifier or is `then`, where `library` is no string, naming the kind and the path of a schema that can't be written, and all that `compile_guard` throws
+ * @param name - the name the guard is exported as, an identifier in ASCII. A reserved word works, `default` makes it the default export, and `then` is refused
+ * @param library - the specifier the module imports the library from
+ * @throws Error on what can't be written as text, such as a `check`, a `transform`, a `with_default_fn`, or a kind defined outside the library, on a `name` that is refused, and on all that `compile_guard` throws on
  * @example
  * ```ts
  * const User = s.object({name: s.string, tags: s.array(s.string)});
- * to_guard_source(User, 'is_user'); // '// @ts-nocheck\n…\nfunction _(v) {…}\nexport { _ as is_user };\n'
+ * to_guard_source(User, 'is_user'); // => a module that ends in `export { _ as is_user };`
  * ```
  */
 // @__NO_SIDE_EFFECTS__
@@ -1494,7 +1474,7 @@ export const to_guard_source = (
 		throw Error(`cannot import the format actions from ${quote(String(library))}: not a string`);
 	}
 	const imports: Set<string> = new Set();
-	// what each captured value is written as, in the order the code names them
+	/** What each captured value is written as, in the order the code numbers them. */
 	const texts: Array<string> = [];
 	const { rest, main } = to_source(schema, false, (value, kind, text, at, path) => {
 		let written = text;

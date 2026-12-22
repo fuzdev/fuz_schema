@@ -900,7 +900,7 @@ where that is refused, like under a content security policy without `unsafe-eval
 - A schema of a kind the compiler has no code for, [one of your own](#writing-a-schema) among them, is run in place by its own `run`,
   and the code around it is compiled. A compiled parse does the same for a `keyed_record`, an `object_with_rest`,
   a `union` that may try an option again without its key, and a `memo_union` that can change a value.
-- It throws on a recursive `union` or `pipe` the library would walk in time exponential in the input's depth, saying where and what to write instead;
+- It throws on a recursive `union` or `pipe` it can't tell is safe from time exponential in the input's depth, saying where and what to write instead;
   a `memo_union` is never refused. What compiles does work bounded by the input's size times its depth,
   but for what a `check` or a kind of your own walks. [`docs/design.md`](docs/design.md#compiling) has the rule.
 - A user's `check`, `transform`, and `with_default_fn` that ran before a failure run again in the `parse` that reports it.
