@@ -1,45 +1,23 @@
 /**
  * Small, fast schema validation.
  *
- * The strategy is valibot's: one tree-shakeable export per schema and action,
- * schemas as plain data, and `pipe` for refinement. The internals differ:
+ * The strategy is Valibot's: one tree-shakeable export per schema and action,
+ * schemas as plain data, and `pipe` for refinement. Import it as a namespace:
+ * `import * as s from '@fuzdev/fuz_schema/schema.ts'`.
  *
- * - Every schema and action is the same three-field object, `kind`, `def`,
- *   and `run`. There is no separate action shape, `SchemaAction` being a
- *   type only, so `pipe` is a loop over schemas, and every `run` call site
- *   loads from one object shape.
- * - `kind` and `def` describe a schema as data. What each kind's `def` holds
- *   is written down in `SchemaDefs`.
- * - `run` returns the output directly and reports failure by counting it in
- *   `ctx.fails`. A valid value that comes back as it was given allocates
- *   nothing per node but where a step makes a new value: a container
- *   allocates only for a copy, when something in it changed, `to_lower_case`
- *   allocates the string it returns whatever its case, `to_integer` the
- *   number it gives where the engine boxes one, past `2 ** 31 - 1` either
- *   way, the `-0` it reads before giving `0`, and with `trim` a copy of a
- *   string that holds U+0085, and a `memo_union` allocates its memo when it is
- *   probed.
- *   `npm run benchmark:allocations` measures the bytes of a parse, which
- *   are the same for a nested object as for a flat one when nothing is copied.
- * - Output is copy-on-write: a container returns its input when nothing in it
+ * - Every schema and every action is the same three-field object. `kind` and
+ *   `def` describe it as data, see `SchemaDefs`, and `run` validates. One with
+ *   no options is a constant: `string`, not `string()`.
+ * - Output is copy-on-write. A container returns its input when nothing in it
  *   changed, so a valid value with no defaults, transforms, or keys to drop
- *   comes back as the same object. Callers must not assume a fresh copy, and
- *   a changed subtree still shares its unchanged siblings with the input.
- *   Changed is as `Object.is` tells: a `0` made `-0` is, a `NaN` kept is not.
- * - Issue paths are built on unwind: a container adds its key to the
- *   issues its child added, so valid input never touches a path. A key is
- *   pushed, so a path is built innermost first and reversed once as `parse`
- *   or `parse_or_throw` returns it, and a failing parse takes time in
- *   proportion to the paths it returns.
- * - Schemas with no options are constants (`string`, not `string()`).
- * - Messages are derived from structured issues by `format_issue`, which is
- *   only bundled when used.
- * - An issue names the type of the value that failed and never holds the
- *   value, so issues can be logged, serialized, and kept without the input.
- * - A `union` tries its options, and `is` runs, in probe mode: failures are
- *   counted without building issues.
+ *   comes back as the same object. A copy shares its unchanged children with
+ *   the input. So changing an output can change the input.
+ * - `run` returns the output, and reports a failure by counting it in its
+ *   `SchemaContext`. In probe mode, which `is` runs in and a `union` tries its
+ *   options in, failures are counted and no issue is built.
+ * - An issue names the type of the value that failed, and doesn't hold the
+ *   value. `format_issue` writes its text, and is bundled only when used.
  *
- * Import as a namespace: `import * as s from '@fuzdev/fuz_schema/schema.ts'`.
  * The design is described at more length in
  * https://github.com/fuzdev/fuz_schema/blob/main/docs/design.md.
  *
@@ -47,10 +25,9 @@
  */
 
 /**
- * A validation failure. It holds nothing of the input but the keys in `path`:
- * the value that failed is described by `received` and not kept. A `message`
- * function is handed the value, and `get_issue_value` reads it back out of
- * the input.
+ * A validation failure. It holds nothing of the input but the keys in `path`,
+ * unless a `message` function wrote the value into its text. `get_issue_value`
+ * reads the value that failed back out of the input.
  */
 export interface SchemaIssue {
 	/**
@@ -60,7 +37,6 @@ export interface SchemaIssue {
 	 * that schema's `expected`.
 	 */
 	kind: string;
-	/** Describes what was expected. */
 	expected: string;
 	/**
 	 * The type of the value that failed: `'null'`, `'array'`, `'NaN'`,
@@ -69,32 +45,32 @@ export interface SchemaIssue {
 	received: string;
 	/**
 	 * Keys from the root value to the one that failed, outermost first.
-	 * The keys are the input's: an unknown key or a record's key is whatever
-	 * the input named it, so treat them as untrusted text.
+	 * An unknown key or a record's key is whatever the input named it, so treat
+	 * them as untrusted text.
 	 */
 	path: Array<PropertyKey>;
 	/** Custom text set by `message`, used by `format_issue` in place of the default. */
 	message: string | undefined;
 }
 
-/**
- * Mutable state threaded through a single parse.
- */
+/** Mutable state threaded through a single parse. */
 export interface SchemaContext {
 	/**
-	 * One per failure up to a hundred, past which a failure is counted in
-	 * `fails` and builds none, and in probe mode it stays as it was.
-	 * `undefined` until the first, so a parse with no failure allocates none.
-	 * While the parse runs each path is innermost first: a container pushes its
-	 * key, and `parse` and `parse_or_throw` reverse each path as they return it.
+	 * The issues built so far, `undefined` until the first. A failure in probe
+	 * mode builds none, and neither does one past the hundredth of a parse.
+	 *
+	 * While the parse runs each path is innermost first, so a `run` that adds a
+	 * key pushes it. `parse` and `parse_or_throw` reverse each path as they
+	 * return it.
 	 */
 	issues: Array<SchemaIssue> | undefined;
 	/**
 	 * How many failures have been reported. A container knows a child failed
-	 * when this grew. Outside probe mode it equals `issues.length` up to a
-	 * hundred, past which a failure is counted and builds no issue, and is `0`
-	 * while there is no `issues`. A count taken past the hundredth indexes no
-	 * issue, so a `run` that reads `issues` from a count finds the ones built.
+	 * when this grew, and a `union` sets it back after an option that failed.
+	 *
+	 * Outside probe mode, the count taken before a child runs is the index in
+	 * `issues` of the first issue the child adds. From a hundred on there is no
+	 * issue at that index.
 	 */
 	fails: number;
 	/**
@@ -106,33 +82,15 @@ export interface SchemaContext {
 }
 
 /**
- * A schema or action. `run` returns the output for `value`,
- * or reports a failure with `fail` and returns anything.
- *
- * All schemas share this exact shape, with kind-specific data in `def`, so
- * the engine gives every schema one hidden class, which
- * `src/test/schema.shape.test.ts` asks it for, and a `run` is read from one
- * shape wherever it is called.
- *
- * The object schemas call an entry's `run` with three more arguments, the
- * object being read, the entry's key, and `1`, so a schema that accepts
- * `undefined` can tell a key that is missing from one that is there.
- * `nullable`, `union`, `memo_union`, and `message` pass the object and the
- * key on to what they hold, and a `pipe` to its first schema, only to a `run`
- * that declares more than two parameters or to a `lazy`, so a `run` that
- * reads them declares them as plain parameters. A `lazy` passes on what it
- * was called with. A `pipe` that starts with an `optional` reads the key
- * itself and passes them to none. `flavor`, `brand`, and `meta` return a
- * schema with the same `run`. Only `message` passes the third, which says
- * that what it holds is the entry itself. Every other call gives the first
- * two only, and a `run` that takes only those works as an entry.
+ * A schema or action. One written outside the library has these three fields in
+ * this order, with anything specific to its kind in `def`, so that every schema
+ * shares one hidden class in V8. The comment of `run` says what an object schema
+ * hands its entries.
  *
  * The input type defaults to the output's, so a parameter typed
- * `Schema<string>` refuses a schema that changes its value, a `transform` or
- * a default, and one generic in `T`, typed `Schema<T>`, refuses a `transform`
- * and infers `T` from the output and the input of a default together. A
- * function generic over the output of whatever schema it is given takes a
- * `Schema<T, unknown>`.
+ * `Schema<string>` refuses a schema that takes anything else, as a
+ * `with_default` of a `string` takes `undefined`. A function generic over the
+ * output of whatever schema it is given takes a `Schema<T, unknown>`.
  */
 export interface Schema<
 	TOutput = unknown,
@@ -143,17 +101,24 @@ export interface Schema<
 	readonly kind: TKind;
 	readonly def: TDef;
 	/**
-	 * A schema that reads `parent` and `key` declares them as plain parameters,
-	 * with no default and not as a rest: `nullable`, `union`, `pipe`, and
-	 * `message` pass them on only to a `run` whose `length` says it takes them
-	 * or to a schema of kind `'lazy'`, read once when each is made. A `lazy`
-	 * passes on the object and the key it is called with.
+	 * Returns the output for `value`, or reports a failure with `fail` and
+	 * returns anything.
 	 *
-	 * @param value - the value to validate
-	 * @param ctx - the state of the parse, where a failure is reported with `fail`
+	 * An object schema calls an entry's `run` with all five arguments, so a
+	 * schema that accepts `undefined` can tell a missing key from one that is
+	 * there. A `run` that needs only the first two works as an entry.
+	 *
+	 * A `run` that reads `parent` and `key` declares them as plain parameters,
+	 * with no default and not as a rest. `nullable`, `union`, `memo_union`,
+	 * `message`, and a `pipe` to its first schema pass them on only when what
+	 * they hold has a `run` whose `length` is over two, or is a `lazy`. For a
+	 * `union` that is any of its options. They look once, when they are made. A
+	 * `lazy` passes the two on when it is given them. Every other call gives the
+	 * first two arguments only.
+	 *
 	 * @param parent - the object `value` was read from, when an object schema is running an entry
 	 * @param key - the entry's key in `parent`, given with it
-	 * @param entry - `1` when this schema is the entry itself, as an object schema hands it and a `message` around it passes on, and absent where another schema passes the object and the key on
+	 * @param entry - `1` when this schema is the entry itself or is under a `message` that is, and absent where another schema passes the object and the key on
 	 */
 	readonly run: (
 		value: any,
@@ -165,18 +130,17 @@ export interface Schema<
 	/** Type-only, never set at runtime. */
 	readonly '~types'?: { readonly input: TInput };
 	/**
-	 * Type-only, never set at runtime. `true` on a `SchemaRefinement`, and a
-	 * `boolean` here, so a schema typed as one that isn't, a `transform`
-	 * included, is not assignable to one, and a `pipe` step that may be either
-	 * is typed by its own output.
+	 * Type-only, never set at runtime. `true` on a `SchemaRefinement`. It is
+	 * declared here as a `boolean` so that any other schema, a `transform`
+	 * included, is not assignable to one.
 	 */
 	readonly '~refines'?: boolean;
 }
 
 /**
- * A schema of any types, for code that holds or reads one without typing its output.
- * Every schema assigns to it, and to a bare `Schema`, which types what a
- * `run` is given and returns as `unknown` where this types them `any`.
+ * A schema of any types, for code that holds or reads one without typing its
+ * output. Every schema is assignable to it, and to a bare `Schema`, whose
+ * output, input, and `def` are `unknown` where these are `any`.
  */
 export type AnySchema = Schema<any, any, string, any>;
 
@@ -184,16 +148,10 @@ export type AnySchema = Schema<any, any, string, any>;
  * What the `def` of each kind of schema holds: the contract for reading a
  * schema as data. `kind` names an entry here, and `def` is that entry's type.
  *
- * A `def` is as close to plain JSON as its kind allows. A kind that takes no
- * options has `undefined`, one that takes a single value has that value, and
- * `optional`, `nullable`, `with_default`, and `with_default_fn` have an object
- * with their schema under `schema`. The object schemas have their entries, and
- * `object_with_rest` has an object with them under `entries`.
- *
- * `message`, `flavor`, `brand`, and `meta` have no kind of their own: what
- * they return has the `kind` and `def` of the schema they were given. Nor do
- * `memo_union`, which is a `union` that `is_memo_union` tells, `void`, a
- * `literal` of `undefined`, and `check_at`, a `check`.
+ * Some exports have no kind of their own. `message`, `flavor`, `brand`, and
+ * `meta` return the `kind` and `def` of the schema they were given. A
+ * `memo_union` is a `union`, which `is_memo_union` tells apart, `void` is a
+ * `literal` of `undefined`, and a `check_at` is a `check`.
  *
  * A schema of a kind defined outside this module is typed by adding its
  * entry through declaration merging, which adds it to `SchemaNode` too.
@@ -204,9 +162,7 @@ export interface SchemaDefs {
 	boolean: undefined;
 	bigint: undefined;
 	unknown: undefined;
-	/** The value matched. */
 	literal: SchemaLiteral;
-	/** The values matched, in the order given. */
 	literals: ReadonlyArray<SchemaLiteral>;
 	optional: { readonly schema: SchemaNode };
 	nullable: { readonly schema: SchemaNode };
@@ -215,23 +171,23 @@ export interface SchemaDefs {
 	/** `make` is called for each `undefined`, and what it returns replaces it. */
 	with_default_fn: { readonly schema: SchemaNode; readonly make: () => unknown };
 	/**
-	 * The function given, which returns the schema deferred to. It is not a
-	 * wrapper's `schema` because nothing is held until it is called, and
-	 * following it is how a walk of a recursive schema comes back to where it was.
+	 * The function given, which returns the schema deferred to. A recursive
+	 * schema comes back to itself through it, so a walk that calls it keeps
+	 * track of the schemas it has visited.
 	 */
 	lazy: () => SchemaNode;
 	/** The entries, in the order they run. */
 	object: Readonly<Record<string, SchemaNode>>;
 	loose_object: Readonly<Record<string, SchemaNode>>;
 	strip_object: Readonly<Record<string, SchemaNode>>;
-	/** The entries, in the order they run, and `rest`, the schema of every other own key. */
+	/** The entries, in the order they run, and `rest`, the schema of the other keys' values. */
 	object_with_rest: {
 		readonly entries: Readonly<Record<string, SchemaNode>>;
 		readonly rest: SchemaNode;
 	};
-	/** The schema of every value. */
+	/** The schema of the values. */
 	record: SchemaNode;
-	/** `key`, the schema of every key, and `value`, of every value. */
+	/** `key`, the schema of the keys, and `value`, of the values. */
 	keyed_record: { readonly key: SchemaNode; readonly value: SchemaNode };
 	/** The schema of every item. */
 	array: SchemaNode;
@@ -242,7 +198,7 @@ export interface SchemaDefs {
 		readonly key: string;
 		readonly options: ReadonlyArray<SchemaNode<'object' | 'loose_object' | 'strip_object'>>;
 	};
-	/** The schema, then the actions run on its output. */
+	/** The schema, then the steps after it, each run on the output of the one before. */
 	pipe: ReadonlyArray<SchemaNode>;
 	min_length: number;
 	max_length: number;
@@ -254,7 +210,6 @@ export interface SchemaDefs {
 	uuid: undefined;
 	iso_datetime: undefined;
 	to_lower_case: undefined;
-	/** The grammar read: whether a `-` is refused, and whether white space around the digits is taken. */
 	to_integer: SchemaToIntegerDef;
 	check: (value: any) => boolean;
 	transform: (value: any) => unknown;
@@ -290,16 +245,16 @@ export type SchemaDef<TKind extends SchemaKind = SchemaKind> = SchemaDefs[TKind]
  * };
  * ```
  *
- * A schema whose own type names its kind is assignable to it. One typed as
- * `AnySchema` or as a bare `Schema` is not, and gets here through `is_schema`.
+ * A schema whose type doesn't name its kind, as `AnySchema` and a bare `Schema`
+ * don't, isn't assignable to it. Narrow it with `is_schema`.
  */
 export type SchemaNode<TKind extends SchemaKind = SchemaKind> = TKind extends unknown
 	? SchemaOfKind<TKind>
 	: never;
 
 /**
- * The member of `SchemaNode` of one kind. Exported so a declaration emitted
- * for a `brand` or a `flavor` of a `pipe` can name it.
+ * The member of `SchemaNode` of one kind. Exported so a declaration emitted for
+ * a function that returns a `SchemaNode` can name it.
  */
 export interface SchemaOfKind<TKind extends SchemaKind> extends Schema<
 	unknown,
@@ -312,11 +267,9 @@ export interface SchemaOfKind<TKind extends SchemaKind> extends Schema<
  * The output type of a schema, the type its `run` returns. `Infer<Schema>` is
  * `unknown` and `Infer<AnySchema>` is `any`.
  *
- * A helper generic over schemas of this library and of others reads it
- * behind a test, as `T extends Schema ? Infer<T> : never`.
- * `Infer<T & Schema>` is `unknown` for any `T`, a schema of this library
- * included: the intersection's `run` is an overload of `T`'s and `Schema`'s,
- * and `ReturnType` reads the last, `Schema`'s, which returns `unknown`.
+ * A helper generic over the schemas of this library and of others writes
+ * `T extends Schema ? Infer<T> : never`. The shorter `Infer<T & Schema>` is
+ * `unknown` even where `T` is a schema of this library.
  */
 export type Infer<T extends Schema> = ReturnType<T['run']>;
 
@@ -326,18 +279,18 @@ export type InferInput<T extends Schema> = NonNullable<T['~types']>['input'];
 /**
  * A schema that refines or transforms an already-typed value, for use in `pipe`.
  *
- * Every action the library makes is typed as one. Its `~types` holds an
- * `action` marker, so a `pipe` checks the step by its `~accepts` alone, as a
- * parameter is checked: a `pipe` refuses an action whose input is narrower
- * than the output of the step before it, so
- * `pipe(nullable(number), min_value(0))` is a type error, as `null` would
- * reach `min_value`, and takes one whose input is wider, as
- * `check((v: unknown) => ...)` after `string`. A step that isn't an action is
- * checked by its input alone, which must be assignable to the output of the
- * step before it, and that includes a `lazy` or a `union` that holds an
- * action, or a `pipe` that starts with one: those keep the action's input and
- * not its `~accepts`, so
- * `pipe(nullable(string), union([regex(/n/)]))` compiles and matches `null`,
+ * Its `run` may trust the type it is given. Outside a `pipe` nothing has
+ * checked that type: `min_length(1)` throws on `undefined`, and `regex(/5/)`
+ * accepts the number `5`.
+ *
+ * A `pipe` refuses an action that takes less than the step before it gives:
+ * `pipe(nullable(number), min_value(0))` is a type error, as `null` would reach
+ * `min_value`. It takes one that takes more, as `check((v: unknown) => ...)`
+ * after `string`.
+ *
+ * Only a step that is itself an action is checked this way. One that holds an
+ * action may take less than it is given:
+ * `pipe(nullable(string), union([regex(/n/)]))` compiles, and matches `null`,
  * which `regex` reads as `'null'`.
  */
 export interface SchemaAction<
@@ -358,9 +311,6 @@ export interface SchemaAction<
  * `pipe(literals([1, 2]), integer)` outputs `1 | 2`, where `integer` alone is a
  * `number`. Every action the library makes but `transform`, `to_lower_case`,
  * and `to_integer`, which change the value, is typed as one.
- * `message` and `meta` give one back for one. `brand` and `flavor` give a
- * `SchemaAction` back, so a pipe types a step under them by its own output,
- * branded or flavored.
  */
 export interface SchemaRefinement<
 	TOutput,
@@ -382,30 +332,35 @@ export type SchemaEntries = Record<string, Schema>;
 
 type Flatten<T> = { [K in keyof T]: T[K] } & {};
 
-// The kinds `SchemaEntryTakesMissing` and `SchemaEntryLeavesMissingOut` can answer `true`
-// for, which each tests first: an entry of any other kind is decided by that
-// one test, which costs the checker fewer instantiations than the chain alone.
-// A kind its chain answers for and its list leaves out answers `false`
+/**
+ * The kinds `SchemaEntryTakesMissing` can answer `true` for. A kind added to its
+ * chain of tests goes here too, or it answers `false`.
+ *
+ * It tests for these first, so that an entry of any other kind is decided by one
+ * test, which costs the checker fewer instantiations than the chain alone.
+ */
 type EntryMayTakeMissing = {
 	readonly kind:
 		'optional' | 'with_default' | 'with_default_fn' | 'nullable' | 'lazy' | 'union' | 'pipe';
 };
+/** As `EntryMayTakeMissing`, for `SchemaEntryLeavesMissingOut`. */
 type EntryMayLeaveMissingOut = {
 	readonly kind: 'optional' | 'nullable' | 'lazy' | 'pipe' | 'union';
 };
 
 /**
- * Whether a missing key can match the entry `T`, as its `run` reads one,
- * which makes the key optional in an object schema's input type. An
- * `optional`, a `with_default`, and a `with_default_fn` take it, a
- * `nullable`, a `lazy`, and a `pipe` take it where what they start with does,
- * and a `union` where an option does. `message` and `meta` keep the type of
- * what they wrap, and `flavor` and `brand` its `kind`, its `def`, and the
- * first schema of a `pipe`. An entry typed as a union of schemas takes it
- * where every one does, and `any` takes it.
+ * Whether an object schema types the key of the entry `T` as optional in its
+ * input. An `optional`, a `with_default`, and a `with_default_fn` make it so, a
+ * `nullable`, a `lazy`, and a `pipe` do where what they start with does, and a
+ * `union` where an option does. A `check` or a `transform` that is the entry
+ * itself doesn't, though a parse hands it the `undefined` of a missing key.
  *
- * Exported so a declaration emitted for a generic function that builds an
- * object schema can name it: inlined, it would be written out without end.
+ * An entry typed as a union of schemas makes the key optional where every one
+ * does, and `any` makes it optional.
+ *
+ * Exported so a declaration emitted for a generic function that returns an
+ * object schema's input can name it: inlined, it would be written out without
+ * end.
  */
 export type SchemaEntryTakesMissing<T> = 0 extends 1 & T
 	? true
@@ -427,7 +382,9 @@ export type SchemaEntryTakesMissing<T> = 0 extends 1 & T
 
 /**
  * Whether `T` is an `optional`, or a `pipe` that starts with one, through
- * every pipe it starts with: a `pipe` that runs no step for a missing key.
+ * every pipe it starts with. As an entry, such a `pipe` runs no step for a
+ * missing key.
+ *
  * Exported for the reason `SchemaEntryTakesMissing` is.
  */
 export type SchemaPipeStartsOptional<T> = T extends { readonly kind: 'optional' }
@@ -438,18 +395,22 @@ export type SchemaPipeStartsOptional<T> = T extends { readonly kind: 'optional' 
 
 /**
  * Whether a missing key can stay out of the output of the entry `T`, which
- * makes the key optional in an object schema's output type. An `optional`
- * leaves it out and a default fills it in, through a `nullable` and a `lazy`.
- * A `pipe` that starts with an `optional` runs no step where it is the entry,
- * which `TEntry` says, as it is as the entry itself and under a `message`, a
- * `meta`, a `flavor`, or a `brand`, and not under a `nullable` or a `lazy`.
- * Any other `pipe`, and a `union`, that takes a missing key can leave it out
- * where it can give `undefined`. A default of `undefined` leaves it out too,
- * which the types don't say. An entry typed as a union of schemas may leave
- * it out where one of them does, so its key is optional in the output, and
- * so is that of a `pipe` whose first schema is typed as such a union. A
- * `brand` or a `flavor` of a schema typed as one is not read through, and
- * its key is required. Exported for the reason `SchemaEntryTakesMissing` is.
+ * makes the key optional in an object schema's output type:
+ *
+ * - An `optional` leaves it out, under a `nullable` or a `lazy` too, and a
+ *   default fills it in.
+ * - A `pipe` that starts with an `optional` leaves it out where the pipe is the
+ *   entry itself, as `TEntry` says, since it then runs no step.
+ * - Otherwise a `pipe` leaves it out where it takes a missing key and can give
+ *   `undefined`, and so does a `union`.
+ *
+ * A default of `undefined` leaves the key out of the output too, which the types
+ * don't say.
+ *
+ * An entry typed as a union of schemas makes the key optional where one of them
+ * does, and so does a `pipe` whose first schema is typed as such a union.
+ *
+ * Exported for the reason `SchemaEntryTakesMissing` is, for an output.
  */
 export type SchemaEntryLeavesMissingOut<T, TEntry extends boolean = true> = 0 extends 1 & T
 	? true
@@ -469,7 +430,7 @@ export type SchemaEntryLeavesMissingOut<T, TEntry extends boolean = true> = 0 ex
 						: false
 		: false;
 
-// whether `T`, which outputs `O`, takes a missing key and can give `undefined` for it
+/** Whether `T`, which outputs `O`, takes a missing key and can give `undefined`. */
 type EntryGivesUndefined<T, O> = [SchemaEntryTakesMissing<T>] extends [true]
 	? undefined extends O
 		? true
@@ -480,13 +441,10 @@ type EntryGivesUndefined<T, O> = [SchemaEntryTakesMissing<T>] extends [true]
  * The output of an object schema with the entries `T`, each key optional
  * where its entry can leave a missing key out, and none `readonly`: a
  * `readonly` on the entries is of the entries object, not of the value
- * parsed. `loose_object` outputs this and `Record<string, unknown>`.
- * Distributes over a union of entries, one output for each.
+ * parsed. Distributes over a union of entries, one output for each.
  *
- * Exported with `SchemaEntriesInput` and the three types below so a consumer
- * can name the output and input of a schema it exports, as an interface that
- * extends one, which keeps the declaration emitted for the schema to
- * references.
+ * A `loose_object` and an `object_with_rest` add an index signature to this, and
+ * to `SchemaEntriesInput`. `Infer` and `InferInput` of the schema have it.
  */
 // Both halves map over `keyof T` and remap the key, and not over a set of
 // keys worked out beside it: a property of a mapped type over `keyof T` is
@@ -516,9 +474,8 @@ export type SchemaEntriesOutput<T extends SchemaEntries> = T extends unknown
 
 /**
  * The input of an object schema with the entries `T`, each key optional
- * where a missing key can match its entry, and none `readonly`.
- * `loose_object` takes this and `Record<string, unknown>`. Distributes over
- * a union of entries as `SchemaEntriesOutput` does.
+ * as `SchemaEntryTakesMissing` says, and none `readonly`. Distributes over a
+ * union of entries as `SchemaEntriesOutput` does.
  */
 // mapped, decided, and distributed for the reasons `SchemaEntriesOutput` is
 export type SchemaEntriesInput<T extends SchemaEntries> = T extends unknown
@@ -560,7 +517,7 @@ export type SchemaObjectInput<T extends SchemaEntries> = T extends unknown
 /**
  * The input of `strip_object`: `SchemaEntriesInput` of the entries, or
  * `Record<string, unknown>` where there are none, as it then takes any object
- * that isn't an array and drops each of its keys.
+ * that isn't an array.
  */
 export type SchemaStripObjectInput<T extends SchemaEntries> = T extends unknown
 	? [keyof T] extends [never]
@@ -570,7 +527,8 @@ export type SchemaStripObjectInput<T extends SchemaEntries> = T extends unknown
 
 /**
  * What `parse` returns: the output of a value that matches, or the issues of
- * one that doesn't, the first hundred, told apart by `ok`.
+ * one that doesn't. It holds the first hundred, and nothing says when there
+ * were more.
  */
 export type SchemaResult<T> = { ok: true; value: T } | { ok: false; issues: Array<SchemaIssue> };
 
@@ -581,15 +539,18 @@ export type SchemaLiteral = string | number | bigint | boolean | null | undefine
 // Core
 //
 
-// runs every entry and returns the output, or `undefined` when a probe failed,
-// the output being `value` itself until an entry's output differs from its input,
-// which copies the entries before it. Every container tells that by `Object.is`:
-// `===` reads a `0` made `-0` as no change, and a `NaN` passed through as one.
-// An entry is handed `value`, its key, and `1` too, for a schema that accepts
-// `undefined` and still needs its key to be there, and for a `pipe` that
-// starts with an `optional`, which runs no step for a key that is missing.
-// It is first in the module, where the core bundle measured smaller than
-// beside the object schemas
+/**
+ * Runs the entries in order and returns the output, or `undefined` when one
+ * failed in probe mode.
+ *
+ * The output is `value` itself until an entry's output differs from its input,
+ * which starts a copy with the entries before it. Values differ by `Object.is`,
+ * as in every container: `===` would miss a `0` made `-0`, and would copy for a
+ * `NaN` that passes.
+ *
+ * It is first in the module because the core bundle measured smaller than with
+ * it beside the object schemas.
+ */
 const run_entries = (
 	keys: Array<string>,
 	schemas: Array<AnySchema>,
@@ -601,6 +562,8 @@ const run_entries = (
 		const key = keys[i]!;
 		const input = value[key];
 		const count = ctx.fails;
+		// `value` and `key` let an entry tell a missing key from `undefined`, and `1`
+		// says it is the entry itself, see `run` of `Schema`
 		const v = schemas[i]!.run(input, ctx, value, key, 1);
 		if (ctx.fails > count) {
 			if (ctx.probe) return;
@@ -622,15 +585,13 @@ const run_entries = (
 	return output ?? value;
 };
 
-// the most issues a parse builds, see `fail`
+/** The most issues a parse builds, for the reason in `fail`. The Rust crate's `MAX_ISSUES` is kept equal. */
 const MAX_ISSUES = 100;
 
 /**
- * Records an issue. Returns `value` so a `run` can fail in expression position.
+ * Reports a failure from a schema's `run`. Returns `value` so a `run` can fail
+ * in expression position.
  *
- * @param ctx - the state of the parse the failure is reported to
- * @param kind - the issue's `kind`: the schema's, or `missing_key` or `unknown_key`. An `invalid_key` is not passed here: `keyed_record` sets it on the issue its key schema reported
- * @param value - the value that failed, which the issue names the type of and doesn't hold
  * @param expected - describes what was expected, defaulting to `kind`
  * @mutates ctx - increments `ctx.fails`, and outside probe mode, for the first hundred failures of a parse, pushes to `ctx.issues`, creating it on the first
  */
@@ -669,20 +630,25 @@ export const fail = (
 	return value;
 };
 
-// adds `key` to the path of every issue added since `from`, which is built
-// innermost first and reversed by `parse` and `parse_or_throw` as they return
-// it. Callers must not be in probe mode. A prefix that copied the path, or
-// `unshift`, moves every key already there, which on a deep input with many
-// issues is time in the cube of its size. The first key is an array of one:
-// a push onto an empty array grows it to hold many
+/**
+ * Adds `key` to the path of every issue from the index `from` on. It must
+ * not be called in probe mode, where `ctx.issues` can be `undefined`.
+ *
+ * A path is built innermost first, and `parse` and `parse_or_throw` reverse it as
+ * they return it. Copying the path here, or `unshift`, would move every key
+ * already there at each level, which is time in the square of the input's depth.
+ */
 const prefix_path = (issues: Array<SchemaIssue>, from: number, key: PropertyKey): void => {
+	// the first key is an array of one: a push onto an empty array grows it to hold many
 	for (let i = from; i < issues.length; i++)
 		issues[i]!.path.length ? issues[i]!.path.push(key) : (issues[i]!.path = [key]);
 };
 
-// like `fail` for an issue about `key` of `value`, which is read only outside
-// probe mode, past the cap of issues too: a probe has no use for it, and is
-// handed `true` in its place
+/**
+ * Reports a failure about `key` of `value`, as `fail` does, with `key` added to
+ * the issue's path. In probe mode `value[key]` is not read, as nothing would use
+ * it, and `fail` is handed `true` in its place.
+ */
 const fail_at = (
 	ctx: SchemaContext,
 	kind: string,
@@ -695,13 +661,16 @@ const fail_at = (
 	if (!ctx.probe) prefix_path(ctx.issues!, count, key);
 };
 
-// whether `value` is anything but an object that isn't an array,
-// stated in the negative because that is the form every caller wants
+/** Whether `value` is not an object. `null`, an array, and a function are not one here. */
 const not_object = (value: unknown): boolean =>
 	value === null || typeof value !== 'object' || Array.isArray(value);
 
 /**
- * Validates `value`, returning the output or the issues found, the first hundred.
+ * Validates `value`, returning the output or the issues found. If nothing
+ * changed, the output is `value` itself. Otherwise it can share parts with it.
+ *
+ * @throws RangeError when a recursive schema runs out of stack, on input that is
+ *   cyclic or nested too deep. Firefox throws its `InternalError` instead.
  */
 export const parse = <T extends Schema>(schema: T, value: unknown): SchemaResult<Infer<T>> => {
 	const ctx: SchemaContext = { issues: undefined, fails: 0, probe: false };
@@ -713,9 +682,10 @@ export const parse = <T extends Schema>(schema: T, value: unknown): SchemaResult
 };
 
 /**
- * Validates `value` and returns the output.
+ * Validates `value` and returns the output, as `parse` gives it.
  *
  * @throws SchemaError when `value` doesn't match
+ * @throws RangeError as `parse` does, on input that is cyclic or nested too deep
  */
 export const parse_or_throw = <T extends Schema>(schema: T, value: unknown): Infer<T> => {
 	const ctx: SchemaContext = { issues: undefined, fails: 0, probe: false };
@@ -732,11 +702,12 @@ export const parse_or_throw = <T extends Schema>(schema: T, value: unknown): Inf
  * and stopping at the first failure.
  * Narrows to the input type because the output is discarded.
  *
- * A type predicate narrows where it fails too, to what is left of the
- * value's type without the input type. A schema that refuses values of its
- * own input type, as a `pipe` with a check does, leaves a refused one typed
- * as no such value: past `if (is(pipe(string, min_length(3)), value)) return`
- * a `string | number` is typed `number`, though a short string reaches it.
+ * A failed check narrows too, by removing the input type, which is wrong for a
+ * schema that refuses some values of that type. After
+ * `if (is(pipe(string, min_length(3)), value)) return`, a `string | number` is
+ * typed `number`, though a short string reaches it.
+ *
+ * @throws RangeError as `parse` does, on input that is cyclic or nested too deep
  */
 export const is = <T extends Schema>(schema: T, value: unknown): value is InferInput<T> => {
 	const ctx: SchemaContext = { issues: undefined, fails: 0, probe: true };
@@ -748,15 +719,13 @@ export const is = <T extends Schema>(schema: T, value: unknown): value is InferI
  * Checks whether `value` has the shape of a schema: an object with a string
  * `kind`, a `def`, and a `run` function.
  *
- * The check is structural and stops there. It doesn't look at whether `kind`
- * is one `SchemaDefs` describes or whether `def` is what that kind holds, so
- * the narrowing is a claim about values this library built, not a validation
- * of ones that came from elsewhere. Keys past the three are ignored.
+ * It doesn't look at whether `kind` is one `SchemaDefs` describes or whether
+ * `def` is what that kind holds, so it doesn't validate a schema that came from
+ * elsewhere.
  *
- * The narrowed type is for reading a schema as data. A schema typed with its
- * kind keeps its own type, while one typed as a bare `Schema` or `AnySchema`
- * (as recursive schemas usually are) reads as `SchemaNode`, whose output type
- * is `unknown`.
+ * A schema typed with its kind keeps its own type, while one typed as a bare
+ * `Schema` or `AnySchema` (as recursive schemas usually are) narrows to
+ * `SchemaNode`, whose output type is `unknown`.
  */
 export const is_schema = (value: unknown): value is SchemaNode =>
 	typeof value === 'object' &&
@@ -767,12 +736,12 @@ export const is_schema = (value: unknown): value is SchemaNode =>
 
 /**
  * Formats an issue as `path: expected X, received Y`, the path's keys joined
- * with `.`.
+ * with `.`, or as `expected X, received Y` where the root value failed.
  *
- * A key that isn't only word characters is quoted as JSON, so the text reads
- * one way whatever the input's keys are: `a.b` is two keys and `"a.b"` is
- * one, and a key with a newline or carriage return stays on its line. Text set by
- * `message` is used as it is.
+ * A key that isn't only word characters is quoted as JSON: `a.b` is two keys
+ * and `"a.b"` is one, and a key with a newline or carriage return stays on its
+ * line. Text set by `message` replaces `expected X, received Y`, and is not
+ * escaped.
  */
 export const format_issue = (issue: SchemaIssue): string =>
 	(issue.path.length
@@ -783,26 +752,23 @@ export const format_issue = (issue: SchemaIssue): string =>
 		: '') + (issue.message ?? `expected ${issue.expected}, received ${issue.received}`);
 
 /**
- * Reads the value `issue` is about out of `input`, the value that was parsed,
- * by following `issue.path`. It refuses where it would have to guess:
+ * Reads the value `issue` is about out of `input`, by following `issue.path`
+ * through own keys. It refuses where it would have to guess, with `ok` as
+ * `false`:
  *
  * - when the path leads through something that isn't an object or array
  * - when what it finds is not of the type the issue received
  *
- * Only own keys are read. A key that is missing reads as `undefined`, which
- * is what the schema saw, so a missing required key is found with the value
- * `undefined`. An inherited value is never returned. An `invalid_key` issue
- * is about a key, the last of its path, which is returned without reading
- * `input`: the key, unless the key schema added to the path with a `check_at`.
+ * A missing key reads as `undefined`, as it did to the schema, so a missing
+ * required key is found with the value `undefined`. An `invalid_key` issue is
+ * about a key, so the last key of its path is returned: the key refused, unless
+ * the key schema added to the path with a `check_at`.
  *
- * The check is by type name, so it can't tell a value from another of the
- * same type. Where an earlier step of a `pipe` replaced the value with one of
- * its own type (a `transform`, or a container that applied a default or
- * dropped a key) the issue is about the replacement, and what is returned is
- * the input's value at that path.
+ * It can return a value other than the one that failed. Where an earlier step of
+ * a `pipe` replaced the value with one of the same type, the issue is about the
+ * replacement, and the input's value at that path is returned.
  *
  * @param input - the value given to `parse`, unchanged since
- * @returns `ok` with the value, or not `ok` when it can't be reached
  */
 export const get_issue_value = (
 	issue: SchemaIssue,
@@ -829,35 +795,26 @@ export const get_issue_value = (
 
 /**
  * Formats an issue as `format_issue` does, with the value that failed in place
- * of its type where `get_issue_value(issue, input)` finds it and it is a
- * string, a number, or a boolean:
- * `kind: expected "function" | "variable", received "funtion"`.
+ * of its type where `get_issue_value` finds it and it is a string, a number, or
+ * a boolean: `kind: expected "function" | "variable", received "funtion"`.
  *
- * - A string is quoted as JSON, so a `\n` or `\r` can't add a line, and only
- *   its first 32 code units are written, with `…` after the closing quote when
- *   it has more. JSON's escapes can make those longer: a lone surrogate, as a
- *   cut can leave, is six characters. As in a key, U+2028, U+2029, and U+0085
- *   are written as they are.
- * - A number is written as `String` writes it, but `-0` as `-0`.
- * - An `unknown_key` or a `missing_key` issue is written as `format_issue`
- *   writes it: what failed there is whether the key is present, and an
- *   unknown key's value is the field least meant to be sent. An `invalid_key`
- *   issue is written with the key, which is what failed, or with the last key
- *   of its path where the key schema added to it with a `check_at`.
- * - Any other value, an issue `get_issue_value` refuses, and an issue with
- *   text set by `message` read as `format_issue` writes them.
- *
- * The text holds part of the input, which no issue and no `SchemaError` does,
- * so it is built where the input is still held, as at the catch site of
+ * The text holds part of the input, so keep it where the input itself could go.
+ * It is for where the input is still held, as at the catch site of
  * `parse_or_throw`: `error.issues.map((issue) => format_issue_with_value(issue, input))`.
- * Keep it where the input itself could go.
+ *
+ * - A string is quoted as JSON, so a `\n` or `\r` can't add a line. One longer
+ *   than 32 code units is cut there, with `…` after the closing quote.
+ * - An `unknown_key` or a `missing_key` issue is written as `format_issue`
+ *   writes it: what failed is whether the key is present, and an unknown key's
+ *   value is the one most likely sent by mistake.
+ * - An `invalid_key` issue is written with the key `get_issue_value` gives.
  *
  * @param input - the value given to `parse`, unchanged since
- * @throws TypeError where `get_issue_value` does, on a revoked `Proxy` on the path, and whatever a trap or a getter there throws
  */
 export const format_issue_with_value = (issue: SchemaIssue, input: unknown): string => {
-	// a key's issue is about the key, and its value is not looked up, nor is
-	// one whose `message` is the text, which says nothing received
+	// an `unknown_key` or a `missing_key` is about whether the key is there, so no
+	// value is looked up, nor for an issue with a `message`, whose text replaces
+	// what was received
 	const found =
 		issue.message === undefined &&
 		issue.kind !== 'unknown_key' &&
@@ -877,24 +834,19 @@ export const format_issue_with_value = (issue: SchemaIssue, input: unknown): str
 
 /**
  * Thrown by `parse_or_throw`. The message lists the first ten issues, one per
- * line, as `format_issue` writes it, and then how many more failures there
- * were, so its length is bounded by ten of its lines however many issues there
- * are. A parse builds at most a hundred issues and counts every failure, and
- * one thrown by `parse_or_throw` is given that count: an input that failed
- * five hundred times reads `and 490 more`, with the hundred issues on
- * `issues`. Like its issues, it holds nothing of the input but the keys in
- * their paths.
+ * line, as `format_issue` writes them, and then how many more failures there
+ * were. `issues` holds the first hundred, and the message counts every failure:
+ * for an input that failed five hundred times it ends `and 490 more`. The error
+ * holds no more of the input than its issues do, see `SchemaIssue`.
  *
- * It can be made from the issues of a failed `parse`, and its `message` set
- * after, for other text. Made so, it counts the issues it is given, as a
- * failed result carries no count of its own.
+ * It can also be made from the issues of a failed `parse`, whose result carries
+ * no count, so the message then counts only those issues.
  */
 export class SchemaError extends Error {
 	issues: Array<SchemaIssue>;
 
 	/**
-	 * @param issues - the issues, the first ten of which the message lists
-	 * @param fails - how many failures there were, at least `issues.length`, which it defaults to. A smaller count, or one that isn't a number, is not guarded against: the message counts what it is given
+	 * @param fails - how many failures the parse counted, which is more than `issues` holds past the hundredth. Defaults to `issues.length`
 	 */
 	constructor(issues: Array<SchemaIssue>, fails: number = issues.length) {
 		super(

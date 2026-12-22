@@ -124,8 +124,8 @@ every kind to the type of its `def`, and `SchemaNode` is the union of
   `parse_or_throw` reverse each once as they return it. The first key is an
   array of one, since a push onto an empty array grows it to hold many. A prefix
   that copies the path, or `unshift`, moves every key already there at every
-  level: on a deep input with many issues at the bottom that is time in the
-  cube of the input's size, see [declined.md](declined.md#issue-paths). A
+  level, which is time in the square of the input's depth, see
+  [declined.md](declined.md#issue-paths). A
   `run` written outside the library that reads `ctx.issues` sees paths
   innermost first, and one that adds a key to them pushes it.
 - **A child is run by a call**, so the input's depth is the engine's stack:

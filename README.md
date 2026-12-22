@@ -367,8 +367,9 @@ and an object the input holds twice gets one output object in both places.
 Each recursive union that should be walked once must itself be a `memo_union`.
 
 A schema runs its children by calling them, so input nested past the engine's stack makes
-`parse`, `parse_or_throw`, `is`, and a Standard Schema's `validate` throw a `RangeError`,
-at a depth far short of what `JSON.parse` reads, see [`docs/design.md`](docs/design.md#running).
+`parse`, `parse_or_throw`, `is`, and a Standard Schema's `validate` throw a `RangeError`
+(Firefox its `InternalError`), at a depth far short of what `JSON.parse` reads, see
+[`docs/design.md`](docs/design.md#running).
 On untrusted JSON that can nest without bound, catch the error or bound the depth first.
 
 ### Composing object schemas
@@ -709,7 +710,7 @@ const Even: s.Schema<number> = {
 ```
 
 As an entry, `run` is also handed the object, the key, and `1`, so a schema that accepts `undefined`
-can detect a missing key: `Schema`'s doc comment says who passes them on,
+can detect a missing key: the doc comment of `Schema`'s `run` says who passes them on,
 and a `run` that reads them declares them as plain parameters.
 `to_schema_json` and `to_json_schema` refuse a kind the library doesn't define.
 Add the kind to `SchemaDefs`, and so to `SchemaNode`, by declaration merging, the way a key joins [`SchemaMeta`](#metadata).
