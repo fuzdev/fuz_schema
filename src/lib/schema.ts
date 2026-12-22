@@ -862,9 +862,9 @@ export class SchemaError extends Error {
 // Primitives
 //
 
-// Each factory and constant is typed by an interface of its own whose type
-// arguments are only what it was given, so a declaration emitted for a schema
-// that holds it names it, and doesn't write out an output and an input
+// Every schema but a `pipe` is typed by an interface whose type arguments are
+// only what it was given, so a declaration emitted for a schema that holds it
+// names it, and doesn't write out an output and an input
 
 /** The type of `string`. */
 export interface StringSchema extends Schema<string, string, 'string', undefined> {}
@@ -889,16 +889,8 @@ export const string: StringSchema = {
 };
 
 /**
- * Matches a finite number: rejects `NaN` and the infinities, with the issue
- * any value that isn't a number gets.
- *
- * A JSON text can carry an infinity as a number too large for a double, which
- * `JSON.parse` reads `1e999` as, and `JSON.stringify` writes one back as
- * `null`. An integer of any size is a finite number, see `integer`.
- *
- * Only `number` is about which numbers: a `literal` or a `literals` of an
- * infinity still matches it, and a bound of `min_value` or `max_value` may
- * be one.
+ * Matches a finite number. `NaN` and the infinities fail, and so does a number too
+ * large for a double in a JSON text, since `JSON.parse` reads `1e999` as `Infinity`.
  */
 export const number: NumberSchema = {
 	kind: 'number',
@@ -924,18 +916,14 @@ export const bigint: BigintSchema = {
 /**
  * Accepts anything.
  *
- * As an object entry it needs its key: `undefined` at a key the object has,
- * own or inherited, is accepted, and a key that is missing fails as a
- * `missing_key`. Write `optional(unknown)` to let the key be missing.
+ * As an object entry it still needs its key: `object({a: unknown})` accepts
+ * `{a: undefined}`, and fails `{}` with a `missing_key` issue. An inherited key
+ * counts as there. Write `optional(unknown)` to let the key be missing.
  *
- * It tells the two apart by the object and key the object schema hands it,
- * which reach it as the entry itself and through `flavor`, `brand`, `meta`,
- * `message`, `nullable`, `lazy`, an option of a `union` or a `memo_union`, and
- * the first schema of a `pipe`. Anywhere else it is told nothing of a key and
- * accepts `undefined`: at the top level, as an array's item, as a record's
- * value, and as a step of a `pipe` after the first. Under a `union` whose first option to match a
- * missing key after it fills the key in, as a `with_default` does, the key
- * is optional, and it accepts the `undefined`, see `union`.
+ * It needs the key under a wrapper that passes the object and the key on too, such as
+ * `nullable` (see `run` of `Schema`). In a `union`, another option can let the
+ * key be missing, see `union`. Where it isn't told of a key it accepts
+ * `undefined`, as at the top level or as an array's item.
  */
 export const unknown: UnknownSchema = {
 	kind: 'unknown',
@@ -947,29 +935,31 @@ export const unknown: UnknownSchema = {
 			: value
 };
 
-// what an option adds to a union's `expected`, named as `received` names a
-// value: any object schema `object`, a `literal` or a `literals` each value as
-// `format_literals` writes it, a union its options', at any depth, a `pipe`
-// what its first schema adds, a wrapper what its schema adds, and a `nullable`
-// `null` after that, and any other schema its kind. The object schemas come
-// before the wrappers, as an `object`'s `def` can have an entry named
-// `schema`. A `lazy` is its kind, so a recursive union is never followed back
-// to itself. A part alone is returned bare, which `flatMap` and `flat` keep
-// as it is. The values are written here and not by a call of
-// `format_literals`, and the parts are joined in `union`, which measured fewer
-// bytes in a union's bundle. One test of the kind gives `object` for the
-// library's object schemas, `record`, `keyed_record`, and `tagged_union`, and for no
-// other kind of the library, in fewer bytes than a comparison for each:
-// `tagged` and not `tagged_union`, which measured 5 fewer bytes in a union's
-// bundle. `kind.includes('object')` would name a `record` and a
-// `tagged_union` by their kind. A kind defined outside the library whose name
-// holds `object`, `record`, or `tagged`, as `object_id` or `untagged`, is
-// `object` too
+/**
+ * What an option adds to a union's `expected`: one part, or an array of them. `flatMap`
+ * and `flat` keep a part that is not in an array as it is.
+ *
+ * - An object schema, a `record`, a `keyed_record`, or a `tagged_union` is
+ *   `object`. So is a kind defined outside the library whose name holds
+ *   `object`, `record`, or `tagged`, such as `object_id` or `untagged`.
+ * - A `literal` or a `literals` is each of its values, written as
+ *   `format_literals` writes them.
+ * - A `union` is the parts of its options, at any depth, and a `pipe` is the
+ *   parts of its first schema.
+ * - A schema that holds another as `def.schema`, as an `optional` does, is the parts
+ *   of that one, and a `nullable` adds `null` after them.
+ * - Any other schema is its kind. That includes a `lazy`, so a recursive union is
+ *   never followed back to itself.
+ */
 const describe_option = ({ kind, def }: AnySchema): string | Array<string> =>
+	// one test for every object schema is fewer bytes than a comparison for each, and
+	// `tagged` measured 5 fewer than `tagged_union` in a union's bundle. It comes before
+	// the test for a wrapper, as an `object`'s `def` can have an entry named `schema`
 	/object|record|tagged/.test(kind)
 		? 'object'
 		: kind === 'literal' || kind === 'literals'
-			? [def].flat().map((v) => (typeof v === 'string' ? JSON.stringify(v) : String(v)))
+			? // not a call of `format_literals`, which measured more bytes in a union's bundle
+				[def].flat().map((v) => (typeof v === 'string' ? JSON.stringify(v) : String(v)))
 			: kind === 'union'
 				? (def as Array<AnySchema>).flatMap(describe_option)
 				: kind === 'pipe'
@@ -978,7 +968,10 @@ const describe_option = ({ kind, def }: AnySchema): string | Array<string> =>
 						? [describe_option(def.schema), kind === 'nullable' ? 'null' : []].flat()
 						: kind;
 
-// describes literals for an issue's `expected`, quoting strings
+/**
+ * Writes literals for an issue's `expected`, joined by ` | `, with strings quoted.
+ * `describe_option` writes each one the same way.
+ */
 const format_literals = (values: Iterable<unknown>): string =>
 	Array.from(values, (v) => (typeof v === 'string' ? JSON.stringify(v) : String(v))).join(' | ');
 
@@ -989,15 +982,12 @@ export interface LiteralSchema<T extends SchemaLiteral> extends Schema<T, T, 'li
  * Matches a single value by `===`, so `0` and `-0` match each other, and
  * matches `NaN` when the value is `NaN`, which `===` alone never would.
  *
- * `literal(undefined)` as an object entry needs its key, as `unknown` does and
- * wherever `unknown` is handed the object and the key: `undefined` at a key
- * the object has, own or inherited, is accepted, and a key that is missing
- * fails as a `missing_key`. Write `optional(literal(undefined))` to let the
- * key be missing.
+ * As an object entry `literal(undefined)` still needs its key, as `unknown` does.
+ * Write `optional(literal(undefined))` to let the key be missing.
  */
 // @__NO_SIDE_EFFECTS__
 export const literal = <const T extends SchemaLiteral>(value: T): LiteralSchema<T> => {
-	// built on first failure and kept, so a miss costs no allocation after that
+	// built on first failure and kept, so a later miss while probing costs no allocation
 	let expected: string | undefined;
 	return {
 		kind: 'literal',
@@ -1023,22 +1013,17 @@ export const literal = <const T extends SchemaLiteral>(value: T): LiteralSchema<
 	};
 };
 
-/** The type of `void`: a `literal` of `undefined`, typed `void` in and out. */
+/** The type of `void`. */
 export interface VoidSchema extends Schema<void, void, 'literal', undefined> {}
 
 /**
- * Matches `undefined`, typed `void` in and out, so a function whose parameter
- * is typed from it can be called with no argument:
- * `(input: Infer<typeof s.void>) => ...` is called as `f()`.
+ * Matches `undefined`, typed `void`, so a function whose parameter is typed from
+ * it can be called with no argument: `(input: Infer<typeof s.void>) => ...` is
+ * called as `f()`.
  *
- * It is `literal(undefined)` in all but its types: its `kind` is `'literal'`
- * and its `def` is `undefined`, so every reader of a schema takes it as that
- * literal, `to_schema_json` and `to_json_schema` refusing it as they refuse
- * `literal(undefined)`. As an object entry it needs its key, as that literal
- * does: write `optional(s.void)` to let the key be missing.
- *
- * Exported as `void`, a reserved word, so it is read as `s.void` through a
- * namespace import.
+ * It is `literal(undefined)` in all but its types, so its `kind` is `'literal'`.
+ * As an object entry it still needs its key, as that literal does. Write
+ * `optional(s.void)` to let the key be missing.
  */
 const void_: VoidSchema = {
 	kind: 'literal',
@@ -1063,14 +1048,11 @@ export interface LiteralsSchema<T extends ReadonlyArray<SchemaLiteral>> extends 
 > {}
 
 /**
- * Matches any of `values` as `literal` matches one: by `===`, so `0` and `-0`
- * match each other, and `NaN` when it is among them.
+ * Matches any of `values`, each as `literal` matches one. With `undefined` among
+ * them it still needs its key as an object entry, as `literal(undefined)` does.
  *
- * With `undefined` among `values` it needs its key as an object entry, as
- * `literal(undefined)` does. What it matches is read from `values` once, when
- * the schema is made: changing the array afterwards changes `def` and not
- * what the schema matches, though an issue's `expected` is written from the
- * array as it is at the first failure.
+ * Don't change `values` afterwards: what it matches is read once, when the schema is
+ * made, but `def` is the array itself.
  */
 // @__NO_SIDE_EFFECTS__
 export const literals = <const T extends ReadonlyArray<SchemaLiteral>>(
@@ -1111,40 +1093,43 @@ export const literals = <const T extends ReadonlyArray<SchemaLiteral>>(
 // schema as `def.schema`
 
 /**
- * The `def` of `optional` and `nullable`, and the part of it every wrapper
- * has. An interface, so it has no index signature and is not mistaken for the
- * entries of an object schema.
+ * The `def` of `optional` and `nullable`, which the `def` of each default extends.
+ *
+ * It is an interface because an interface has no implicit index signature. A type
+ * alias of the same fields would be assignable to `SchemaEntries`, and
+ * `tagged_union` would take an `optional` as if it were an object schema.
  */
 export interface SchemaWrapperDef<T extends Schema> {
 	readonly schema: T;
 }
 
 /**
- * The `def` of `with_default`. An interface, as `SchemaWrapperDef` is, so it
- * is not mistaken for the entries of an object schema when `value` is a schema
- * or of type `any`.
+ * The `def` of `with_default`. An interface, since a type alias would be assignable to
+ * `SchemaEntries` when `value` is a schema or `any`, see `SchemaWrapperDef`.
  */
 export interface SchemaDefaultDef<T extends Schema> extends SchemaWrapperDef<T> {
 	readonly value: Infer<T>;
 }
 
-/** The `def` of `with_default_fn`, an interface for the same reason as `SchemaDefaultDef`. */
+/** The `def` of `with_default_fn`. */
 export interface SchemaDefaultFnDef<T extends Schema> extends SchemaWrapperDef<T> {
 	readonly make: () => Infer<T>;
 }
 
 /**
- * The output of a default over `T`, which never hands `T` an `undefined`: of
- * an `optional`, and of a `nullable` of an `optional`, its output without the
- * `optional`'s `undefined`, which keeps a `brand` or a `flavor` of it and any
- * `undefined` what the `optional` holds can give. Of any other schema its
- * output, as it can give `undefined` for a value that isn't.
+ * The output of a default over `T`, where the default itself is never `undefined`.
+ *
+ * A default never hands `T` an `undefined`. So where `T` is an `optional`, or a
+ * `nullable` of one, the `undefined` the `optional` adds is left out:
+ * `with_default(optional(string), 'd')` outputs a `string`. Any other `undefined`
+ * in the output of `T` stays, such as one a `transform` can give.
  */
 export type SchemaDefaultOutput<T extends Schema> = T extends {
 	readonly kind: 'optional';
 	readonly def: SchemaWrapperDef<infer U>;
 }
-	? Exclude<Infer<T>, undefined> | Extract<Infer<U>, undefined>
+	? // not `Infer<U>`, which would lose a `brand` or a `flavor` of the `optional`
+		Exclude<Infer<T>, undefined> | Extract<Infer<U>, undefined>
 	: T extends {
 				readonly kind: 'nullable';
 				readonly def: SchemaWrapperDef<
@@ -1173,6 +1158,9 @@ export interface NullableSchema<T extends Schema> extends Schema<
 /**
  * Accepts `undefined`. As an object entry it makes the key optional: the
  * input may leave it out, and a key left out stays out of the output.
+ *
+ * `schema` is never handed that `undefined`, so a default inside doesn't replace it:
+ * `optional(with_default(string, 'd'))` gives `undefined` for `undefined`.
  */
 // @__NO_SIDE_EFFECTS__
 export const optional = <T extends Schema>(schema: T): OptionalSchema<T> => ({
@@ -1182,8 +1170,7 @@ export const optional = <T extends Schema>(schema: T): OptionalSchema<T> => ({
 });
 
 /**
- * Accepts `null`. As an object entry it hands `schema` the object and the key
- * when `schema` takes them, so a key `schema` needs is still needed:
+ * Accepts `null`. As an object entry, a key that `schema` needs is still needed:
  * `nullable(unknown)` fails a missing key and `nullable(optional(string))`
  * accepts one.
  */
@@ -1199,11 +1186,7 @@ export const nullable = <T extends Schema>(schema: T): NullableSchema<T> => ({
 			: (value, ctx) => (value === null ? null : (schema.run(value, ctx) as Infer<T>))
 });
 
-/**
- * The type of `with_default(schema, value)`, where `T` is the type of
- * `schema`: its output without the `undefined` of an `optional`, see
- * `SchemaDefaultOutput`.
- */
+/** The type of `with_default(schema, value)`, where `T` is the type of `schema`. */
 export interface WithDefaultSchema<T extends Schema> extends Schema<
 	SchemaDefaultOutput<T>,
 	InferInput<T> | undefined,
@@ -1224,20 +1207,15 @@ export interface WithUndefinedDefaultSchema<T extends Schema> extends Schema<
 
 /**
  * Replaces `undefined` with `value`. As an object entry it makes the key
- * optional in the input and required in the output.
+ * optional in the input and present in the output, unless `value` is
+ * `undefined`, which leaves a missing key out.
  *
- * `value` is not validated, and is returned as it is: every parse that fills
- * it in gives the same object, so an array or an object changed by one
- * consumer is changed for every other. `with_default_fn` makes a new one each
- * time.
+ * `value` is not validated, and every parse that fills it in gives the same
+ * reference. An array or an object changed in one output is changed in all of them,
+ * so use `with_default_fn` for one that may be.
  *
- * `schema` is never given `undefined`, which `value` replaces, so an
- * `optional` it holds never gives one: `with_default(optional(string), 'd')`
- * outputs a `string`, and so does `nullable(optional(string))`, with its
- * `null`. Any other schema keeps its output type, `undefined` and all, as one
- * can give `undefined` for a value that isn't, as a `transform` can.
- *
- * @param value - returned as it is, the same reference on every parse
+ * Unless `value` may be `undefined`, the output type leaves out the `undefined` of an
+ * `optional`, see `SchemaDefaultOutput`.
  */
 // @__NO_SIDE_EFFECTS__
 export const with_default: {
@@ -1272,21 +1250,13 @@ export interface WithUndefinedDefaultFnSchema<T extends Schema> extends Schema<
 > {}
 
 /**
- * Replaces `undefined` with what `make` returns, called with no arguments once
- * for each value it fills in. As an object entry it makes the key optional in
- * the input and required in the output, as `with_default` does.
+ * Replaces `undefined` with what `make` returns, for a default that must be new on
+ * every parse, such as an array or an object that may be changed, or that is
+ * computed: `with_default_fn(s.array(s.string), () => [])`.
  *
- * What `make` returns is not validated, as with `with_default`, and as in Zod.
- * It is for a default that must be new on every parse, as a mutable array or
- * object must, or that is computed when it is filled in:
- * `with_default_fn(s.array(s.string), () => [])`.
- *
- * As an object entry whose key is missing, a `make` that returns `undefined`
- * leaves the key out, as `with_default` with a value of `undefined` does.
- * Over an `optional`, one typed to never return `undefined` makes an output
- * that isn't, as `with_default` does for its value.
- *
- * @param make - called for each `undefined`, with no arguments, and never called otherwise
+ * `make` can be called for a parse that then fails, by `is`, and more than once for one
+ * value where a `union` tries several options. What it returns is not validated. An object entry's
+ * key and the output type are as they are for `with_default`.
  */
 // @__NO_SIDE_EFFECTS__
 export const with_default_fn: {
@@ -1309,13 +1279,13 @@ export interface LazySchema<T extends Schema> extends Schema<
 > {}
 
 /**
- * Defers to the schema returned by `get`, for recursive schemas.
- * `get` is called once, on first use, and again when it threw.
+ * Defers to the schema returned by `get`, for recursive schemas. The first run to
+ * reach it calls `get`, and the schema is kept. If `get` throws, the next run calls it
+ * again. Code that reads a schema as data, such as `to_json_schema`, calls it too.
  *
- * It calls the schema with the arguments it is called with, so as an object
- * entry it hands the schema the object and the key, and a key the schema
- * needs is still needed: `lazy(() => unknown)` fails a missing key and
- * `lazy(() => optional(string))` accepts one.
+ * As an object entry, a key that the schema needs is still needed:
+ * `lazy(() => unknown)` fails a missing key and `lazy(() => optional(string))`
+ * accepts one.
  */
 // @__NO_SIDE_EFFECTS__
 export const lazy = <T extends Schema>(get: () => T): LazySchema<T> => {
@@ -1324,8 +1294,9 @@ export const lazy = <T extends Schema>(get: () => T): LazySchema<T> => {
 		kind: 'lazy',
 		def: get,
 		// a method for its `arguments`: the schema isn't known until the first
-		// call, so this passes on what it is given. It declares two parameters,
-		// as a third and fourth cost a caller that gives two
+		// call, so this passes on the object and the key when it is given them, and
+		// never the `1`. It declares two parameters, as a third and fourth cost a
+		// caller that gives two
 		run(value, ctx) {
 			schema ??= get();
 			return arguments.length > 2
@@ -1336,10 +1307,14 @@ export const lazy = <T extends Schema>(get: () => T): LazySchema<T> => {
 	};
 };
 
-// sets `message` on every issue from `count` on that has none, at any path:
-// an inner `message` has already labeled its own, so the innermost wins. In
-// probe mode `fails` runs ahead of `issues` and only a `union` lowers it, back
-// to what it was when the union began, so from `count` on there is nothing to label
+/**
+ * Sets `message` on every issue from the index `count` on that has none, at any
+ * path. An inner `message` has already labeled its own, so the innermost wins.
+ *
+ * `count` is `ctx.fails` from before the schema ran. In probe mode that is never
+ * below the length of `issues`, so nothing is labeled: a failure there builds no
+ * issue, and a `union` lowers `fails` only to what it was when the union began.
+ */
 const label_issues = (
 	issues: Array<SchemaIssue>,
 	count: number,
@@ -1358,26 +1333,25 @@ const label_issues = (
 };
 
 /**
- * Sets custom text on every issue `schema` reports that has no message yet,
- * at any path: its own, and its children's. Works on actions too, and the
- * innermost `message` wins. Nothing is labeled when only whether a value
- * matches is asked. The result is otherwise indistinguishable from `schema`:
- * as an object entry it hands `schema` the object and the key when `schema`
- * takes them, so a key `schema` needs is still needed under a `message`.
+ * Sets custom text on every issue `schema` reports, its children's included. An issue
+ * that has a message keeps it, so the innermost `message` wins. Actions can be
+ * wrapped too: `pipe(string, message(min_length(1), 'required'))`.
  *
- * A function is called with a copy of the issue and with the value `schema`
- * was given to validate. Around an action that is the action's input, so the output of
- * the pipe's steps before it. Around a whole `pipe` it is the pipe's input,
- * whichever step failed. For a child's issue it is still the value `schema`
- * was given, and the issue's `path` is relative to it, so
- * `get_issue_value(issue, value)` finds the child's. The issue doesn't hold
- * the value, so text built from it puts input into an issue that otherwise
- * has none.
+ * A failed `union` reports one issue of its own and none of its options'. So put the
+ * `message` around the union: one on an option is never seen.
  *
- * Metadata `meta` attached to `schema` is carried over to the result, the same
- * object, so readers find it there as on `schema`, which is left as it was.
+ * A function is called with a copy of the issue and the value `schema` was given:
  *
- * @param message - the text, or a function that builds it from the issue and the value
+ * - Around an action, that is the output of the steps before it.
+ * - Around a whole `pipe`, it is the pipe's input, whichever step failed.
+ * - For a child's issue, it is still the value `schema` was given. The copy's `path`
+ *   starts there, so `get_issue_value(issue, value)` looks up the child's value.
+ *
+ * An issue otherwise holds nothing of the input but keys, so text built from the
+ * value puts input where there was none.
+ *
+ * The result is a new schema with the `kind` and `def` of `schema`, and any metadata
+ * `meta` attached to it.
  */
 // @__NO_SIDE_EFFECTS__
 export const message: {
@@ -1488,8 +1462,7 @@ export interface Brand<T extends string> {
  * const address: Address = email; // error!
  * ```
  *
- * Flavors compose: a flavor of a flavored type is a narrower flavor, assignable to the one
- * it flavors and not the reverse, as a brand of a brand is.
+ * A flavor of a flavored type is assignable to the one it flavors and not the reverse:
  *
  * ```ts
  * type WorkEmail = Flavored<Email, 'WorkEmail'>;
@@ -1498,30 +1471,19 @@ export interface Brand<T extends string> {
  * const w: WorkEmail = email; // error!
  * ```
  *
- * `null` and `undefined` pass through unmarked: `Flavored<string | null, 'Email'>`
- * is the flavored string or `null`. `Flavored<unknown, 'Email'>` is `unknown`,
- * the one type every plain value assigns to.
+ * `null` and `undefined` stay unmarked: `Flavored<string | null, 'Email'>`
+ * is the flavored string or `null`. `Flavored<unknown, 'Email'>` is `unknown`.
  *
- * Of a type parameter whose constraint rules out `null` and `undefined`, as
- * `T extends string` and `T extends {}` do, two flavors assign to each other.
- * Generic code that keeps them apart flavors the constraint and intersects it
- * with the parameter, which a plain `T` still assigns to:
- *
- * ```ts
- * // compiles: the two flavors of `T` mix
- * const f = <T extends string>(x: Flavored<T, 'UserId'>): Flavored<T, 'PostId'> => x;
- * // error!
- * const g = <T extends string>(
- * 	x: T & Flavored<string, 'UserId'>
- * ): T & Flavored<string, 'PostId'> => x;
- * ```
+ * Two flavors of a type parameter can be assignable to each other, as with
+ * `T extends string`. To keep them apart, flavor the constraint and not the parameter:
+ * `T & Flavored<string, 'Email'>`.
  */
 export type Flavored<TValue, TName extends string> = TValue &
 	(Flavor<TName> | Extract<TValue, null | undefined> | (unknown extends TValue ? unknown : never));
 
 /**
  * Strict nominal typing. A plain value of the base type is not assignable to the branded type,
- * so the only way to get one is through a schema or a cast.
+ * so getting one takes a schema or a cast.
  * Good for values that must have been validated.
  *
  * ```ts
@@ -1530,8 +1492,8 @@ export type Flavored<TValue, TName extends string> = TValue &
  * const b: Uuid = 'abc' as Uuid; // ok
  * ```
  *
- * Brands compose: a brand of a branded type carries both, so it is assignable to the
- * brand it refines and not the reverse.
+ * A brand of a branded type carries both, so it is assignable to the brand it refines and
+ * not the reverse:
  *
  * ```ts
  * type Path = Branded<string, 'Path'>;
@@ -1540,9 +1502,10 @@ export type Flavored<TValue, TName extends string> = TValue &
  * const d: DirPath = 'a' as Path; // error!
  * ```
  *
- * A union of names marks with every one of them, as a brand of a brand does.
+ * A union of names marks with all of them: `Branded<string, 'A' | 'B'>` is assignable
+ * to `Branded<string, 'A'>` and to `Branded<string, 'B'>`.
  *
- * `null` and `undefined` pass through unmarked: `Branded<string | null, 'Uuid'>`
+ * `null` and `undefined` stay unmarked: `Branded<string | null, 'Uuid'>`
  * is the branded string or `null`, and a plain `null` is assignable to it.
  * `Branded<unknown, 'Uuid'>` is `Brand<'Uuid'> | null | undefined`.
  */
@@ -1553,8 +1516,11 @@ export type Branded<TValue, TName extends string> = TValue &
 		| (unknown extends TValue ? null | undefined : never)
 	);
 
-// the type-only first schema of a `pipe`, which a `flavor` or a `brand` of one keeps for the
-// object schemas to read, and nothing of any other schema
+/**
+ * The type-only `first` of a `pipe`, which a `flavor` or a `brand` of one keeps for
+ * the object schemas to read. It is `unknown` for any other schema, which adds nothing
+ * to an intersection.
+ */
 type PipeFirstTypes<T extends Schema> = T extends {
 	readonly kind: 'pipe';
 	readonly '~types'?: { readonly first: infer U };
@@ -1589,16 +1555,12 @@ export interface FlavorSchema<T extends Schema, TName extends string> extends Sc
 }
 
 /**
- * Flavors the output type of `schema` with `name`, see `Flavored`.
- * The input type is unchanged. The schema is returned as-is, so this adds nothing
- * to a parse and is invisible to introspection: `kind` and `def` are the wrapped schema's.
+ * Flavors the output type of `schema` with `name`, see `Flavored`. The input type is
+ * unchanged. It returns `schema` itself, so the flavor exists only in the types.
  *
- * It goes outside a step that changes the value: of `pipe(string, uuid, to_lower_case)`
- * and not of the `uuid` in it, as a `to_lower_case` outputs a new string and drops a
- * flavor of the step before it.
- *
- * @param schema - the schema to flavor
- * @param name - the flavor's name, which exists only in the types and is not stored
+ * A step of a `pipe` that outputs a type of its own drops the flavor of a step
+ * before it, as `to_lower_case` does. So flavor the whole pipe:
+ * `flavor(pipe(string, uuid, to_lower_case), 'Uuid')`.
  */
 // @__NO_SIDE_EFFECTS__
 export const flavor: {
@@ -1614,16 +1576,12 @@ export const flavor: {
 } = <T extends AnySchema>(schema: T): T => schema;
 
 /**
- * Brands the output type of `schema` with `name`, see `Branded`.
- * The input type is unchanged. The schema is returned as-is, so this adds nothing
- * to a parse and is invisible to introspection: `kind` and `def` are the wrapped schema's.
+ * Brands the output type of `schema` with `name`, see `Branded`. The input type is
+ * unchanged. It returns `schema` itself, so the brand exists only in the types.
  *
- * It goes outside a step that changes the value: of `pipe(string, uuid, to_lower_case)`
- * and not of the `uuid` in it, as a `to_lower_case` outputs a new string and drops a
- * brand of the step before it.
- *
- * @param schema - the schema to brand
- * @param name - the brand's name, which exists only in the types and is not stored
+ * A step of a `pipe` that outputs a type of its own drops the brand of a step
+ * before it, as `to_lower_case` does. So brand the whole pipe:
+ * `brand(pipe(string, uuid, to_lower_case), 'Uuid')`.
  */
 // @__NO_SIDE_EFFECTS__
 export const brand: {
@@ -1647,7 +1605,8 @@ export const brand: {
  *
  * A library that exports an object schema names its type by extending this
  * with its entries, `interface UserSchema extends ObjectSchema<typeof UserEntries> {}`,
- * so the declaration of a schema that holds it refers to it by that name.
+ * so the declaration of a schema that holds it refers to it by that name. The types
+ * of the other object schemas are extended the same way.
  */
 export interface ObjectSchema<T extends SchemaEntries> extends Schema<
 	SchemaObjectOutput<T>,
@@ -1657,14 +1616,20 @@ export interface ObjectSchema<T extends SchemaEntries> extends Schema<
 > {}
 
 /**
- * Matches an object with `entries`, failing on unknown keys.
- * The output is the input itself when no entry changed.
+ * Matches an object with `entries`, failing on unknown keys. An unknown key is an
+ * enumerable string key that `entries` doesn't name, the input's own or inherited.
+ * Symbol keys and non-enumerable keys don't count as unknown.
  *
- * A key the input lacks reads as `undefined`, so it fails unless its entry
- * accepts that. `unknown`, `literal(undefined)`, and a `literals` with
+ * A key the input neither has nor inherits reads as `undefined`, so it fails unless
+ * its entry accepts that. `unknown`, `literal(undefined)`, and a `literals` with
  * `undefined` among its values accept `undefined` and still need their key,
  * failing as a `missing_key` without it. This holds for the entries of the
  * other object schemas too.
+ *
+ * The output is the input itself when no entry changed. Otherwise it is a copy, a
+ * plain object with the schema's keys in the order of `entries`.
+ *
+ * An array is not an object to this or to any other object schema.
  */
 // @__NO_SIDE_EFFECTS__
 export const object = <T extends SchemaEntries>(entries: T): ObjectSchema<T> => {
@@ -1693,10 +1658,7 @@ export const object = <T extends SchemaEntries>(entries: T): ObjectSchema<T> => 
 	};
 };
 
-/**
- * The type of `loose_object(entries)`, where `T` is the type of `entries`,
- * extended to name an exported schema as `ObjectSchema` is.
- */
+/** The type of `loose_object(entries)`, where `T` is the type of `entries`. */
 export interface LooseObjectSchema<T extends SchemaEntries> extends Schema<
 	SchemaEntriesOutput<T> & Record<string, unknown>,
 	SchemaEntriesInput<T> & Record<string, unknown>,
@@ -1706,14 +1668,11 @@ export interface LooseObjectSchema<T extends SchemaEntries> extends Schema<
 
 /**
  * Matches an object with `entries`, keeping unknown keys as they are.
- * The cheapest of the object schemas on input that comes back as it is:
- * unknown keys are never looked at, and the output is the input itself when no
- * entry changed.
  *
- * When an entry changed the output is a copy: the schema's keys as `object`
- * copies them, then the input's other own enumerable string keys in the
- * input's order. Of the keys the schema doesn't name, a symbol key, an
- * inherited key, a non-enumerable key, and a `__proto__` key are left out of it.
+ * The output is the input itself when no entry changed. The unknown keys are then never
+ * looked at, which makes this the cheapest object schema on such an input. Otherwise the
+ * output is a copy: the schema's keys in the order of `entries`, then the input's other
+ * own enumerable string keys in the input's order, but for a `__proto__` key.
  */
 // @__NO_SIDE_EFFECTS__
 export const loose_object = <T extends SchemaEntries>(entries: T): LooseObjectSchema<T> => {
@@ -1771,9 +1730,8 @@ export const loose_object = <T extends SchemaEntries>(entries: T): LooseObjectSc
 };
 
 /**
- * The `def` of `object_with_rest`. An interface, as `SchemaWrapperDef` is, so
- * it is not mistaken for the entries of an object schema when `entries` is of
- * type `any`.
+ * The `def` of `object_with_rest`. An interface, since a type alias would be assignable
+ * to `SchemaEntries` when `entries` is `any`, see `SchemaWrapperDef`.
  */
 export interface SchemaObjectWithRestDef<T extends SchemaEntries, R extends Schema> {
 	readonly entries: T;
@@ -1782,8 +1740,7 @@ export interface SchemaObjectWithRestDef<T extends SchemaEntries, R extends Sche
 
 /**
  * The type of `object_with_rest(entries, rest)`, where `T` is the type of
- * `entries` and `R` of `rest`, extended to name an exported schema as
- * `ObjectSchema` is.
+ * `entries` and `R` of `rest`.
  */
 export interface ObjectWithRestSchema<T extends SchemaEntries, R extends Schema> extends Schema<
 	SchemaEntriesOutput<T> & Record<string, Infer<R>>,
@@ -1793,29 +1750,19 @@ export interface ObjectWithRestSchema<T extends SchemaEntries, R extends Schema>
 > {}
 
 /**
- * Matches an object with `entries`, and every other own enumerable string key
- * of it with `rest`: `object_with_rest({_: array(string)}, number)`
+ * Matches an object with `entries`, and the value of every other own enumerable string
+ * key with `rest`: `object_with_rest({_: array(string)}, number)`
  * matches `{_: [], a: 1}` and refuses `{_: [], a: 'x'}`, at the key `a`.
  *
- * - The entries run first, then `rest` on each other key in the input's order,
- *   and the issues are reported in that order: an entry that fails doesn't stop
- *   the keys after it from being validated.
- * - A key the input inherits is neither validated nor copied, as Valibot has
- *   it, and is still read through an input that comes back. An own key named
- *   `constructor` or `prototype` is validated as any other, as Zod has it. An
- *   array is refused.
- * - An own `__proto__` key is left out of the output and not validated, as
- *   both do: assigning it would set the prototype.
- * - The output is the input itself when nothing changed and there is no
- *   `__proto__` key. A copy has the schema's keys first, as `object` copies
- *   them, then the other own keys in the input's order.
- *
- * `tagged_union` can't take it as an option: its types refuse one, as its `def` is
- * not the entries. One forced through by a cast has its discriminator looked
- * up in that `def`, so `tagged_union` throws when it is made, or is made and takes
- * the discriminator's values from that `def`, not from the entries.
- *
- * @param rest - the schema of the value of every own key that isn't an entry
+ * - The entries run first, then `rest` on each other key in the input's order.
+ *   `parse` runs `rest` even when an entry failed, and reports the issues in that order.
+ * - An inherited key that `entries` doesn't name is not validated. A copy leaves it
+ *   out, but it can still be read through an input that comes back as the output.
+ * - An own `__proto__` key that `entries` doesn't name is not validated, and is left out
+ *   of the output, since assigning it would set the prototype.
+ * - The output is the input itself when nothing changed and there was no `__proto__`
+ *   key to leave out. Otherwise it is a copy: the schema's keys in the order of
+ *   `entries`, then the other keys in the input's order.
  */
 // @__NO_SIDE_EFFECTS__
 export const object_with_rest = <T extends SchemaEntries, R extends Schema>(
@@ -1873,10 +1820,7 @@ export const object_with_rest = <T extends SchemaEntries, R extends Schema>(
 	};
 };
 
-/**
- * The type of `strip_object(entries)`, where `T` is the type of `entries`,
- * extended to name an exported schema as `ObjectSchema` is.
- */
+/** The type of `strip_object(entries)`, where `T` is the type of `entries`. */
 export interface StripObjectSchema<T extends SchemaEntries> extends Schema<
 	SchemaObjectOutput<T>,
 	SchemaStripObjectInput<T>,
@@ -1885,10 +1829,12 @@ export interface StripObjectSchema<T extends SchemaEntries> extends Schema<
 > {}
 
 /**
- * Matches an object with `entries`, dropping unknown keys from the output.
- * Dropping means copying, so where no entry changed this costs more than
- * `object` or `loose_object` whenever there is a key to drop. The output is
- * the input itself when no entry changed and there was nothing to drop.
+ * Matches an object with `entries`, dropping unknown keys from the output. The
+ * unknown keys are the ones `object` fails on. The output is the input itself when no entry changed
+ * and there was nothing to drop. Otherwise it is a copy with only the schema's keys.
+ *
+ * Symbol keys and non-enumerable keys are not among them, so they stay on an input that
+ * comes back as the output.
  */
 // @__NO_SIDE_EFFECTS__
 export const strip_object = <T extends SchemaEntries>(entries: T): StripObjectSchema<T> => {
@@ -1968,7 +1914,7 @@ export const record = <T extends Schema>(schema: T): RecordSchema<T> => ({
 });
 
 /**
- * The `def` of `keyed_record`. An interface, as `SchemaObjectWithRestDef` is,
+ * The `def` of `keyed_record`. An interface, as `SchemaWrapperDef` is,
  * so it is not mistaken for the entries of an object schema.
  */
 export interface SchemaKeyedRecordDef<K extends Schema, V extends Schema> {
