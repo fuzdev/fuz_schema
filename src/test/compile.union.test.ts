@@ -756,6 +756,42 @@ describe('the state of a call', () => {
 		assert.strictEqual(m[0].x[0], m[0].x[1]);
 	});
 
+	test('a memo_union keeps one verdict for an object, whether or not it is handed the key, and under a meta', () => {
+		// passes on what is read from `a` alone, so what is kept is the first answer
+		const at_a: s.AnySchema = {
+			kind: 'at_a',
+			def: undefined,
+			run: (value: unknown, ctx: s.SchemaContext, _parent?: unknown, key?: PropertyKey) => {
+				if (key !== 'a') ctx.fails++;
+				return value;
+			}
+		};
+		const M: s.AnySchema = s.memo_union([at_a, s.string]);
+		const shared = {};
+		const cases: Array<[string, s.AnySchema, unknown, boolean]> = [
+			['an array', s.object({ a: M, b: s.array(M) }), { a: shared, b: [shared] }, true],
+			['an optional', s.object({ a: M, b: s.optional(M) }), { a: shared, b: shared }, true],
+			['no key first', s.object({ b: s.optional(M), a: M }), { a: shared, b: shared }, false],
+			[
+				'a meta',
+				s.object({ a: M, b: meta(M, { description: 'b' }) }),
+				{ a: shared, b: shared },
+				true
+			],
+			['another object', s.object({ a: M, b: s.array(M) }), { a: shared, b: [{}] }, false],
+			[
+				'another memo_union of the same options',
+				s.object({ a: M, b: s.memo_union(M.def as Array<s.AnySchema>) }),
+				{ a: shared, b: shared },
+				false
+			]
+		];
+		for (const [name, schema, input, expected] of cases) {
+			assert.strictEqual(s.is(schema, input), expected, name);
+			assert.strictEqual(compile_guard(schema)(input), expected, name);
+		}
+	});
+
 	test('a kind of the consumer’s own that holds a memo_union keeps no verdict from one call to the next', () => {
 		const Inner: s.AnySchema = s.lazy(() =>
 			s.memo_union([

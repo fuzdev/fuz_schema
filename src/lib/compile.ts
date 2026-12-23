@@ -358,31 +358,49 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 	};
 
 	/**
-	 * Every schema the root reaches, each with how many places hold it. A wrapper and a pipe are
-	 * written where they are held, so what they hold is counted again for each place that holds them.
-	 * An option of a `tagged_union` is written in place too, and what it holds is counted once.
+	 * Every schema the root reaches, each with how many places hold it. A wrapper, a pipe, and an
+	 * option of a `tagged_union` are written where they are held, so what they hold is counted again
+	 * for each place that holds them.
 	 */
 	const held: Map<AnySchema, number> = new Map();
 	const paths: Map<AnySchema, string> = new Map();
+	/** How many schemas are around each on the first path to it. */
+	const depths: Map<AnySchema, number> = new Map();
+	/** The schemas met anywhere but as an option of a `tagged_union`. It holds no wrapper and no pipe. */
+	const met: Set<AnySchema> = new Set();
 	/**
-	 * Fills `held` and `paths`, and throws on a value that is no schema, which only the root and what
-	 * a `lazy`'s function gives can be here, and on a schema past `COMPILE_MAX_DEPTH`. What is under
-	 * a schema met again is not walked again, unless it is a wrapper or a pipe, so its depth is that
-	 * of the first path to it.
+	 * Fills `held`, `paths`, `depths`, and `met`. It throws on a value that is no schema, which only
+	 * the root and what a `lazy`'s function gives can be here, and on a schema past
+	 * `COMPILE_MAX_DEPTH`. The depth of a schema is that of the first path to it, but a wrapper or a
+	 * pipe is tested at each place that holds it.
+	 *
+	 * @param option - whether a `tagged_union` holds `schema`, as an option
 	 */
-	const visit = (schema: AnySchema, path: string, depth: number): void => {
+	const visit = (schema: AnySchema, path: string, depth: number, option = false): void => {
 		if (!is_schema(schema)) throw Error(`cannot compile at ${path || '/'}: not a schema`);
 		const count = held.get(schema);
 		held.set(schema, (count ?? 0) + 1);
-		if (count !== undefined) {
-			if (!WRAPPER_KIND.test(kind_of(schema)) && kind_of(schema) !== 'pipe') return;
-		} else paths.set(schema, path || '/');
-		if (depth > COMPILE_MAX_DEPTH) {
+		if (count === undefined) {
+			paths.set(schema, path || '/');
+			depths.set(schema, depth);
+		}
+		let around = depth;
+		if (!WRAPPER_KIND.test(kind_of(schema)) && kind_of(schema) !== 'pipe') {
+			// what is under it is walked once for all the places but those that hold it as an option
+			if (!option) {
+				if (met.has(schema)) return;
+				met.add(schema);
+			}
+			around = depths.get(schema)!;
+		}
+		if (around > COMPILE_MAX_DEPTH) {
 			throw Error(
 				`cannot compile \`${schema.kind}\` at ${path}: more than ${COMPILE_MAX_DEPTH} schemas around it, through every lazy`
 			);
 		}
-		for (const [at, child] of children(schema)) visit(child, path + at, depth + 1);
+		for (const [at, child] of children(schema)) {
+			visit(child, path + at, around + 1, kind_of(schema) === 'tagged_union');
+		}
 	};
 	visit(root, '', 0);
 	const all = [...held.keys()];
@@ -759,16 +777,26 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 	};
 
 	/**
+	 * The map each `memo_union` keeps its verdicts in, by its `run`, which a `meta` of it shares. The
+	 * function that is handed the object and the key and the one that isn't keep in the same map, as
+	 * the library keeps one memo for both.
+	 */
+	// TODO a `message` of a `memo_union` has a `run` of its own, so it gets a map of its own here,
+	// where the library's shares the memo of what it wraps
+	const verdicts: Map<AnySchema['run'], string> = new Map();
+	/**
 	 * A call of the function of a `memo_union`, which reads the verdict it kept for an array or an
 	 * object this call, or runs its options and keeps it. It keeps from the first value, where the
-	 * library's keeps only while it probes. Any other value is never kept, so the object and the key,
-	 * which matter only to `undefined`, change no kept verdict.
+	 * library's keeps only while it probes.
 	 */
 	const union_call = (schema: AnySchema, v: string, key: Key | null): string => {
 		const keyed = !!key && reads_key(schema);
 		const name = fn_of(schema, keyed ? 'uk' : 'u', (fn, of_fn) => {
-			const map = fresh();
-			state.push([map, 'undefined']);
+			let map = verdicts.get(schema.run);
+			if (!map) {
+				verdicts.set(schema.run, (map = fresh()));
+				state.push([map, 'undefined']);
+			}
 			return (
 				`function ${fn}(v${keyed ? ', p, k' : ''}) {\nconst keep = typeof v === "object" && v !== null;\n` +
 				`if (keep) {\nconst kept = (${map} ??= new WeakMap()).get(v);\nif (kept !== undefined) return kept;\n}\n` +

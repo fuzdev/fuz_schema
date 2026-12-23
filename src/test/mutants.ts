@@ -3503,8 +3503,8 @@ export const MUTANTS: Array<Mutant> = [
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
-				find: `if (depth > COMPILE_MAX_DEPTH) {`,
-				replace: `if (depth < 0) {`
+				find: `if (around > COMPILE_MAX_DEPTH) {`,
+				replace: `if (around < 0) {`
 			}
 		]
 	},
@@ -3513,8 +3513,8 @@ export const MUTANTS: Array<Mutant> = [
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
-				find: `if (depth > COMPILE_MAX_DEPTH) {`,
-				replace: `if (depth >= COMPILE_MAX_DEPTH) {`
+				find: `if (around > COMPILE_MAX_DEPTH) {`,
+				replace: `if (around >= COMPILE_MAX_DEPTH) {`
 			}
 		]
 	},
@@ -3857,6 +3857,16 @@ export const MUTANTS: Array<Mutant> = [
 			{
 				find: `				if (memos.has(schema)) return union_call(schema, v, key);`,
 				replace: ``
+			}
+		]
+	},
+	{
+		name: 'compile_memo_union_keeps_verdicts_by_function',
+		file: 'src/lib/compile.ts',
+		edits: [
+			{
+				find: `let map = verdicts.get(schema.run);`,
+				replace: `let map: string | undefined;`
 			}
 		]
 	},
@@ -5426,8 +5436,8 @@ export const MUTANTS: Array<Mutant> = [
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
-				find: `if (!WRAPPER_KIND.test(kind_of(schema)) && kind_of(schema) !== 'pipe') return;`,
-				replace: `if (kind_of(schema) !== 'pipe') return;`
+				find: `if (!WRAPPER_KIND.test(kind_of(schema)) && kind_of(schema) !== 'pipe') {`,
+				replace: `if (kind_of(schema) !== 'pipe') {`
 			}
 		]
 	},
@@ -5436,8 +5446,38 @@ export const MUTANTS: Array<Mutant> = [
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
-				find: `if (!WRAPPER_KIND.test(kind_of(schema)) && kind_of(schema) !== 'pipe') return;`,
-				replace: `if (!WRAPPER_KIND.test(kind_of(schema))) return;`
+				find: `if (!WRAPPER_KIND.test(kind_of(schema)) && kind_of(schema) !== 'pipe') {`,
+				replace: `if (!WRAPPER_KIND.test(kind_of(schema))) {`
+			}
+		]
+	},
+	{
+		name: 'compile_option_counted_once',
+		file: 'src/lib/compile.ts',
+		edits: [
+			{
+				find: `if (!option) {`,
+				replace: `if (true) {`
+			}
+		]
+	},
+	{
+		name: 'compile_option_called_counted_once',
+		file: 'src/lib/compile.ts',
+		edits: [
+			{
+				find: `if (met.has(schema)) return;`,
+				replace: `if (met.has(schema) || count !== undefined) return;`
+			}
+		]
+	},
+	{
+		name: 'compile_option_depth_of_each_path',
+		file: 'src/lib/compile.ts',
+		edits: [
+			{
+				find: `around = depths.get(schema)!;`,
+				replace: `around = depth;`
 			}
 		]
 	},

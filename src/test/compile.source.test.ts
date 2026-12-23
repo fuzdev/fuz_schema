@@ -275,6 +275,59 @@ describe('what a compile reads and what it refuses', () => {
 		}
 	});
 
+	test('an option of a tagged_union held in more than one place grows the source by the schemas too', () => {
+		const tagged = (option: s.AnySchema): s.AnySchema => s.tagged_union('k', [option] as any);
+		const holders: Record<string, (node: s.AnySchema) => [s.AnySchema, s.AnySchema]> = {
+			'two tagged_unions': (node) => [tagged(node), tagged(node)],
+			'a tagged_union, then itself': (node) => [tagged(node), node],
+			'itself, then a tagged_union': (node) => [node, tagged(node)],
+			'a tagged_union, then an optional': (node) => [tagged(node), s.optional(node)]
+		};
+		for (const [name, hold] of Object.entries(holders)) {
+			const nest = (depth: number): s.AnySchema => {
+				let node: s.AnySchema = s.object({ k: s.literal('a'), d: s.with_default(s.number, 0) });
+				for (let i = 0; i < depth; i++) {
+					const [x, y] = hold(node);
+					node = s.object({ k: s.literal('a'), x, y, d: s.with_default(s.number, i) });
+				}
+				return node;
+			};
+			for (const compile of [compile_guard, compile_parse]) {
+				const lengths = [10, 11, 12, 13].map(
+					(depth) => source_of(() => compile(nest(depth))).length
+				);
+				const steps = lengths.slice(1).map((length, i) => length - lengths[i]!);
+				assert.isAbove(steps[0]!, 0, name);
+				assert.isAtMost(Math.max(...steps) - Math.min(...steps), 64, `${name}: ${lengths}`);
+			}
+			let input: any = { k: 'a' };
+			for (let i = 0; i < 4; i++) input = { k: 'a', x: input, y: { ...input, d: i } };
+			assert.deepEqual(
+				find_compile_differences(nest(4), [() => input, () => ({ ...input, y: { k: 'a' } })]),
+				[],
+				name
+			);
+		}
+	});
+
+	test('an option met again is as deep as on the first path to it', () => {
+		const option = s.object({ k: s.literal('a'), w: s.optional(s.optional(s.string)) });
+		const tagged = (): s.AnySchema => s.tagged_union('k', [option]);
+		let deep = tagged();
+		for (let i = 0; i < COMPILE_MAX_DEPTH - 2; i++) deep = s.array(deep);
+		assert.isFunction(compile_guard(s.object({ a: tagged(), b: deep })));
+		// and one built anew at each level, which its own cycle meets again, is still refused
+		const node = (): s.AnySchema => {
+			const made: s.AnySchema = s.object({
+				k: s.literal('a'),
+				a: s.lazy(() => made),
+				b: s.lazy(() => s.tagged_union('k', [node()] as any))
+			});
+			return made;
+		};
+		assert.throws(() => compile_guard(s.tagged_union('k', [node()] as any)), /schemas around it/);
+	});
+
 	test('a schema held in many places is asked once whether it takes the object and the key', () => {
 		// a kind of one's own is asked by its `run`, whose reads are counted
 		const nest = (depth: number): [s.AnySchema, () => number] => {

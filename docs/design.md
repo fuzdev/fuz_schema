@@ -1303,8 +1303,9 @@ they are listed in full.
   caller holds the function. A schema held in more than one place, an
   object, an array, a record, a union, or a tagged union, is a function of its
   own, called from each, so the source grows with the schemas there are and
-  not with the paths to them. A wrapper and a `pipe` are written where they
-  are held, so what one holds is held in each place that holds it.
+  not with the paths to them. A wrapper, a `pipe`, and an option of a
+  `tagged_union` are written where they are held, so what one holds is held in
+  each place that holds it.
 - **Two modes.** A guard is straight-line tests that build no issue, and no
   context or output except where a subtree runs in place, a `memo_union` keeps
   its verdicts, or a step of a `pipe` makes the value the next step is given. A
@@ -1318,8 +1319,8 @@ they are listed in full.
   construction, and no second copy of them can drift.
 - **A copy is the library's.** An object's copy has the schema's keys in its
   order, a key the input lacks left out unless its entry gave a value, then
-  for a `loose_object` the input's other own keys, but `__proto__`. An array's
-  is one `slice`. A `record`'s leaves an own `__proto__` key out. A
+  for a `loose_object` the input's other own enumerable string keys, but
+  `__proto__`. An array's is one `slice`. A `record`'s leaves an own `__proto__` key out. A
   `with_default` fills in its one value and a `with_default_fn` calls `make`.
   A copy is filled from the values its entries ran on, where the library
   reads the input a second time.
@@ -1434,7 +1435,7 @@ they are listed in full.
   policy without `unsafe-eval`, the functions returned call `is` and `parse`.
 - **What else it refuses**: a value that is no schema where the compiler has
   to read one, the root and what a `lazy`'s function gives, and a schema
-  nested deeper than `COMPILE_MAX_DEPTH` through every `lazy`, which is how a
+  past `COMPILE_MAX_DEPTH`, counted through every `lazy`, which is how a
   `lazy` with a new function at each level ends
   (`node = () => lazy(() => array(node()))`). The error names the path.
 
