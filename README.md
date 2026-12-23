@@ -907,7 +907,7 @@ where that is refused, like under a content security policy without `unsafe-eval
 - What it reads of the input can differ, which a getter or a `Proxy` can observe.
 - Where compiled code runs out of stack on a deep input it asks the interpreter, which throws if it runs out too.
   Where the interpreter only just fits in the stack that is left, compiled code can still throw.
-- It also throws where the schema it is given, or what a `lazy`'s function returns, is no schema, saying where, and on a schema nested deeper than `COMPILE_MAX_DEPTH`.
+- It also throws where the schema it is given, or what a `lazy`'s function returns, is no schema, saying where, and on a schema past `COMPILE_MAX_DEPTH`.
 
 `to_guard_source(schema, name)` is the build-time half: it returns the text of an ES module that exports the guard, for a build to write to a file.
 The guard then ships with no `new Function`, and without the library unless the schema uses `uuid`, `iso_datetime`, or `to_integer`, which a written module imports from it.

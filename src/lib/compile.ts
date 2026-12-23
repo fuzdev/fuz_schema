@@ -7,15 +7,13 @@
  * with `new Function`. The interpreter, which is the library's own `run`s, is the oracle: a
  * difference from it is a bug unless `docs/design.md` §Compiling lists it.
  *
- * - **Compiled code builds no issues.** On an input that fails, a compiled parse calls `parse`.
  * - **A schema of a kind defined outside the library is run in place**, by its own `run`, and the
  *   code around it is compiled. One with a library kind's name and `def` is compiled as that kind,
  *   so a `run` of its own may not be called.
  * - **A recursive `union` or `pipe` is refused** when two or more of its options or steps can walk
- *   one value on into the recursion, which can take time exponential in the input's depth. A failed
- *   parse and a subtree run in place are the interpreter's walk, so compiled code couldn't bound
- *   it. A `memo_union` is never refused. The same section of `docs/design.md` has the exact rule,
- *   and the bound on what compiles.
+ *   one value on into the recursion, which can take time exponential in the input's depth. A
+ *   `memo_union` is never refused. The same section of `docs/design.md` has the exact rule, and the
+ *   bound on what compiles.
  *
  * @module
  */
@@ -36,7 +34,8 @@ import {
 /**
  * The most schemas around one, counted through every `lazy`, that a compile follows before it
  * throws. It is what stops the compile of a schema built anew at each level, such as `node()` of
- * `const node = () => lazy(() => array(node()))`.
+ * `const node = () => lazy(() => array(node()))`. A schema first met at a shallower place may
+ * compile at a deeper one.
  */
 export const COMPILE_MAX_DEPTH = 127;
 
@@ -68,8 +67,8 @@ const PROBE: SchemaContext = { issues: undefined, fails: 0, probe: true };
 
 /**
  * Runs a subtree in place, by `schema`'s own `run`, giving its output or `FAIL`. It puts
- * `ctx.fails` back after a failure. `to_guard_source` writes the same function as text, without the
- * object and the key.
+ * `ctx.fails` back after a failure. `to_guard_source` writes it as text too, for a value alone and
+ * always in the module's own `P`.
  */
 const handoff = (
 	schema: AnySchema,
@@ -89,8 +88,8 @@ const handoff = (
 const LINE_SEPARATORS = new RegExp(`[${String.fromCharCode(0x2028, 0x2029)}]`, 'g');
 
 /**
- * A string as source text. JSON is ECMAScript, and the two line separators, which only a string
- * literal of ES2019 takes, are escaped as well.
+ * A string as source text: its JSON, with U+2028 and U+2029 escaped too, which a string literal
+ * before ES2019 can't hold.
  */
 const quote = (text: string): string =>
 	JSON.stringify(text).replace(LINE_SEPARATORS, (c) => '\\u' + c.charCodeAt(0).toString(16));
@@ -98,7 +97,10 @@ const quote = (text: string): string =>
 const is_record = (value: unknown): value is Record<string, any> =>
 	value !== null && typeof value === 'object' && !Array.isArray(value);
 
-/** The most values a `literals` is tested against one by one. More are looked up in a `Set`. */
+/**
+ * The most values, `undefined` aside, that a `literals` is tested against one by one. More are
+ * looked up in a `Set`.
+ */
 const LITERALS_INLINE_MAX = 12;
 
 const OBJECT_KIND = /^(object|loose_object|strip_object)$/;
@@ -244,7 +246,7 @@ type WriteCaptured = (
  *   `typeof` says it is one.
  *
  * With `write`, the source is for a module, which `to_guard_source` puts together. `write` gives
- * each captured value a text or throws, and with no interpreter behind the code there is no catch.
+ * each captured value a text or throws.
  */
 const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): CompiledSource => {
 	const captures: Map<unknown, number> = new Map();
@@ -443,10 +445,7 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 		return known;
 	};
 
-	/**
-	 * Each `lazy` that is on a cycle, which only a `lazy` closes. A cycle a `memo_union` is on is
-	 * none, as its verdict on a value is kept.
-	 */
+	/** Each `lazy` that is on a cycle with no `memo_union` on it. */
 	const looping: Set<AnySchema> = new Set(
 		all.filter((x) => kind_of(x) === 'lazy' && reach_of(x, true).has(x))
 	);
@@ -474,9 +473,11 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 	 */
 	const handed: Map<AnySchema, boolean> = new Map();
 	/**
-	 * Whether what holds `schema` hands it the object and the key, where it has them: the library's
-	 * `run.length > 2 || kind === 'lazy'`. That is read of a library kind from its `kind` and `def`,
-	 * by which the library chose its closure, and of a schema run in place from its `run`.
+	 * Whether `schema` takes the object and the key by the library's test,
+	 * `run.length > 2 || kind === 'lazy'`, which a `nullable`, a `union`, and a `pipe` ask of what
+	 * they pass them on to (`key_for`). An object schema hands them to every entry. The test is read
+	 * of a library kind from its `kind` and `def`, by which the library chose its closure, and of a
+	 * schema run in place from its `run`.
 	 */
 	const is_handed = (schema: AnySchema): boolean => {
 		let known = handed.get(schema);
@@ -643,13 +644,12 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 	}
 
 	/**
-	 * Whether the subtrees run in place share a context made for each call, as the library's is for a
-	 * parse, since a `memo_union` keeps its memo by context. They do where the schema holds a
-	 * `memo_union`, or a schema the compiler can't read, which could hold one. Any other schema runs
-	 * them in `PROBE`.
+	 * Whether the subtrees run in place share a context made for each call. They do where the schema
+	 * holds a `memo_union`, or a schema the compiler can't read, which could hold one. Any other
+	 * schema runs them in `PROBE`, whose comment has why.
 	 */
 	const shares_context = memos.size > 0 || all.some((x) => kind_of(x) === '');
-	// a written module runs no subtree in place: an action of the library probes alone
+	// a written module runs no subtree in place, and the actions it imports run in its `P`
 	if (shares_context && !write) state.push(['ctx', 'undefined']);
 	/**
 	 * The context a subtree is run in place with, as an expression. A context made for a call is
@@ -667,7 +667,7 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 	const is_shared = (schema: AnySchema): boolean =>
 		held.get(schema)! > 1 && SHARED_KIND.test(kind_of(schema)) && !memos.has(schema);
 
-	/** A primitive but a symbol as source text, and anything else captured. */
+	/** The source text of any primitive but a symbol. Anything else is captured. */
 	const literal = (value: unknown): string => {
 		switch (typeof value) {
 			case 'string':
@@ -746,8 +746,8 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 	};
 
 	/**
-	 * A call of the function of `schema`, what a `lazy` defers to or a schema held in more than one
-	 * place, which gives whether `v` passes, or with `out` its output or `FAIL`.
+	 * A call of the function of `schema`, what a `lazy` defers to or a schema that `is_shared`,
+	 * which gives whether `v` passes, or with `out` its output or `FAIL`.
 	 */
 	const call_of = (schema: AnySchema, v: string, key: Key | null, out: boolean): string => {
 		const keyed = !!key && reads_key(schema);
@@ -764,9 +764,9 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 	};
 
 	/**
-	 * Whether `schema` is to be called by its function here, and not written: one held in more than
-	 * one place, except as the body of that function. It clears `body_of` there, so the next place
-	 * that holds the schema gets a call.
+	 * Whether `schema` is to be called by its function here, and not written: one that `is_shared`,
+	 * except as the body of that function. It clears `body_of` there, so the next place that holds
+	 * the schema gets a call.
 	 */
 	const is_called = (schema: AnySchema): boolean => {
 		if (schema === body_of) {
@@ -832,7 +832,7 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 	const cond_of = (schema: AnySchema, v: string, key: Key | null): string | undefined => {
 		const kind = kind_of(schema);
 		const def: any = schema.def;
-		// present, where a missing key is what `undefined` could be
+		// whether the key is there, as a missing key reads `undefined` too
 		const present = key ? `${key.key} in ${key.object}` : 'true';
 		switch (kind) {
 			case '':
@@ -1085,7 +1085,7 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 	};
 
 	/**
-	 * How many of a pipe's steps a guard runs, whose output nothing reads: all but the
+	 * How many of a pipe's steps a guard runs where nothing reads the pipe's output: all but the
 	 * `to_lower_case` steps it ends with, where a `string` step before them makes the value a string
 	 * and only a `to_lower_case` changes it after. Elsewhere the library's `run` throws where the
 	 * value is no string, so the step is kept.
@@ -1270,7 +1270,8 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 	 * An object schema's output: `v`, or a copy where an entry's output differs from what was read or
 	 * a key is to be dropped. A copy has the schema's keys in its order, each written from the output
 	 * its entry gave, a key the input lacks left out unless its entry gave a value. Then for a
-	 * `loose_object` it has the input's other own keys in their order, but `__proto__`.
+	 * `loose_object` it has the input's other own enumerable string keys in their order, but
+	 * `__proto__`.
 	 *
 	 * @param is_object - whether `v` is already known to be an object
 	 */
@@ -1408,15 +1409,15 @@ const to_function = (source: CompiledSource, fallback: (value: unknown) => unkno
  * Compiles `schema` to a guard, a function that answers as `is(schema, value)` does. Nothing is
  * kept on the schema and each call compiles again, so call it once for a schema and keep the guard.
  *
- * It calls the function of every `lazy` it reaches, so the schemas those refer to must be defined
- * by then.
+ * Compiling calls the function of every `lazy` it reaches, so the schemas those refer to must be
+ * defined by then.
  *
  * Where `new Function` is refused, as under a content security policy without `unsafe-eval`, the
  * guard returned calls `is`.
  *
  * `docs/design.md` §Compiling has what may differ from `is`, such as how often a `check` runs.
  *
- * @throws Error saying where in the schema. It throws on a recursive `union` or `pipe` it can't tell is safe from time exponential in an input's depth, with what to write instead. It throws on a schema past `COMPILE_MAX_DEPTH`, and where `schema` or what a `lazy`'s function returns is not a schema.
+ * @throws Error saying where in the schema: on a recursive `union` or `pipe` it can't bound, which could take time exponential in an input's depth, with what to write instead; on a schema past `COMPILE_MAX_DEPTH`; and where `schema` or what a `lazy`'s function returns is not a schema.
  * @example
  * ```ts
  * const User = s.object({name: s.string, tags: s.array(s.string)});
@@ -1508,7 +1509,8 @@ export const to_guard_source = (
 	const texts: Array<string> = [];
 	const { rest, main } = to_source(schema, false, (value, kind, text, at, path) => {
 		let written = text;
-		// an action of the library is the library's, by its kind and `def`
+		// told by `kind` and `def`, so a schema that takes one of these names with a
+		// `run` of its own is written as the library's
 		if (/^(uuid|iso_datetime|to_integer)$/.test(kind)) {
 			imports.add(kind);
 			written =
