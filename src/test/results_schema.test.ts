@@ -60,8 +60,8 @@ describe('the fixture run', () => {
 		const tiers = load_fixture().meta.libs.map((lib) => lib.tier);
 		assert.sameMembers([...new Set(tiers)], ['interpreted', 'compiled', 'aot']);
 		assert.deepEqual(
-			load_fixture().meta.libs
-				.filter((lib) => lib.off_scale.length)
+			load_fixture()
+				.meta.libs.filter((lib) => lib.off_scale.length)
 				.map((lib) => [lib.id, lib.off_scale]),
 			[
 				['typebox', ['issues']],
@@ -87,8 +87,8 @@ describe('the fixture run', () => {
 		];
 		for (const cell of cells) if ('none' in cell) reasons.add(cell.none);
 		assert.sameMembers([...reasons], ['uncompiled', 'no_equivalent', 'differs']);
-		const allocations = to_measured(results, 'allocations').rows
-			.flatMap((row) => Object.values(row.libs).filter((cell) => !is_benchmark_missing(cell)))
+		const allocations = to_measured(results, 'allocations')
+			.rows.flatMap((row) => Object.values(row.libs).filter((cell) => !is_benchmark_missing(cell)))
 			.map(to_allocation_figures);
 		// a library built ahead of time has no figure of building a schema, and says why
 		assert.ok(allocations.some((figures) => is_benchmark_missing(figures.create)));

@@ -121,7 +121,10 @@ for (const scenario of args.scenario) {
 						return [lib, ...COLDSTART_STAGES.map(() => '-'), '-', '-', '-'];
 					}
 					const stages = COLDSTART_STAGES.map((stage) =>
-						summarize_coldstart(group.find((p) => p.target === lib && p.stage === stage)!, bare)
+						summarize_coldstart(
+							group.find((p) => p.target === lib && p.stage === stage)!,
+							bare
+						)
 					);
 					const last = stages[COLDSTART_STAGES.indexOf('first_parse')]!;
 					return [
@@ -158,7 +161,10 @@ if (args.data !== undefined) {
 				if (!group.length) return [];
 				const to_figures = (lib: string): ColdstartFigures => {
 					const stages = COLDSTART_STAGES.map((stage) =>
-						summarize_coldstart(group.find((p) => p.target === lib && p.stage === stage)!, bare)
+						summarize_coldstart(
+							group.find((p) => p.target === lib && p.stage === stage)!,
+							bare
+						)
 					);
 					const first = stages[COLDSTART_STAGES.indexOf('first_parse')]!;
 					// the samples the two figures below are medians of, for the band of each

@@ -360,9 +360,9 @@ const without_proto_infinities = (input: DifferentialInput, all = false): Differ
 		const next = list.map(([key, x]): [string, DifferentialInput] => [
 			key,
 			at_key &&
-				(all || key === RENAMED_PROTO) &&
-				x.t === 'v' &&
-				(x.v === Infinity || x.v === -Infinity)
+			(all || key === RENAMED_PROTO) &&
+			x.t === 'v' &&
+			(x.v === Infinity || x.v === -Infinity)
 				? { t: 'v', v: x.v > 0 ? FINITE : -FINITE }
 				: without_proto_infinities(x, all)
 		]);

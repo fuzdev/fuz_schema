@@ -54,8 +54,8 @@ import {
  * `title` attributes, which are attributes and so gone with the tags.
  */
 const render_text = (component: Component<any>, props: Record<string, unknown>): string =>
-	render(component, { props }).body
-		.replace(/<!--[\s\S]*?-->/g, '')
+	render(component, { props })
+		.body.replace(/<!--[\s\S]*?-->/g, '')
 		.replace(/<[^>]+>/g, ' ')
 		.replace(/&amp;/g, '&')
 		.replace(/&lt;/g, '<')

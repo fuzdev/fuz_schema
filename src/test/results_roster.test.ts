@@ -76,8 +76,8 @@ const COMPILED_LABEL = RESULTS_LIB_INFO[COMPILED_LIB].label;
 
 /** What a component renders on the server, as the text a reader sees. */
 const render_text = (component: Component<any>, props: Record<string, unknown>): string =>
-	render(component, { props }).body
-		.replace(/<!--[\s\S]*?-->/g, '')
+	render(component, { props })
+		.body.replace(/<!--[\s\S]*?-->/g, '')
 		.replace(/<[^>]+>/g, ' ')
 		.replace(/&amp;/g, '&')
 		.replace(/&lt;/g, '<')

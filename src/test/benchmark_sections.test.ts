@@ -324,9 +324,11 @@ describe('to_time_groups', () => {
 			to_geomean(
 				complete.map(
 					(row) =>
-						(('none' in row.libs.zod_compiled! ? row.libs.zod : row.libs.zod_compiled) as {
-							ns: number;
-						}).ns
+						(
+							('none' in row.libs.zod_compiled! ? row.libs.zod : row.libs.zod_compiled) as {
+								ns: number;
+							}
+						).ns
 				)
 			)!,
 			1e-9

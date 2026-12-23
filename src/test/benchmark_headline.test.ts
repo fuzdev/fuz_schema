@@ -287,8 +287,8 @@ describe('to_headline_charts', () => {
 		// and a mean no scenario is complete for has no number: two libraries each lack a
 		// number of a row the other has one of
 		const partial = load_fixture();
-		for (const [i, row] of to_measured(partial, 'run').rows
-			.filter((row) => row.input === 'guard')
+		for (const [i, row] of to_measured(partial, 'run')
+			.rows.filter((row) => row.input === 'guard')
 			.entries()) {
 			row.libs[i % 2 ? 'zod_compiled' : 'valibot'] = { none: 'differs', why: null };
 		}

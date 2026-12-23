@@ -291,14 +291,12 @@ export const format_backstop_line = (
 	const stale_named = [
 		stale.length
 			? `stale ${stale.length === 1 ? 'pin' : 'pins'} ${stale.join(', ')}, ` +
-					'at or under the backstop or no scenario: remove from `BACKSTOP_PINS`'
+				'at or under the backstop or no scenario: remove from `BACKSTOP_PINS`'
 			: '',
 		lower.length
 			? `stale ${lower.length === 1 ? 'pin' : 'pins'} ` +
-					lower
-						.map((r) => `${r.name} at ${r.gzip}, under its pin ${pins[r.name]!.gzip}`)
-						.join(', ') +
-					': lower to the size in `BACKSTOP_PINS`'
+				lower.map((r) => `${r.name} at ${r.gzip}, under its pin ${pins[r.name]!.gzip}`).join(', ') +
+				': lower to the size in `BACKSTOP_PINS`'
 			: ''
 	]
 		.filter(Boolean)
