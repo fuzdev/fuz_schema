@@ -720,6 +720,25 @@ describe('format_schema_type', () => {
 		assert.strictEqual(format_schema_type(nested), '{a: ...}');
 	});
 
+	test('a lazy that leads only to a lazy is refused', () => {
+		const A: s.Schema = s.lazy(() => A);
+		const B: s.Schema = s.lazy(() => s.lazy(() => B));
+		// a function that builds a new schema each call comes back to itself too
+		const build = (): s.Schema => s.lazy(build);
+		const message =
+			'cannot read `lazy`: the schema comes back to itself without reading into the value';
+		for (const schema of [A, B, build()]) {
+			assert.throws(() => format_schema_type(schema), message);
+			assert.throws(() => format_schema_type(s.array(schema)), message);
+			assert.throws(() => format_schema_type(s.optional(schema)), message);
+			// inside what a `lazy` returned, it is not followed
+			assert.strictEqual(format_schema_type(s.lazy(() => s.array(schema))), 'Array<...>');
+		}
+		// one lazy met twice, apart, is no such schema
+		const once = s.lazy(() => s.lazy(() => s.string));
+		assert.strictEqual(format_schema_type(s.union([once, once])), 'string | string');
+	});
+
 	test('a lazy that returns a lazy renders what that returns', () => {
 		assert.strictEqual(format_schema_type(s.lazy(() => s.lazy(() => s.number))), 'number');
 		const Tree: s.Schema = s.lazy(() => s.object({ children: s.array(Tree) }));

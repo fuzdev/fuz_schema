@@ -572,6 +572,11 @@ describe('to_json_schema', () => {
 		});
 
 		test('a default that is not JSON is unrepresentable', () => {
+			class Replaced extends Array<number> {
+				toJSON(): string {
+					return 'gone';
+				}
+			}
 			for (const [value, what] of [
 				[1n, 'a bigint'],
 				[new Date(0), 'an object that is not plain'],
@@ -582,6 +587,13 @@ describe('to_json_schema', () => {
 				],
 				[Object.assign([1, 2], { x: 1 }), 'an array with a hole, or a key that is not an item'],
 				[{ a: undefined }, 'an `undefined`'],
+				// a `toJSON`, whose result `JSON.stringify` writes in place of the value
+				[Replaced.of(1, 2), 'an object that is not plain'],
+				[{ a: Replaced.of(1, 2) }, 'an object that is not plain'],
+				[
+					Object.defineProperty({ a: 1 }, 'toJSON', { value: () => 'gone' }),
+					'an object that is not plain'
+				],
 				[NaN, 'a number past the finite ones']
 			] as const) {
 				assert_throws(
@@ -1549,6 +1561,47 @@ describe('to_json_schema', () => {
 				() => to_json_schema(meta(s.string, { other: [1n] }), ANY),
 				'cannot express `string` at #: the metadata "other" holds a bigint'
 			);
+			assert_throws(
+				() =>
+					to_json_schema(
+						meta(s.string, {
+							other: Object.defineProperty([1], 'toJSON', { value: () => 'gone' })
+						})
+					),
+				'cannot express `string` at #: the metadata "other" holds an object that is not plain'
+			);
+			// a `toJSON` that is no function replaces nothing
+			assert.deepEqual(write(meta(s.string, { other: { toJSON: 1 } })), {
+				type: 'string',
+				other: { toJSON: 1 }
+			});
+		});
+
+		test('of a step that is not written is refused all the same', () => {
+			const change = s.transform((v: string) => v);
+			for (const [data, reason] of [
+				[{ examples: [1n] }, 'the metadata "examples" holds a bigint'],
+				[{ pattern: 'x' }, 'the metadata key "pattern" is a keyword of JSON Schema']
+			] as const) {
+				for (const [kind, schema] of [
+					// before a `to_integer`, and after one
+					['to_lower_case', s.pipe(s.string, meta(s.to_lower_case, data), s.to_integer())],
+					['max_value', s.pipe(s.string, s.to_integer(), meta(s.max_value(9), data))],
+					// a `transform`, and before and after one
+					['transform', s.pipe(s.string, meta(change, data))],
+					['min_length', s.pipe(s.string, meta(s.min_length(1), data) as any, change)],
+					['min_length', s.pipe(s.string, change, meta(s.min_length(1), data))],
+					// a pipe that ends before a `transform`
+					['pipe', s.pipe(meta(s.pipe(s.string, s.min_length(1)), data), change)]
+				] as const) {
+					for (const io of ['input', 'output'] as const) {
+						assert_throws(
+							() => to_json_schema(schema, { io, unrepresentable: 'any' }),
+							`cannot express \`${kind}\` at #: ${reason}`
+						);
+					}
+				}
+			}
 		});
 
 		test('examples and a default of a transform are left out on the input side, as zod does', () => {

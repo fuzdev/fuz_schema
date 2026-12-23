@@ -190,7 +190,13 @@ const json_refusal = (value: unknown, open: Set<unknown> = new Set()): string | 
 	if (open.has(value)) return 'a value that holds itself';
 	const proto = Object.getPrototypeOf(value);
 	const array = Array.isArray(value);
-	if (!array && proto !== Object.prototype && proto !== null) return 'an object that is not plain';
+	// `JSON.stringify` writes what a `toJSON` returns in place of the value
+	if (
+		(!array && proto !== Object.prototype && proto !== null) ||
+		typeof (value as { toJSON?: unknown }).toJSON === 'function'
+	) {
+		return 'an object that is not plain';
+	}
 	open.add(value);
 	const keys = Object.keys(value);
 	// a hole reads as `undefined`, and a key that isn't an item is dropped
@@ -680,6 +686,8 @@ export const to_json_schema = (schema: AnySchema, options?: JsonSchemaOptions): 
 			head = head.def[0];
 		}
 		const base = emit(head, path);
+		// metadata that isn't written, as of a step cut below, is checked all the same
+		for (const x of [...steps, ...layers]) if (is_schema(x)) with_meta({}, x, path);
 		const kind = (head as SchemaNode).kind;
 		let type =
 			kind === 'string' || kind === 'uuid' || kind === 'iso_datetime'
@@ -917,11 +925,7 @@ export const to_json_schema = (schema: AnySchema, options?: JsonSchemaOptions): 
 		if (sources.length === 1) node.pattern = sources[0];
 		else if (sources.length) node.allOf = sources.map((pattern) => ({ pattern }));
 		for (const step of steps) if (is_schema(step)) node = with_meta(node, step, path);
-		for (let i = 0; i < layers.length; i++) {
-			// metadata that isn't written is checked all the same
-			const written = with_meta(node, layers[i]!, path);
-			if (i >= of_string) node = written;
-		}
+		for (const layer of layers.slice(of_string)) node = with_meta(node, layer, path);
 		return node;
 	};
 

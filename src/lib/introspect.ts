@@ -14,7 +14,7 @@
  * A schema whose layers come back to one of them, such as `const L = lazy(() => optional(L))`,
  * has no innermost layer, and a function that looks for one throws an `Error` on it.
  * `collect_schema_meta` reads `L`, and `format_schema_type` throws only where it is an
- * object's entry.
+ * object's entry, or on a `lazy` that leads only to `lazy`.
  *
  * `meta` attaches metadata to one schema object, so it is looked for on every
  * layer: `with_default(meta(boolean, {description}), true)` and
@@ -25,6 +25,11 @@
 
 import type { AnySchema, SchemaNode } from './schema.ts';
 import { get_meta, type SchemaMeta } from './meta.ts';
+
+const comes_back_error = (s: SchemaNode): Error =>
+	Error(
+		`cannot read \`${s.kind}\`: the schema comes back to itself without reading into the value`
+	);
 
 /**
  * The layers of `schema`, outermost first, as the module comment defines them.
@@ -40,9 +45,7 @@ const to_layers = (schema: AnySchema): Array<SchemaNode> => {
 	for (;;) {
 		const id = s.kind === 'lazy' ? s.def : s;
 		if (seen.has(id)) {
-			throw Error(
-				`cannot read \`${s.kind}\`: the schema comes back to itself without reading into the value`
-			);
+			throw comes_back_error(s);
 		}
 		seen.add(id);
 		layers.push(s);
@@ -301,15 +304,18 @@ export const get_schema_fields = (schema: AnySchema): Array<SchemaField> => {
  *   has it, and a bigint ends in `n`.
  * - A kind with no text of its own, an action or one defined outside the
  *   library, renders as its kind.
+ *
+ * @throws Error when a `lazy` it follows leads only to `lazy`, or the layers of an object's entry come back to one of them
  */
 export const format_schema_type = (schema: AnySchema): string => to_type(schema as SchemaNode);
 
 /**
  * Renders `s` for `format_schema_type`. `inside` says the walk is inside what a
  * `lazy` returned. A `lazy` there renders as `...`, which is what ends a recursive
- * schema. One that only leads from `lazy` to `lazy` still overflows the stack.
+ * schema. `lazies` holds the functions of the `lazy`s that led straight to `s`, and
+ * one met again throws, as that chain reaches nothing to render.
  */
-const to_type = (s: SchemaNode, inside?: boolean): string => {
+const to_type = (s: SchemaNode, inside?: boolean, lazies?: Set<unknown>): string => {
 	switch (s.kind) {
 		case 'string':
 		case 'number':
@@ -331,9 +337,13 @@ const to_type = (s: SchemaNode, inside?: boolean): string => {
 		case 'pipe':
 			return to_type(s.def[0]!, inside);
 		case 'lazy':
+			if (inside) return '...';
+			if (lazies?.has(s.def)) throw comes_back_error(s);
+			// eslint-disable-next-line no-param-reassign
+			lazies = (lazies ?? new Set()).add(s.def);
 			// a `lazy` it returns is rendered at the same level, as the one it defers to
 			// eslint-disable-next-line no-param-reassign
-			return inside ? '...' : to_type((s = s.def()), s.kind !== 'lazy');
+			return to_type((s = s.def()), s.kind !== 'lazy', lazies);
 		case 'array':
 			return `Array<${to_type(s.def, inside)}>`;
 		case 'record':

@@ -160,6 +160,10 @@ const default_refusal = (value: unknown): string | undefined => {
 		if (depth >= SCHEMA_JSON_MAX_DEPTH) {
 			return `the default nests deeper than ${SCHEMA_JSON_MAX_DEPTH}`;
 		}
+		// `JSON.stringify` writes what a `toJSON` returns in place of the value
+		if (typeof (v as { toJSON?: unknown }).toJSON === 'function') {
+			return 'the default is not a JSON value';
+		}
 		if (Array.isArray(v)) {
 			// a key that isn't an item is dropped by `JSON.stringify`, and a hole reads as `undefined`
 			if (Object.keys(v).length !== v.length) return 'the default is not a JSON value';

@@ -564,6 +564,11 @@ describe('to_schema_json refuses', () => {
 	});
 
 	test('defaults that are not JSON', () => {
+		class Replaced extends Array<number> {
+			toJSON(): string {
+				return 'gone';
+			}
+		}
 		for (const value of [
 			undefined,
 			1n,
@@ -577,13 +582,23 @@ describe('to_schema_json refuses', () => {
 			// a key that is no item, which `JSON.stringify` drops
 			Object.assign([1], { x: 2 }),
 			// as many keys as items, one a hole
-			Object.assign(Array(1), { x: 2 })
+			Object.assign(Array(1), { x: 2 }),
+			// a `toJSON`, whose result `JSON.stringify` writes in place of the value
+			Replaced.of(1, 2),
+			[Replaced.of(1, 2)],
+			Object.defineProperty([1], 'toJSON', { value: () => 'gone' }),
+			Object.defineProperty({ a: 1 }, 'toJSON', { value: () => 'gone' })
 		]) {
 			assert_refuses(
 				() => s.object({ a: s.with_default(s.unknown, value) }),
 				'cannot serialize `with_default` at /schema/def/a/def/value: the default is not a JSON value'
 			);
 		}
+		// a `toJSON` that is no function replaces nothing
+		assert.deepEqual(to_schema_json(s.with_default(s.unknown, { toJSON: 1 })).schema, {
+			kind: 'with_default',
+			def: { schema: { kind: 'unknown' }, value: { toJSON: 1 } }
+		});
 	});
 
 	test('entries named like members of Object.prototype', () => {

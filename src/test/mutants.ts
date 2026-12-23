@@ -2811,8 +2811,8 @@ export const MUTANTS: Array<Mutant> = [
 		file: 'src/lib/introspect.ts',
 		edits: [
 			{
-				find: `to_type((s = s.def()), s.kind !== 'lazy')`,
-				replace: `to_type((s = s.def()), true)`
+				find: `to_type((s = s.def()), s.kind !== 'lazy', lazies)`,
+				replace: `to_type((s = s.def()), true, lazies)`
 			}
 		]
 	},

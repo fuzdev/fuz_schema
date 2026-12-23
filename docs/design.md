@@ -1068,7 +1068,8 @@ which carries metadata over and so holds its read of the registry.
 - **A schema whose layers come back to one of them is refused**, like
   `const L = lazy(() => optional(L))`, which has no innermost layer.
   `collect_schema_meta` reads it, and `format_schema_type` renders it as
-  `... | undefined`, refusing it only as an object's entry.
+  `... | undefined`, refusing it only as an object's entry. It also refuses a
+  `lazy` that leads only to `lazy`, which has nothing to render.
 - **A new kind is a row** in each kind table of `src/test/introspect.test.ts`,
   typed over `SchemaKind`, so the test doesn't typecheck until the kind says
   how it renders, whether `unwrap_schema` walks through it, and whether
