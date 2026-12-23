@@ -230,9 +230,9 @@
 	"modules": {
 		"meta.ts": 53,
 		"standard_schema.ts": 86,
-		"schema_json.ts": 2270,
-		"json_schema.ts": 4839,
-		"introspect.ts": 917,
-		"compile.ts": 6199
+		"schema_json.ts": 2278,
+		"json_schema.ts": 4927,
+		"introspect.ts": 1030,
+		"compile.ts": 6230
 	}
 }

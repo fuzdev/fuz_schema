@@ -1307,10 +1307,12 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 	};
 
 	let main: string;
-	// where compiled code can run the stack out, the root catches any
-	// `RangeError` and the interpreter answers, or throws its own: a schema with
-	// a lazy, a `memo_union`, or a schema of a kind the compiler has no code for
-	const deep = targets.size > 0 || shares_context;
+	// where an input or a chain of schemas can nest compiled calls deep, the root catches any
+	// `RangeError`, or Firefox's `InternalError`, and the interpreter answers, or
+	// throws its own: a schema with a lazy, a `memo_union`, or a schema of a kind
+	// the compiler has no code for, or one of enough schemas that some may be
+	// deeper than `visit` counted
+	const deep = targets.size > 0 || shares_context || all.length > COMPILE_MAX_DEPTH;
 	if (output) {
 		const [code, out] = emit_out(root, 'v', null, deep ? 'break X;' : 'return fallback(v);');
 		main = `${deep ? 'X: {\n' : ''}${code}return { ok: true, value: ${out} };\n${deep ? '}\n' : ''}`;
@@ -1333,7 +1335,7 @@ const to_source = (root: AnySchema, output: boolean, write?: WriteCaptured): Com
 			state.map(([name, initial]) => `${name} = ${initial};\n`).join('') +
 			`try {\n${main}}` +
 			(catches
-				? ` catch (${error}) {\nif (!(${error} instanceof RangeError)) throw ${error};\n}`
+				? ` catch (${error}) {\nif (!(${error} instanceof RangeError || (typeof InternalError === 'function' && ${error} instanceof InternalError))) throw ${error};\n}`
 				: '') +
 			(state.length
 				? ` finally {\n${state.map(([name], i) => `${name} = ${saved[i]};\n`).join('')}}`

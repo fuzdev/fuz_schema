@@ -388,6 +388,64 @@ describe('to_json_schema', () => {
 			);
 		});
 
+		test('a kind defined outside the library leaves the key optional with any, as its run can take a missing key', () => {
+			const own = { kind: 'own', def: undefined, run: (v: unknown) => v } as s.Schema;
+			assert.deepEqual<unknown>(s.parse(s.object({ a: own }), {}), { ok: true, value: {} });
+			for (const entry of [
+				own,
+				s.nullable(own),
+				s.pipe(
+					own,
+					s.check(() => true)
+				)
+			]) {
+				assert.ok(!required(entry, ANY));
+				assert.ok(!required(entry, INPUT_ANY));
+			}
+			// after a step of its kind too
+			assert.ok(!required(s.nullable(s.pipe(s.optional(s.string), own as any)), ANY));
+			// and it can refuse the missing key, which a `union`'s next option is then asked of
+			assert.ok(
+				!required(
+					s.union([
+						s.pipe(
+							own,
+							s.transform(() => 1)
+						),
+						s.optional(s.string)
+					]),
+					ANY
+				)
+			);
+		});
+
+		test('a kind defined outside the library can fill a missing key in', () => {
+			const fills: any = {
+				kind: 'own',
+				def: undefined,
+				run: (v: unknown) => (v === undefined ? 'x' : v)
+			};
+			for (const entry of [
+				s.pipe(fills, s.string as any),
+				s.nullable(s.pipe(s.optional(s.string), fills, s.string as any)),
+				s.union([s.pipe(fills, s.string as any), s.number])
+			]) {
+				const schema = s.object({ a: entry as s.Schema });
+				assert.deepEqual<unknown>(s.parse(schema, {}), { ok: true, value: { a: 'x' } });
+				assert.ok(!required(entry, INPUT_ANY));
+			}
+		});
+
+		test('a recursive schema that holds a kind defined outside the library is read to its end', () => {
+			const own: any = {
+				kind: 'own',
+				def: undefined,
+				run: (v: unknown) => (typeof v === 'string' ? undefined : 'x')
+			};
+			const Refuses: s.AnySchema = s.lazy(() => s.union([s.string, s.pipe(own, Refuses as any)]));
+			assert.ok(required(Refuses, ANY));
+		});
+
 		test('a literals of undefined tried again without the key leaves it out', () => {
 			assert_sides(
 				s.union([s.literals([undefined, 1]), s.with_default(s.number, 1)]),
@@ -774,6 +832,29 @@ describe('to_json_schema', () => {
 			assert.deepEqual(write(head), { ...all, maximum: 9 });
 			assert.deepEqual(write(head, INPUT).examples, ['5']);
 			assert.strictEqual(write(head, INPUT).description, 's');
+			// so is the metadata of a pipe that ends before the `to_integer`, at any depth
+			const inner = meta(s.pipe(s.string, s.to_lower_case), { description: 'p', examples: ['5'] });
+			for (const piped of [
+				s.pipe(inner, s.to_integer()),
+				s.pipe(meta(s.pipe(inner, s.to_lower_case), { title: 'q' }), s.to_integer())
+			]) {
+				assert.deepEqual(write(piped), all);
+				assert.strictEqual(write(piped, INPUT).description, 'p');
+				assert.deepEqual(write(piped, INPUT).examples, ['5']);
+			}
+			// and one that holds the `to_integer` is of the integer
+			assert.deepEqual(
+				write(s.pipe(meta(s.pipe(inner, s.to_integer()), { description: 'n' }), s.max_value(9))),
+				{ ...all, maximum: 9, description: 'n' }
+			);
+			// what isn't JSON is refused though it isn't written
+			assert_throws(
+				() =>
+					to_json_schema(
+						s.pipe(meta(s.pipe(s.string, s.to_lower_case), { examples: [1n] }), s.to_integer())
+					),
+				'cannot express `pipe` at #: the metadata "examples" holds a bigint'
+			);
 			// a step that changes the string says nothing of the integer
 			assert.deepEqual(write(s.pipe(s.string, s.to_lower_case, s.to_integer())), all);
 			assert.deepEqual(

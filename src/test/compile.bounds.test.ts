@@ -1,7 +1,7 @@
-import { describe, test, assert } from 'vitest';
+import { afterEach, describe, test, assert } from 'vitest';
 
 import * as s from '#lib/schema.ts';
-import { compile_guard, compile_parse, to_guard_source } from '#lib/compile.ts';
+import { COMPILE_MAX_DEPTH, compile_guard, compile_parse, to_guard_source } from '#lib/compile.ts';
 import * as scenario_schemas from '../benchmarks/libs/schemas/fuz_schema.ts';
 import { COMPILE_UNBOUNDED_REFUSAL } from './compile_test_helpers.ts';
 
@@ -369,13 +369,69 @@ describe('the depth of an input', () => {
 		}
 	};
 
-	test('compiled code gives the interpreter’s answer where it runs out of stack first, and never throws where the interpreter answers', () => {
-		// the benchmarks' recursive scenario, where compiled code runs out first,
-		// and a small union, where the interpreter does
+	// SpiderMonkey's error for a stack that ran out, which the engine of the tests lacks
+	class InternalError extends Error {}
+	afterEach(() => {
+		Reflect.deleteProperty(globalThis, 'InternalError');
+	});
+
+	/** An object of a `check` that throws `error` once, and of `count` schemas more. */
+	const throwing_once = (error: Error, count = 0): s.AnySchema => {
+		let thrown = false;
+		const entries: Record<string, s.AnySchema> = {
+			c: s.check(() => {
+				if (thrown) return true;
+				thrown = true;
+				throw error;
+			})
+		};
+		for (let i = 0; i < count; i++) entries[`k${i}`] = s.optional(s.string);
+		return s.object(entries);
+	};
+
+	test('an InternalError, which Firefox throws where the stack runs out, is caught as a RangeError is', () => {
+		(globalThis as any).InternalError = InternalError;
+		const of_lazy = (error: Error): s.AnySchema => {
+			const schema = throwing_once(error);
+			return s.lazy(() => schema);
+		};
+		const input = { c: 1 };
+		assert.isTrue(compile_guard(of_lazy(new InternalError('once')))(input));
+		assert.deepEqual(compile_parse(of_lazy(new InternalError('once')))(input), {
+			ok: true,
+			value: input
+		});
+		// one that only has the name is an error like any other
+		const named = Object.assign(new Error('named'), { name: 'InternalError' });
+		assert.throws(() => compile_guard(of_lazy(named))(input), 'named');
+	});
+
+	test('a schema that holds more than COMPILE_MAX_DEPTH schemas has the catch, with no lazy in it', () => {
+		const input = { c: 1 };
+		// the object, its check, a string, and an `optional` for each entry
+		const past = COMPILE_MAX_DEPTH - 2;
+		assert.isTrue(compile_guard(throwing_once(new RangeError('once'), past))(input));
+		assert.deepEqual(compile_parse(throwing_once(new RangeError('once'), past))(input), {
+			ok: true,
+			value: input
+		});
+		assert.throws(
+			() => compile_guard(throwing_once(new RangeError('once'), past - 1))(input),
+			'once'
+		);
+	});
+
+	test('compiled code gives the interpreter’s answer where it runs out of stack first', () => {
+		// a recursive object of many entries, where compiled code runs out first,
+		// the benchmarks' recursive scenario, and a small union
 		const type_json: s.AnySchema = scenario_schemas.schema_type_json();
 		const Tree: s.AnySchema = s.lazy(() => s.union([s.object({ x: s.array(Tree) }), s.number]));
+		const wide: Record<string, s.AnySchema> = {};
+		for (let i = 0; i < 300; i++) wide[`k${i}`] = s.optional(s.number);
+		const Wide: s.AnySchema = s.lazy(() => s.object({ ...wide, next: s.optional(Wide) }));
 		const array_of = (child: unknown): unknown => ({ kind: 'array', element: child });
 		for (const [schema, node, leaf] of [
+			[Wide, (child: unknown) => ({ next: child }), {}],
 			[type_json, array_of, { kind: 'intrinsic', text: 'string' }],
 			[type_json, array_of, { kind: 'bogus', text: 'string' }],
 			[Tree, (child: unknown) => ({ x: [child] }), 1],
@@ -388,8 +444,13 @@ describe('the depth of an input', () => {
 				const input = nest(depth, node, leaf);
 				const expected = attempt(() => s.parse(schema, input));
 				const expected_is = attempt(() => s.is(schema, input));
+				// where the interpreter only just fits, compiled code can throw, so it is held to
+				// the answer where the interpreter has the stack for half as deep again
+				const deeper = nest(depth * 1.5, node, leaf);
+				const spare = attempt(() => s.parse(schema, deeper)) !== 'RangeError';
+				const spare_is = attempt(() => s.is(schema, deeper)) !== 'RangeError';
 				// past where the interpreter throws, compiled code may answer or throw the same
-				if (expected !== 'RangeError') {
+				if (expected !== 'RangeError' && spare) {
 					assert.deepEqual(
 						attempt(() => parse(input)),
 						expected,
@@ -397,7 +458,7 @@ describe('the depth of an input', () => {
 					);
 					answered++;
 				}
-				if (expected_is !== 'RangeError') {
+				if (expected_is !== 'RangeError' && spare_is) {
 					assert.strictEqual(
 						attempt(() => guard(input)),
 						expected_is,

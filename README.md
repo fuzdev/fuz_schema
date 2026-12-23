@@ -905,7 +905,8 @@ where that is refused, like under a content security policy without `unsafe-eval
   but for what a `check` or a kind of your own walks. [`docs/design.md`](docs/design.md#compiling) has the rule.
 - A user's `check`, `transform`, and `with_default_fn` that ran before a failure run again in the `parse` that reports it.
 - What it reads of the input can differ, which a getter or a `Proxy` can observe.
-- Where compiled code runs out of stack the interpreter answers, so it never throws a `RangeError` where the interpreter doesn't.
+- Where compiled code runs out of stack on a deep input it asks the interpreter, which throws if it runs out too.
+  Where the interpreter only just fits in the stack that is left, compiled code can still throw.
 - It also throws where the schema it is given, or what a `lazy`'s function returns, is no schema, saying where, and on a schema nested deeper than `COMPILE_MAX_DEPTH`.
 
 `to_guard_source(schema, name)` is the build-time half: it returns the text of an ES module that exports the guard, for a build to write to a file.
@@ -924,7 +925,7 @@ export const gen: Gen = () => to_guard_source(User, 'is_user');
   for a type predicate, cast it where it's imported, to the input type `is` narrows to, `is_user as (value: unknown) => value is s.InferInput<typeof User>`.
 - It throws on what has no text, saying where: a `check`, a `transform`, a `with_default_fn`, a kind of your own,
   what a compiled guard hands to the interpreter, which [`docs/design.md`](docs/design.md#a-guard-written-as-a-module) lists, and everything `compile_guard` throws on.
-- A written guard has no interpreter behind it: when it runs out of stack it throws the `RangeError`,
+- A written guard has no interpreter behind it: when it runs out of stack it throws the engine's error,
   and for a recursive schema whose object has many entries it can run out at a depth `is` still answers.
 
 [`docs/design.md`](docs/design.md#compiling) has what is compiled, what is left to the interpreter, and how the emitted source is kept safe.

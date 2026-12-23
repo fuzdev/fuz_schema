@@ -161,7 +161,8 @@ const default_refusal = (value: unknown): string | undefined => {
 			return `the default nests deeper than ${SCHEMA_JSON_MAX_DEPTH}`;
 		}
 		if (Array.isArray(v)) {
-			// a hole reads as `undefined`
+			// a key that isn't an item is dropped by `JSON.stringify`, and a hole reads as `undefined`
+			if (Object.keys(v).length !== v.length) return 'the default is not a JSON value';
 			for (let i = 0; i < v.length; i++) stack.push([v[i], depth + 1]);
 			continue;
 		}
@@ -208,7 +209,7 @@ const too_deep_at = (document: unknown): string | undefined => {
  * they are met, so two `lazy` that return the same schema share a name. Each
  * function a `lazy` holds is called once, however many schemas hold it.
  *
- * @throws Error saying where in the document, on a kind the form can't hold, such as a `check`, on a default that holds an `undefined` or a `Date`, and on more than `SCHEMA_JSON_MAX_DEPTH` schemas around one, counted through every `lazy`
+ * @throws Error saying where in the document, on a kind the form can't hold, such as a `check`, on a default that isn't JSON, such as one that holds an `undefined`, and on more than `SCHEMA_JSON_MAX_DEPTH` schemas around one, counted through every `lazy`
  */
 export const to_schema_json = (schema: AnySchema): SchemaJson => {
 	const defs: Record<string, SchemaJsonNode> = {};

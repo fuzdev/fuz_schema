@@ -1065,6 +1065,10 @@ which carries metadata over and so holds its read of the registry.
 - **Nothing is called but a `lazy`'s function.** A `check` or a `transform`
   is read as its kind, and never run, and a `with_default_fn`'s `make` is
   never called.
+- **A schema whose layers come back to one of them is refused**, like
+  `const L = lazy(() => optional(L))`, which has no innermost layer.
+  `collect_schema_meta` reads it, and `format_schema_type` renders it as
+  `... | undefined`, refusing it only as an object's entry.
 - **A new kind is a row** in each kind table of `src/test/introspect.test.ts`,
   typed over `SchemaKind`, so the test doesn't typecheck until the kind says
   how it renders, whether `unwrap_schema` walks through it, and whether
@@ -1113,7 +1117,8 @@ each.
   the order it tries them, those before one that fills the key in tried
   again without the object and the key, so `union([unknown, with_default(..)])`
   leaves it out. `unknown` needs its key. When what a `check` says decides
-  it, in a `pipe` or not, the key is optional, and a `transform` and a
+  it, in a `pipe` or not, or what a kind defined outside the library does with
+  the missing key, the key is optional, and a `transform` and a
   `with_default_fn` are taken to fill it in, as zod takes a `transform`.
 - **Refuse, don't guess.** What JSON Schema can't say throws, naming the kind
   and the place in the document as a JSON Pointer, or with `unrepresentable:
@@ -1156,7 +1161,9 @@ each.
   `with_default_fn` whose `make` returns `undefined` leaves out a key the
   document requires. With `'any'`, so does an entry whose `transform` gives
   `undefined`, given its key or not, since the emitter takes a `transform` to
-  give a value, as zod does.
+  give a value, as zod does. So does an entry the document requires, such as
+  `pipe(string, own)` or `pipe(with_default(string, 'd'), own)`, when a kind
+  defined outside the library gives `undefined` for a value it is handed.
 - **`object_with_rest` drops an own `__proto__` key unread**, where the
   document's `additionalProperties` reads it, so an input whose `__proto__`
   `rest` refuses is taken by the parse and refused by the document.
@@ -1406,13 +1413,16 @@ they are listed in full.
   again when a `memo_union` is not under a union. It costs a memo on each
   call of compiled code.
 - **When compiled code runs out of stack the interpreter answers.** A schema
-  that holds a `lazy`, a `memo_union`, or a schema of a kind the compiler has
-  no code for catches a `RangeError` at its root and calls `is` or `parse`,
-  which throws its own when it runs out too. So `compile_guard` and
-  `compile_parse` never throw where the interpreter answers. The catch takes
-  any `RangeError`, since the stack's can't be told from another, see
+  that holds a `lazy`, a `memo_union`, a schema of a kind the compiler has no
+  code for, or more than `COMPILE_MAX_DEPTH` schemas catches a `RangeError`,
+  or Firefox's `InternalError`, at its root and calls `is` or `parse`, which
+  throws its own when it runs out too. Where the interpreter only just fits in
+  the stack that is left, `compile_guard` and `compile_parse` can still throw,
+  as they call it from a frame of their own. The catch takes any error of
+  those two, since the stack's can't be told from another, see
   [below](#what-may-differ-from-the-interpreter). Any other error is thrown
-  as it is, and a schema that holds none of those has no catch.
+  as it is. A schema that holds none of those has no catch, and its compiled
+  code throws when its frames don't fit in the stack that is left.
 - **Emitted source is built only from safe parts.** A name the emitter
   makes is `_` and a counter, from one allocator, and a captured value is
   `c` and its index, so no two meet. A string of the schema's, a key or a
@@ -1483,7 +1493,7 @@ from the same emitter, with what that captures written out.
   needs the schema's type, which the text can't name: cast the guard where
   you import it, to the input type `is` narrows to.
 - **It has no interpreter behind it.** There is no catch at its root, so a
-  written guard that runs out of stack throws the `RangeError`, and a
+  written guard that runs out of stack throws the engine's error, and a
   `RangeError` a getter throws is thrown. Its frames hold a variable for each
   entry of an object, so when a recursive schema has an object of many
   entries it runs out of stack at a depth where `is` answers. A `memo_union`
@@ -1497,9 +1507,10 @@ from the same emitter, with what that captures written out.
 - **How often a user's function runs.** A compiled parse of an input that
   fails has run the `check`s, `transform`s, and `make`s it reached before the
   failure, and `parse` runs them again, as `is` or `parse` does for a call
-  that ran out of stack. A `RangeError` thrown under a schema that has the
-  catch, by a `check`, a `transform`, a `make`, or a getter, is taken for the
-  stack's: the interpreter is asked, which runs the function again, so one
+  that ran out of stack. A `RangeError`, or in Firefox an `InternalError`,
+  thrown under a schema that has the catch, by a `check`, a `transform`, a
+  `make`, or a getter, is taken for the stack's: the interpreter is asked,
+  which runs the function again, so one
   that throws once and not again gets an answer from compiled code where
   `is` and `parse` throw. A compiled `memo_union` keeps its verdicts from
   its first value, where the library's keeps them only while it probes, so a
@@ -1542,9 +1553,9 @@ from the same emitter, with what that captures written out.
   between is one set to `is` and another to the guard. Nothing writes to a
   schema after it is made, and a `def` written to is not guarded.
 - **The depth at which an input runs the stack out.** Compiled code can
-  answer an input so deep that the interpreter throws a `RangeError`, since its
-  frames are not the interpreter's. `compile_guard` and `compile_parse` never
-  throw one where the interpreter answers; a written guard can, see
+  answer an input so deep that the interpreter runs out of stack, since its
+  frames are not the interpreter's. Where it runs out first, `compile_guard` and
+  `compile_parse` ask the interpreter, and a written guard throws, see
   [A guard written as a module](#a-guard-written-as-a-module).
 
 ## Behavior that differs from Valibot and Zod

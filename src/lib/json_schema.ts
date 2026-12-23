@@ -436,9 +436,12 @@ export const to_json_schema = (schema: AnySchema, options?: JsonSchemaOptions): 
 	 * says it is handed the `1`, which only a `pipe` that starts with an `optional`
 	 * reads.
 	 *
-	 * What a `check` says isn't known, so it gives each outcome that can be. A
-	 * `transform` and a `with_default_fn` are taken to give a value, as zod takes a
-	 * `transform`, though either can give `undefined` and leave the key out.
+	 * What a `check` says isn't known, so it gives `REFUSES` and `LEAVES_OUT`. Nor is
+	 * what a kind defined outside the library does, so it gives all three. A `transform`
+	 * and a `with_default_fn` are taken to give a value, as zod takes a `transform`, and
+	 * a later step of a `pipe` handed a value is taken to give one or refuse it. A
+	 * `transform`, a `with_default_fn`, or such a kind in a later step can give
+	 * `undefined` all the same, and leave the key out.
 	 */
 	const missing = (
 		s: SchemaNode,
@@ -517,8 +520,34 @@ export const to_json_schema = (schema: AnySchema, options?: JsonSchemaOptions): 
 			case 'union':
 				outcomes = union_missing(s.def, keyed, seen);
 				break;
-			default:
+			case 'string':
+			case 'number':
+			case 'boolean':
+			case 'bigint':
+			case 'array':
+			case 'record':
+			case 'keyed_record':
+			case 'object':
+			case 'loose_object':
+			case 'strip_object':
+			case 'object_with_rest':
+			case 'tagged_union':
+			case 'integer':
+			case 'safe_integer':
+			case 'uuid':
+			case 'iso_datetime':
+			case 'min_length':
+			case 'max_length':
+			case 'min_value':
+			case 'max_value':
+			case 'to_lower_case':
+			case 'to_integer':
 				outcomes = REFUSES;
+				break;
+			default:
+				// a kind defined outside the library, as a new one of its own fails to compile here
+				s satisfies never;
+				outcomes = REFUSES | LEAVES_OUT | FILLS;
 		}
 		seen.delete(s);
 		return outcomes;
@@ -642,8 +671,11 @@ export const to_json_schema = (schema: AnySchema, options?: JsonSchemaOptions): 
 		let head: unknown = s.def[0];
 		let steps: Array<unknown> = s.def.slice(1);
 		const layers: Array<SchemaNode> = [];
+		// how many steps follow each layer
+		const after: Array<number> = [];
 		while (is_schema(head) && head.kind === 'pipe') {
 			layers.unshift(head);
+			after.unshift(steps.length);
 			steps = [...head.def.slice(1), ...steps];
 			head = head.def[0];
 		}
@@ -671,6 +703,9 @@ export const to_json_schema = (schema: AnySchema, options?: JsonSchemaOptions): 
 		// which only a `transform` or a `to_lower_case` after a `string` says nothing of
 		const reads =
 			type === 'string' ? steps.findIndex((x) => (x as SchemaNode)?.kind === 'to_integer') : -1;
+		// the layers that end before that `to_integer`, which are of the string too
+		const of_string =
+			reads >= 0 && !input ? after.filter((n) => steps.length - n <= reads).length : 0;
 		if (reads >= 0 && !input) {
 			for (const step of [head, ...steps.slice(0, reads)] as Array<SchemaNode>) {
 				if (!is_schema(step)) error('pipe', path, 'a step is not a schema');
@@ -882,7 +917,11 @@ export const to_json_schema = (schema: AnySchema, options?: JsonSchemaOptions): 
 		if (sources.length === 1) node.pattern = sources[0];
 		else if (sources.length) node.allOf = sources.map((pattern) => ({ pattern }));
 		for (const step of steps) if (is_schema(step)) node = with_meta(node, step, path);
-		for (const layer of layers) node = with_meta(node, layer, path);
+		for (let i = 0; i < layers.length; i++) {
+			// metadata that isn't written is checked all the same
+			const written = with_meta(node, layers[i]!, path);
+			if (i >= of_string) node = written;
+		}
 		return node;
 	};
 

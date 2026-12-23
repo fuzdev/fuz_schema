@@ -33,6 +33,31 @@ describe('unwrap_schema', () => {
 		assert.strictEqual(unwrap_schema(s.lazy(() => s.optional(inner))), inner);
 	});
 
+	test('a schema that comes back to itself through layers alone is refused, and read by every reader so', () => {
+		const L: s.AnySchema = s.lazy(() => s.optional(L));
+		// a function that builds a new schema each call comes back to itself too
+		const build = (): s.AnySchema => s.nullable(s.lazy(build));
+		for (const [schema, kind] of [
+			[L, 'lazy'],
+			[s.with_default(L, 1), 'lazy'],
+			[s.lazy(build), 'lazy'],
+			[s.optional(L), 'lazy']
+		] as const) {
+			const message = `cannot read \`${kind}\`: the schema comes back to itself without reading into the value`;
+			assert.throws(() => unwrap_schema(schema), message);
+			assert.throws(() => resolve_schema_meta(schema, 'description'), message);
+			assert.throws(() => get_schema_entries(schema), message);
+			assert.throws(() => get_schema_fields(s.object({ a: schema })), message);
+			assert.throws(() => format_schema_type(s.object({ a: schema })), message);
+		}
+		// one that comes back through an entry is no such schema
+		const Node: s.AnySchema = s.lazy(() => s.object({ next: s.optional(Node) }));
+		assert.strictEqual(unwrap_schema(s.optional(Node)).kind, 'object');
+		// nor is one whose layers hold a schema twice, apart
+		const once = s.lazy(() => s.string);
+		assert.strictEqual(unwrap_schema(s.pipe(once, s.nullable(once) as any)).kind, 'string');
+	});
+
 	test('message, flavor, and brand are no layer', () => {
 		const M = s.message(s.optional(s.brand(s.flavor(s.string, 'F'), 'B')), 'text');
 		assert.strictEqual(unwrap_schema(M).kind, 'string');
@@ -226,6 +251,18 @@ describe('collect_schema_meta', () => {
 			)
 		});
 		assert.deepEqual(collect_schema_meta(Tree, 'description', { structural: true }), ['v']);
+		assert.strictEqual(calls, 1);
+	});
+
+	test('a lazy whose function builds a new schema each call is called once, and ends', () => {
+		let calls = 0;
+		const build = (): s.AnySchema => {
+			calls++;
+			return mark(s.object({ next: s.optional(s.lazy(build)) }), 'b');
+		};
+		assert.deepEqual(collect_schema_meta(s.lazy(build), 'description', { structural: true }), [
+			'b'
+		]);
 		assert.strictEqual(calls, 1);
 	});
 

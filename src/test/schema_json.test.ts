@@ -573,7 +573,11 @@ describe('to_schema_json refuses', () => {
 			new Date(0),
 			() => 1,
 			[undefined],
-			{ a: undefined }
+			{ a: undefined },
+			// a key that is no item, which `JSON.stringify` drops
+			Object.assign([1], { x: 2 }),
+			// as many keys as items, one a hole
+			Object.assign(Array(1), { x: 2 })
 		]) {
 			assert_refuses(
 				() => s.object({ a: s.with_default(s.unknown, value) }),

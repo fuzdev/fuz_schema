@@ -11,6 +11,11 @@
  * `make` of a `with_default_fn` never is. `message`, `flavor`, and `brand` add no
  * layer, as they keep the `kind` and `def` of what they were given.
  *
+ * A schema whose layers come back to one of them, such as `const L = lazy(() => optional(L))`,
+ * has no innermost layer, and a function that looks for one throws an `Error` on it.
+ * `collect_schema_meta` reads `L`, and `format_schema_type` throws only where it is an
+ * object's entry.
+ *
  * `meta` attaches metadata to one schema object, so it is looked for on every
  * layer: `with_default(meta(boolean, {description}), true)` and
  * `meta(with_default(boolean, true), {description})` read the same.
@@ -22,14 +27,24 @@ import type { AnySchema, SchemaNode } from './schema.ts';
 import { get_meta, type SchemaMeta } from './meta.ts';
 
 /**
- * The layers of `schema`, outermost first, as the module comment defines them. For
- * a schema with no innermost layer, such as `const L = lazy(() => optional(L))`,
- * this never ends, and the process runs out of memory.
+ * The layers of `schema`, outermost first, as the module comment defines them.
+ *
+ * A `lazy` is told by its function, so one whose function builds a new schema each
+ * call is met again too. One that holds a new function at each level never ends,
+ * such as `node()` of `const node = () => lazy(() => optional(node()))`.
  */
 const to_layers = (schema: AnySchema): Array<SchemaNode> => {
 	const layers: Array<SchemaNode> = [];
+	const seen: Set<unknown> = new Set();
 	let s = schema as SchemaNode;
 	for (;;) {
+		const id = s.kind === 'lazy' ? s.def : s;
+		if (seen.has(id)) {
+			throw Error(
+				`cannot read \`${s.kind}\`: the schema comes back to itself without reading into the value`
+			);
+		}
+		seen.add(id);
 		layers.push(s);
 		switch (s.kind) {
 			case 'optional':
@@ -54,6 +69,8 @@ const to_layers = (schema: AnySchema): Array<SchemaNode> => {
  * The innermost layer of `schema`, what the value is under its wrappers:
  * `string` for `optional(nullable(string))`, and `schema` itself when it is
  * no wrapper.
+ *
+ * @throws Error when the layers of `schema` come back to one of them, as those of `const L = lazy(() => optional(L))` do
  */
 export const unwrap_schema = (schema: AnySchema): SchemaNode => to_layers(schema).at(-1)!;
 
@@ -118,6 +135,8 @@ export const collect_schema_meta = <TKey extends keyof SchemaMeta>(
 	// the schemas read for the key, and those only walked, under a layer that cleared it
 	const seen = new Set<SchemaNode>();
 	const walked = new Set<SchemaNode>();
+	// what each `lazy`'s function returned, which is called once, as it can build a new schema each call
+	const targets = new Map<unknown, SchemaNode>();
 	const structural = options?.structural;
 	const visit = (s: SchemaNode, above_cleared?: boolean): void => {
 		if (seen.has(s) || (above_cleared && walked.has(s))) return;
@@ -136,9 +155,12 @@ export const collect_schema_meta = <TKey extends keyof SchemaMeta>(
 			case 'with_default_fn':
 				visit(s.def.schema, cleared);
 				break;
-			case 'lazy':
-				visit(s.def(), cleared);
+			case 'lazy': {
+				let target = targets.get(s.def);
+				if (!target) targets.set(s.def, (target = s.def()));
+				visit(target, cleared);
 				break;
+			}
 			case 'pipe':
 				// its first schema is the layer under it, and its other steps are not
 				for (let i = 0; i < s.def.length; i++) visit(s.def[i]!, !i && cleared);

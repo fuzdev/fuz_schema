@@ -1401,6 +1401,16 @@ export const MUTANTS: Array<Mutant> = [
 		]
 	},
 	{
+		name: 'json_schema_own_kind_never_fills',
+		file: 'src/lib/json_schema.ts',
+		edits: [
+			{
+				find: `outcomes = REFUSES | LEAVES_OUT | FILLS;`,
+				replace: `outcomes = REFUSES | LEAVES_OUT;`
+			}
+		]
+	},
+	{
 		// the options before one that fills a missing key in tried again with the object and the key
 		name: 'json_schema_union_retried_with_key',
 		file: 'src/lib/json_schema.ts',
@@ -3998,7 +4008,7 @@ export const MUTANTS: Array<Mutant> = [
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
-				find: `{\\nif (!(\${error} instanceof RangeError)) throw \${error};\\n}\``,
+				find: `{\\nif (!(\${error} instanceof RangeError || (typeof InternalError === 'function' && \${error} instanceof InternalError))) throw \${error};\\n}\``,
 				replace: `{\\nthrow \${error};\\n}\``
 			}
 		]
@@ -4008,7 +4018,7 @@ export const MUTANTS: Array<Mutant> = [
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
-				find: `{\\nif (!(\${error} instanceof RangeError)) throw \${error};\\n}\``,
+				find: `{\\nif (!(\${error} instanceof RangeError || (typeof InternalError === 'function' && \${error} instanceof InternalError))) throw \${error};\\n}\``,
 				replace: `{\\n}\``
 			}
 		]
@@ -4018,8 +4028,28 @@ export const MUTANTS: Array<Mutant> = [
 		file: 'src/lib/compile.ts',
 		edits: [
 			{
-				find: `const deep = targets.size > 0 || shares_context;`,
-				replace: `const deep = targets.size > 0;`
+				find: `const deep = targets.size > 0 || shares_context || all.length > COMPILE_MAX_DEPTH;`,
+				replace: `const deep = targets.size > 0 || all.length > COMPILE_MAX_DEPTH;`
+			}
+		]
+	},
+	{
+		name: 'compile_no_catch_for_many_schemas',
+		file: 'src/lib/compile.ts',
+		edits: [
+			{
+				find: `const deep = targets.size > 0 || shares_context || all.length > COMPILE_MAX_DEPTH;`,
+				replace: `const deep = targets.size > 0 || shares_context;`
+			}
+		]
+	},
+	{
+		name: 'compile_internal_error_thrown',
+		file: 'src/lib/compile.ts',
+		edits: [
+			{
+				find: ` || (typeof InternalError === 'function' && \${error} instanceof InternalError)`,
+				replace: ``
 			}
 		]
 	},
