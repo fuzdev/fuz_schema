@@ -250,10 +250,10 @@ same name.
   `src/test/schema.invariants.test.ts` fails on a `dependencies`,
   `peerDependencies`, or `optionalDependencies`, and on a built-in newer than
   the README names.
-- **The package declares no `engines`.** The repo's own scripts need a newer
-  Node than the library does, which `devEngines` says, and the tests a newer
-  one still: on Node 24.14 `schema.shape.test.ts` can't read what the engine
-  prints, and fails as though something wrote to a schema. CI runs 26.13.
+- **The package declares no `engines`.** The repo's own scripts and tests need
+  a newer Node than the library does, the one `devEngines` says and CI runs.
+  On an older one, like 24.14, `schema.shape.test.ts` can't read what the
+  engine prints, and fails as though something wrote to a schema.
 
 ### The compiler
 

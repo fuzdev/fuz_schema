@@ -998,7 +998,7 @@ gro check  # typecheck, test, gen check, format check; --lint lints too, as CI d
 gro test
 ```
 
-The repo's own benchmarks need Node 24.14, for its type stripping, as `devEngines` says. Its tests need a newer one, and CI runs them on 26.13.
+The repo's own tests and benchmarks need Node 26.13, as `devEngines` says and CI runs.
 
 The benchmarks and the deeper tests:
 
