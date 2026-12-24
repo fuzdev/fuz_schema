@@ -11,7 +11,8 @@ import type { ShapeChildOutput } from './shape_test_child.ts';
 // load in the library polymorphic. A write to one schema's `run` makes that
 // field mutable for every schema, as they share the map, and the engine then
 // loads it on calls it had folded. Neither changes what a parse returns, and
-// `npm run grade` sees neither, as its two versions share a process.
+// `npm run grade` shows either only in its `apart` regime, as its two versions
+// share a process in the others.
 //
 // The engine is asked in a process of its own, under `--allow-natives-syntax`:
 // `%HaveSameMap` for the map, and for the fields what `%DebugPrint` prints of

@@ -998,7 +998,7 @@ gro check  # typecheck, test, gen check, format check; --lint lints too, as CI d
 gro test
 ```
 
-The repo's own tests and benchmarks need Node 24.14, for its type stripping, as `devEngines` says.
+The repo's own benchmarks need Node 24.14, for its type stripping, as `devEngines` says. Its tests need a newer one, and CI runs them on 26.13.
 
 The benchmarks and the deeper tests:
 
@@ -1031,7 +1031,7 @@ npm run build:wasm      # needs wasm-pack
 - [`docs/declined.md`](docs/declined.md) — trades measured and not taken
 - [`docs/formats.md`](docs/formats.md) — the grammars of `uuid`, `iso_datetime`, and `to_integer`
 - [`docs/rust.md`](docs/rust.md) — the Rust side
-- `CLAUDE.md` — layout, commands, and invariants (also the context file for AI agents)
+- `CLAUDE.md` — the gate, what to read when, and invariants (also the context file for AI agents)
 - [fuz-stack skill](https://docs.fuz.dev/skills/fuz-stack) — coding conventions shared across the Fuz stack
 
 ## Credits

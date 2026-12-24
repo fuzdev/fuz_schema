@@ -505,10 +505,11 @@ all a missing key costs an object that has no schema asking.
 - **An option is run a second time only there**: one that takes the object
   and the key runs twice in one parse, and a `transform` in it that the
   first run reached with it, once more for each enclosing union that tries
-  it again, which only a `transform` or a `check` with a side effect can
-  tell. One that doesn't take the object, and the option that matched, are
-  run once, so a `with_default_fn` that matched has had its `make` called
-  once, and what it made is dropped when an option before it matches.
+  it again, which only a `transform`, a `check`, or a `with_default_fn`'s
+  `make` with a side effect can tell. One that doesn't take the object, and
+  the option that matched, are run once, so a `with_default_fn` that matched
+  has had its `make` called once, and what it made is dropped when an option
+  before it matches.
 - **Anywhere else `unknown` is told nothing of a key**, and accepts
   `undefined`: at the top level, as an array's item, as a record's value, and
   as a step of a `pipe` after the first.

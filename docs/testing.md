@@ -228,6 +228,13 @@ npm run differential -- --json-schema --seed 1 --count 100000
 generated JSON groups and a tenth as many of the `to_integer` family.
 `--focus` and `--limit` apply too.
 
+The modules of the matrix and of each differential import only those before
+them: `conformance_adapters.ts`, `conformance_cases.ts`,
+`conformance_test_helpers.ts`; then `differential_generate.ts`,
+`differential_rules.ts`, `differential_recognizers.ts`,
+`differential_classify.ts`, `differential_sides.ts`; and
+`json_schema_check.ts`, `json_schema_differential.ts`.
+
 ## The compiler
 
 `compile.ts` is held to the interpreter, which is its oracle:
