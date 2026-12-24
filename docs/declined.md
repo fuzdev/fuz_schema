@@ -54,7 +54,8 @@ the parse runs.
   many issues at the bottom takes time in the cube of its size: a spine 800
   objects deep with 8000 failing items, 27 KB of JSON, took 26 s, against
   0.2 s with a push. `unshift` moves the keys in place and is cubic too, at
-  3 to 4 s there.
+  3 to 4 s there. Since [the cap](#the-issue-cap) on issues it is the
+  square of the depth: 200 ms on that input, against 1.3 ms with a push.
 - **Why**: denial of service on data-shaped input.
 - **Reopens**: nothing that keeps the copy per level.
 - **Measured**: before v0.5.0.
