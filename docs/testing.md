@@ -9,7 +9,9 @@ each module, these hold the library to more than its own examples:
   `src/test/conformance_tables.ts` and in
   [design.md](design.md#behavior-that-differs-from-valibot-and-zod).
   `src/test/json_schema.conformance.test.ts` does the same for
-  `to_json_schema` against Zod's `toJSONSchema`.
+  `to_json_schema` against Zod's `toJSONSchema`. Upgrading Zod or Valibot can
+  fail a row of either too: a message that says to conform may then be their
+  change, and not a bug of this library.
 - **The differential**, [below](#the-differential): the same rule over
   generated schemas and inputs.
 - **The JSON fixtures**, shared with the Rust crate, see

@@ -182,6 +182,14 @@ Easy to break from a change elsewhere, some without a test noticing:
   They don't force `transforms` in `json_schema.ts`, which needs a case for a
   kind that changes its value or holds a schema. `compile.ts` runs a kind it
   has no case for in place.
+- **A new kind is also added by hand where no type asks for it**: in
+  `src/test/`, `COMPILE_HAND_SCHEMAS` in `compile_test_helpers.ts`, the kinds
+  `compile.emit.test.ts` lists as written, the tables of
+  `compile.refusal.test.ts`, `DIFFERENTIAL_KINDS` in
+  `differential_generate.ts`, `CONFORMANCE_CASES` in `conformance_cases.ts`,
+  the cases of `schema.fresh_input.test.ts`, `mutants.ts`, and `AROUND` in
+  `shape_test_helpers.ts` for one that holds a schema; and the sets of kinds
+  in `schema_json.ts` for one the crate carries.
 - **Every factory carries `// @__NO_SIDE_EFFECTS__`**, so an unused schema
   definition is dropped by the bundler. `src/test/schema.invariants.test.ts`
   fails on a factory of `schema.ts` or `meta.ts` without it.

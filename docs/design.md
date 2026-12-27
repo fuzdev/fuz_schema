@@ -591,11 +591,12 @@ What a `union` costs on recursive input, and the ways to bound it.
   level: `lazy(() => union([object({args: array(Node), op: literal('a')}),
   ...]))`. With two such options the time doubles with each level, and on
   untrusted input of that shape one of the ways out below is needed. Valibot
-  does the same, and so does `zod/mini` unless it is configured with Zod's
-  memoizer. `zod` is linear on it, through a memo its object and array
-  schemas keep in a recursive schema, as the Rust crate is through the
-  verdicts such a union keeps, see [rust.md](rust.md#two-evaluators). There
-  are ways out:
+  does the same, and so does `zod/mini` unless Zod's memoizer is configured
+  when its schema is made, by the consumer or by `zod`, which configures it for
+  the process as it makes a container such as an object or an array. `zod` is
+  linear on it, through a memo its object and array schemas keep in a recursive
+  schema, as the Rust crate is through the verdicts such a union keeps, see
+  [rust.md](rust.md#two-evaluators). There are ways out:
   - `tagged_union`, when the options have a `literal` discriminator, finds the
     option in constant time, so the children are walked once.
   - Otherwise each option puts the entries that rule it out cheaply first,

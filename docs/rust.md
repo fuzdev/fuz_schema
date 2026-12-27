@@ -328,11 +328,15 @@ regular expression. For a UUID or a date and time in UTC, write `uuid` or
 
 `to_lower_case` follows a `string` too, and is the one action the crate
 carries that changes the value: the evaluators give the actions after it the
-string lowercase, by `str::to_lowercase`, whose mappings are those of
-JavaScript's `toLowerCase`
-when the two read one version of Unicode's tables, as the pinned toolchain
-and Node do: `contract.json` holds Node's, and a test fails if
-`char::UNICODE_VERSION` is another. It never fails, and has no issue kind.
+string lowercase, as JS's `toLowerCase` gives it by the version of
+Unicode Node has. That is the crate's `UNICODE_VERSION`: `contract.json` holds
+Node's, and a test fails if the two differ. The mappings are
+`str::to_lowercase`'s, whose Unicode is the pinned toolchain's and can be
+newer, so a table in `js.rs` names the characters `UNICODE_VERSION` lacks that
+the toolchain lowercases, or counts as cased or case-ignorable. Each is left as
+it is, and the text on either side of it lowercased apart. The table is empty
+exactly when the two versions are one, which a test holds. The step never fails,
+and has no issue kind.
 
 `to_integer` is not carried yet; its grammar is Rust's own
 ([formats.md](formats.md#integers)), so carrying it will be exact.
