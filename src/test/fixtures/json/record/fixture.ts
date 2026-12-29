@@ -27,7 +27,7 @@ export const fixture: JsonFixture = {
 		duplicate_outer_last_bad: '{"a":{},"b":{},"a":1}',
 		duplicate_both_good: '{"a":{"x":1,"x":2}}',
 		// a key is read, and one with half a surrogate pair is refused, where
-		// JavaScript keeps it
+		// JS keeps it
 		lone_surrogate_key: { text: String.raw`{"a":{"\ud800":1}}`, diverges: 'lone_surrogate' },
 		lone_surrogate_outer_key: { text: String.raw`{"\udc00":{}}`, diverges: 'lone_surrogate' },
 		wrong_then_lone_surrogate_key: {

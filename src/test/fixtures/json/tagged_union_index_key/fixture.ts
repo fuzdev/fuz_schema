@@ -1,7 +1,7 @@
 import * as s from '#lib/schema.ts';
 import type { JsonFixture } from '../json_test_helpers.ts';
 
-// a discriminator that is an array index, which JavaScript lists first
+// a discriminator that is an array index, which JS lists first
 // wherever it is written
 export const fixture: JsonFixture = {
 	schema: s.tagged_union('0', [s.object({ 0: s.literal('a'), b: s.number })]),

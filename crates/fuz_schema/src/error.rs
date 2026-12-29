@@ -111,7 +111,7 @@ impl Error for JsonError {}
 /// A schema this crate refuses, with where in the schema the reason is.
 ///
 /// Nothing is guessed at: a schema whose meaning the TypeScript library gets
-/// from JavaScript itself, such as a function, a `RegExp`, a coercion, or a
+/// from JS itself, such as a function, a `RegExp`, a coercion, or a
 /// read through the prototype, is refused when it is built or loaded.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SchemaBuildError {
@@ -269,7 +269,7 @@ impl fmt::Display for SchemaBuildErrorKind {
             Self::RepeatedKey { key } => write!(f, "the key {key:?} is written twice"),
             Self::UnknownKind { kind } => write!(f, "unknown kind {kind:?}"),
             Self::UnsupportedKind { kind } => {
-                write!(f, "`{kind}` holds a JavaScript value and is not portable")
+                write!(f, "`{kind}` holds a JS value and is not portable")
             }
             Self::UnsupportedLiteral => {
                 f.write_str("a literal must be a string, a finite number, a boolean, or null")

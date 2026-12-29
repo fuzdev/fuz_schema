@@ -368,10 +368,10 @@ describe('to_schema_json refuses', () => {
 	const assert_refuses = (schema: () => s.AnySchema, message: string): void =>
 		assert_throws_exactly(() => to_schema_json(schema()), message);
 
-	test('kinds that hold a JavaScript value', () => {
+	test('kinds that hold a JS value', () => {
 		assert_refuses(
 			() => s.pipe(s.string, s.regex(/a/)),
-			'cannot serialize `regex` at /schema/def/1: it holds a JavaScript value and is not portable'
+			'cannot serialize `regex` at /schema/def/1: it holds a JS value and is not portable'
 		);
 		assert_refuses(
 			() =>
@@ -381,7 +381,7 @@ describe('to_schema_json refuses', () => {
 						s.check((n: number) => n > 0)
 					)
 				}),
-			'cannot serialize `check` at /schema/def/a/def/1: it holds a JavaScript value and is not portable'
+			'cannot serialize `check` at /schema/def/a/def/1: it holds a JS value and is not portable'
 		);
 		// a `check_at` is a `check`
 		assert_refuses(
@@ -390,7 +390,7 @@ describe('to_schema_json refuses', () => {
 					s.array(s.number),
 					s.check_at(0, (v: Array<number>) => v.length > 0)
 				),
-			'cannot serialize `check` at /schema/def/1: it holds a JavaScript value and is not portable'
+			'cannot serialize `check` at /schema/def/1: it holds a JS value and is not portable'
 		);
 		assert_refuses(
 			() =>
@@ -400,21 +400,21 @@ describe('to_schema_json refuses', () => {
 						s.transform((v: string) => v.length)
 					)
 				),
-			'cannot serialize `transform` at /schema/def/def/1: it holds a JavaScript value and is not portable'
+			'cannot serialize `transform` at /schema/def/def/1: it holds a JS value and is not portable'
 		);
 		assert_refuses(
 			() => s.regex(/a/),
-			'cannot serialize `regex` at /schema: it holds a JavaScript value and is not portable'
+			'cannot serialize `regex` at /schema: it holds a JS value and is not portable'
 		);
 		// not among the kinds the crate refuses by name: it refuses it as one it doesn't know
 		let made = 0;
 		assert_refuses(
 			() => s.object({ a: s.nullable(s.with_default_fn(s.array(s.string), () => (made++, []))) }),
-			'cannot serialize `with_default_fn` at /schema/def/a/def/schema: it holds a JavaScript value and is not portable'
+			'cannot serialize `with_default_fn` at /schema/def/a/def/schema: it holds a JS value and is not portable'
 		);
 		assert_refuses(
 			() => s.with_default_fn(s.number, () => 1),
-			'cannot serialize `with_default_fn` at /schema: it holds a JavaScript value and is not portable'
+			'cannot serialize `with_default_fn` at /schema: it holds a JS value and is not portable'
 		);
 		assert.strictEqual(made, 0, '`make` is never called');
 	});
@@ -837,7 +837,7 @@ describe('to_schema_json refuses', () => {
 describe('to_schema_json of every kind', () => {
 	const refused = (kind: string, path: string, reason: string): string =>
 		`cannot serialize \`${kind}\` at ${path}: ${reason}`;
-	const NOT_PORTABLE = 'it holds a JavaScript value and is not portable';
+	const NOT_PORTABLE = 'it holds a JS value and is not portable';
 
 	// every kind, which the types hold the table to: a new kind is a row here,
 	// with a schema that has it, as the root or the last step of a pipe, and

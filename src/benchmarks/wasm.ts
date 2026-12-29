@@ -242,7 +242,7 @@ const check_fixtures = async (): Promise<{ groups: number; cases: number }> => {
 
 /**
  * The one divergence that is the wasm boundary's and not the crate's: a
- * JavaScript string can hold half a surrogate pair, UTF-8 cannot, and an
+ * JS string can hold half a surrogate pair, UTF-8 cannot, and an
  * encoder writes U+FFFD for it. No fixture can hold such a text, so it is
  * asserted here.
  */

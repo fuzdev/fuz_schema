@@ -307,7 +307,7 @@ export const to_schema_json = (schema: AnySchema): SchemaJson => {
 		}
 		const inner = depth + 1;
 		if (SCHEMA_JSON_UNSUPPORTED_KINDS.includes(kind)) {
-			return refuse(kind, path, 'it holds a JavaScript value and is not portable');
+			return refuse(kind, path, 'it holds a JS value and is not portable');
 		}
 		if (BARE_KINDS.has(kind)) return { kind };
 		switch (kind) {
@@ -333,7 +333,7 @@ export const to_schema_json = (schema: AnySchema): SchemaJson => {
 			}
 			// not among the kinds the crate names, which it refuses as one it doesn't know
 			case 'with_default_fn':
-				return refuse(kind, path, 'it holds a JavaScript value and is not portable');
+				return refuse(kind, path, 'it holds a JS value and is not portable');
 			case 'object_with_rest':
 			case 'keyed_record':
 			case 'to_integer':

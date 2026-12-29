@@ -313,7 +313,7 @@ describe('a written guard gives what is gives', () => {
 });
 
 describe('what a written module is', () => {
-	test('JavaScript that a TypeScript file can hold: one export, and no library where no format is used', () => {
+	test('JS that a TypeScript file can hold: one export, and no library where no format is used', () => {
 		const text = to_guard_source(s.object({ name: s.string, tags: s.array(s.string) }), 'is_user');
 		assert.isTrue(text.startsWith('// @ts-nocheck\n/* eslint-disable */\n'));
 		assert.isTrue(text.endsWith(' as is_user };\n'));

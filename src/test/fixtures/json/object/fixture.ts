@@ -2,7 +2,7 @@ import * as s from '#lib/schema.ts';
 import type { JsonFixture } from '../json_test_helpers.ts';
 
 export const fixture: JsonFixture = {
-	// given out of JavaScript's key order, which puts `2` and `10` first
+	// given out of JS's key order, which puts `2` and `10` first
 	schema: s.object({
 		b: s.string,
 		a: s.number,

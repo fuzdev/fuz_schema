@@ -36,7 +36,7 @@ export const fixture: JsonFixture = {
 		no_match_first: '[false,"x",1]',
 		not_array: '"x"',
 		// an object or array is read whole before any option is tried, so a key
-		// written twice has its last value here as it does in JavaScript
+		// written twice has its last value here as it does in JS
 		duplicate_last_good: '[{"a":true,"a":"x"}]',
 		duplicate_last_bad: '[{"a":"x","a":true}]',
 		duplicate_changes_option: '[{"a":"x","c":true,"a":1}]'

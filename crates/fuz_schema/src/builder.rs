@@ -84,7 +84,7 @@ impl SchemaBuilder {
         self.push(SchemaNode::Unknown)
     }
 
-    /// Matches `value` by JavaScript's `===`.
+    /// Matches `value` by JS's `===`.
     pub fn literal(&mut self, value: impl Into<SchemaLiteral>) -> NodeId {
         self.push(SchemaNode::Literal(value.into()))
     }

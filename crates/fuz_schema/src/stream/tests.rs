@@ -93,7 +93,7 @@ fn every_occurrence_of_a_key_must_match() {
     check_stream(
         &person,
         &[r#"{"name":"a","name":"b"}"#],
-        // the tree evaluator, like JavaScript, sees only the last
+        // the tree evaluator, like JS, sees only the last
         &[
             r#"{"name":1,"name":"b"}"#,
             r#"{"name":"a","age":"x","age":1}"#,

@@ -1,4 +1,4 @@
-//! The crate's JSON tree: a parsed text as JavaScript would hold it.
+//! The crate's JSON tree: a parsed text as JS would hold it.
 //!
 //! An object keeps its keys in the order `JSON.parse` gives them: a key written
 //! twice has its last value at its first position, and keys that are array
@@ -55,7 +55,7 @@ pub enum Json {
     Object(JsonObject),
 }
 
-/// A JSON object, with its keys in JavaScript's order.
+/// A JSON object, with its keys in JS's order.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct JsonObject {
     entries: Box<[(Box<str>, Json)]>,
@@ -151,14 +151,14 @@ impl JsonObject {
         Some(&self.entries[position].1)
     }
 
-    /// The keys and values, in JavaScript's order.
+    /// The keys and values, in JS's order.
     pub fn iter(&self) -> impl ExactSizeIterator<Item = (&str, &Json)> {
         self.entries.iter().map(|(key, value)| (&**key, value))
     }
 }
 
 impl<K: Into<Box<str>>> FromIterator<(K, Json)> for JsonObject {
-    /// An object of the keys and values, held as JavaScript holds one they
+    /// An object of the keys and values, held as JS holds one they
     /// were assigned to in that order: a key given twice has its last value at
     /// its first position, and array indices come first.
     fn from_iter<I: IntoIterator<Item = (K, Json)>>(entries: I) -> Self {
@@ -310,7 +310,7 @@ pub fn read_object<'de, A: MapAccess<'de>>(
 }
 
 /// The double a non-negative integer token reads as. Rounding to the nearest
-/// double is what JavaScript does with the same digits.
+/// double is what JS does with the same digits.
 #[expect(
     clippy::cast_precision_loss,
     reason = "rounding to the nearest double is the semantics wanted"
@@ -372,7 +372,7 @@ mod tests {
     }
 
     #[test]
-    fn an_object_is_built_as_javascript_assigns_one() {
+    fn an_object_is_built_as_js_assigns_one() {
         let object = JsonObject::from([
             ("b", Json::Number(1.0)),
             ("1", Json::Null),
@@ -400,7 +400,7 @@ mod tests {
     }
 
     #[test]
-    fn numbers_read_as_javascript_reads_them() {
+    fn numbers_read_as_js_reads_them() {
         assert!(number("-0").is_sign_negative());
         assert_eq!(number("-0").to_bits(), (-0.0f64).to_bits());
         assert_eq!(number("1.0").to_bits(), 1.0f64.to_bits());
@@ -458,7 +458,7 @@ mod tests {
     }
 
     #[test]
-    fn keys_are_in_javascript_order() {
+    fn keys_are_in_js_order() {
         assert_eq!(
             keys(
                 r#"{"b":1,"10":1,"2":1,"a":1,"01":1,"4294967294":1,"4294967295":1,"-0":1,"0":1,"":1}"#
@@ -586,7 +586,7 @@ mod tests {
     }
 
     #[test]
-    fn the_texts_only_javascript_reads() {
+    fn the_texts_only_js_reads() {
         for text in ["1e400", "-1e400", "1e99999", "[1e400]"] {
             assert_eq!(
                 Json::parse(text).unwrap_err().kind(),

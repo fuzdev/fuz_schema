@@ -29,7 +29,7 @@ export const fixture: JsonFixture = {
 		joined: '"👨‍👩‍👧"',
 		flag: '"🇯🇵"',
 		line_separators: '"  "',
-		// half a pair counts as one unit to JavaScript
+		// half a pair counts as one unit to JS
 		lone_lead: { text: String.raw`"a\ud800"`, diverges: 'lone_surrogate' },
 		lone_trail: { text: String.raw`"\udc00a"`, diverges: 'lone_surrogate' },
 		lone_lead_then_escape: { text: String.raw`"\ud800A"`, diverges: 'lone_surrogate' },

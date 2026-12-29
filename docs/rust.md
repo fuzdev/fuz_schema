@@ -3,7 +3,7 @@
 `crates/fuz_schema` holds the library's schema model in Rust and answers two
 questions about it: does this JSON text match, and if not, what are its issues?
 The TypeScript library is the reference for both answers. It validates what
-`JSON.parse` returns, so the semantics are JavaScript's.
+`JSON.parse` returns, so the semantics are JS's.
 
 Output is not built. `crates/fuz_schema_wasm` is the crate compiled to wasm,
 [below](#the-wasm-build), and answers only the first question.
@@ -22,7 +22,7 @@ once it has failed, which takes no part in whether two schemas are equal.
 - **`lazy` is a node**, holding the id it defers to. It is where a schema
   comes back to itself, so the arena has no cycle of ownership, and a `Schema`
   is `Send + Sync`.
-- **Entries are in JavaScript's key order**: array indices first, ascending,
+- **Entries are in JS's key order**: array indices first, ascending,
   then the order given. That is the order the TypeScript library runs them in.
 - **An `unknown` needs the key of the entry that reaches it**, as in the
   library: as the entry itself, and under a `nullable`, a `lazy`, or a
@@ -157,7 +157,7 @@ reads differently what the crate needs:
   - one at a node that accepts every value that is present: an `unknown`, a
     wrapper or a `lazy` around such a node, and a `union` with such an option
   - one at a key a `loose_object` or `strip_object` has no entry for
-- **`js.rs` holds the JavaScript semantics** both share: a string's length in
+- **`js.rs` holds the JS semantics** both share: a string's length in
   UTF-16 code units, its lowercase, the integer tests on the value and not
   the token, `===` on doubles, and key order.
 - **`matches_json_bytes` validates UTF-8 first**, in full, then reads the text.
@@ -245,7 +245,7 @@ the same order. A `SchemaIssue` owns what it holds:
 - **A `tagged_union` reports at its discriminator** when no option has the value
   there, expecting the options' values, and otherwise leaves the report to
   the option selected.
-- **A number in `expected` is written as JavaScript's `String` writes it**,
+- **A number in `expected` is written as JS's `String` writes it**,
   and a string as `JSON.stringify` quotes it. Both are in `js.rs`.
 - **There is no `message`.** The interchange form holds none, so a schema
   loaded from it reports as one without any.
@@ -269,8 +269,8 @@ fixture case declares, and the Rust tests assert the declared behavior.
 |---|---|---|---|
 | `duplicate_keys` | a key is written twice, and the last value makes it match | `false`: every occurrence is checked | as the library |
 | `malformed_tail` | stops matching, then stops being JSON | `false`: nothing after a failure is read | an error, as the library throws |
-| `number_overflow` | a number past a double, which JavaScript reads as an infinity | an error | an error |
-| `lone_surrogate` | a `\u` escape of half a surrogate pair, which JavaScript keeps | an error | an error |
+| `number_overflow` | a number past a double, which JS reads as an infinity | an error | an error |
+| `lone_surrogate` | a `\u` escape of half a surrogate pair, which JS keeps | an error | an error |
 | `depth_limit` | nested deeper than the parser goes | an error | an error |
 | `number_overflow_unread`, `lone_surrogate_unread`, `depth_limit_unread` | the same three, in a value that is skipped or follows the first failure | as the library | an error |
 
@@ -292,7 +292,7 @@ once and makes no schema under it.
 
 ## What is refused
 
-A schema whose meaning comes from JavaScript itself is refused when it is built
+A schema whose meaning comes from JS itself is refused when it is built
 or loaded, with a `SchemaBuildError` holding the reason and a JSON Pointer to
 it in the interchange form. Nothing is guessed at.
 
@@ -457,7 +457,7 @@ along: CI fails a release build over the ceiling in
   bytes**, and leaves the buffer as it was. The buffer never shrinks, and is
   freed with the handle.
 - **A handle is released with `free()`.**
-- **A lone surrogate in a string becomes U+FFFD.** A JavaScript string can
+- **A lone surrogate in a string becomes U+FFFD.** A JS string can
   hold half a surrogate pair and UTF-8 can't, so `encodeInto` writes U+FFFD
   for it. `matches_json` then reads the text as though U+FFFD were written, and
   can accept what the library rejects. This is the one place a verdict of the
@@ -470,7 +470,7 @@ along: CI fails a release build over the ceiling in
 - **There is no `unsafe`**, and no dependency beyond the Rust side but
   wasm-bindgen. The crate compiles natively, so `cargo test`, `cargo clippy`,
   and `cargo fmt` over the workspace cover it.
-- **Its behavior is asserted from JavaScript**, by the pre-checks of
+- **Its behavior is asserted from JS**, by the pre-checks of
   `npm run benchmark:wasm`: every fixture through every entry point against
   the streaming column of the table above, the lone surrogate, and an
   `input_ptr` the memory can't hold. The crate has no Rust tests.

@@ -82,7 +82,7 @@ export const JSON_REFUSALS: ReadonlyArray<JsonRefusal> = [
 		schema: s.pipe(s.string, s.regex(/a/)),
 		document: doc(`{"kind":"pipe","def":[${STRING},{"kind":"regex","def":{}}]}`),
 		refused: 'unsupported_kind',
-		message: '`regex` at /schema/def/1: it holds a JavaScript value and is not portable'
+		message: '`regex` at /schema/def/1: it holds a JS value and is not portable'
 	},
 	{
 		name: 'check',
@@ -92,7 +92,7 @@ export const JSON_REFUSALS: ReadonlyArray<JsonRefusal> = [
 		),
 		document: doc(`{"kind":"pipe","def":[${STRING},{"kind":"check"}]}`),
 		refused: 'unsupported_kind',
-		message: '`check` at /schema/def/1: it holds a JavaScript value and is not portable'
+		message: '`check` at /schema/def/1: it holds a JS value and is not portable'
 	},
 	{
 		name: 'transform',
@@ -102,14 +102,14 @@ export const JSON_REFUSALS: ReadonlyArray<JsonRefusal> = [
 		),
 		document: doc(`{"kind":"pipe","def":[${STRING},{"kind":"transform"}]}`),
 		refused: 'unsupported_kind',
-		message: '`transform` at /schema/def/1: it holds a JavaScript value and is not portable'
+		message: '`transform` at /schema/def/1: it holds a JS value and is not portable'
 	},
 	{
 		name: 'with_default_fn',
 		schema: s.with_default_fn(s.string, () => 'a'),
 		document: doc(`{"kind":"with_default_fn","def":{"schema":${STRING}}}`),
 		refused: 'unknown_kind',
-		message: '`with_default_fn` at /schema: it holds a JavaScript value and is not portable'
+		message: '`with_default_fn` at /schema: it holds a JS value and is not portable'
 	},
 	{
 		name: 'object_with_rest',

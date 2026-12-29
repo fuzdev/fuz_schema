@@ -34,7 +34,7 @@ use crate::error::{JsonError, SchemaBuildError, SchemaBuildErrorKind};
 use crate::json::{Json, JsonObject, JsonSeed};
 use crate::schema::{NodeId, Schema, SchemaKind, SchemaLiteral};
 
-/// The kinds of the TypeScript library that hold a JavaScript value.
+/// The kinds of the TypeScript library that hold a JS value.
 const UNSUPPORTED_KINDS: [&str; 3] = ["regex", "check", "transform"];
 
 /// Loads the schema of the interchange document that `text` is.

@@ -1,5 +1,5 @@
 //! The tree evaluator: the TypeScript library's `run` functions, over a value
-//! held as JavaScript would hold it.
+//! held as JS would hold it.
 //!
 //! This is the reference. Given the tree `Json::parse` builds, it reaches the
 //! verdict the TypeScript library reaches on what `JSON.parse` returns. The
@@ -393,7 +393,7 @@ fn format_literals<'a>(literals: impl IntoIterator<Item = &'a SchemaLiteral>) ->
         .join(" | ")
 }
 
-/// A value as JavaScript's `String` writes it, a string quoted as
+/// A value as JS's `String` writes it, a string quoted as
 /// `JSON.stringify` quotes it.
 fn format_literal(literal: &SchemaLiteral) -> String {
     match literal {

@@ -1294,7 +1294,7 @@ Where zod writes something else, this library:
 ## Compiling
 
 `src/lib/compile.ts` compiles a schema to a function: `compile_guard` to what
-`is` answers, `compile_parse` to what `parse` returns. It emits JavaScript
+`is` answers, `compile_parse` to what `parse` returns. It emits JS
 source and makes a function of it with `new Function`, so it is a module of
 its own, by [rule 8](grading.md#rules). The interpreter is the oracle, and a
 difference from it is a bug, but for what is declared
@@ -1491,7 +1491,7 @@ from the same emitter, with what that captures written out.
   settles. The function is named `_`, no name the emitter makes, and is
   exported under the one given, so a name the module uses, or a reserved word, shadows
   nothing, and `default` makes it the default export.
-- **The text is JavaScript**, and starts with `// @ts-nocheck` and an
+- **The text is JS**, and starts with `// @ts-nocheck` and an
   `eslint-disable` comment, so a build can write it to a TypeScript file as
   it is. The guard takes any value and returns a boolean. A type predicate
   needs the schema's type, which the text can't name: cast the guard where

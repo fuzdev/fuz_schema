@@ -15,7 +15,7 @@
 //! The verdict can be stricter than the tree evaluator's, and is never
 //! looser:
 //!
-//! - Every occurrence of a repeated key is checked, where JavaScript keeps
+//! - Every occurrence of a repeated key is checked, where JS keeps
 //!   the last.
 //! - What follows the first failure is not read, so a text that fails and is
 //!   then malformed is `false` and not an error.

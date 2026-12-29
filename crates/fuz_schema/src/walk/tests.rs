@@ -1068,7 +1068,7 @@ fn a_union_names_its_options_as_received_names_values() {
 }
 
 #[test]
-fn literals_are_written_as_javascript_writes_them() {
+fn literals_are_written_as_js_writes_them() {
     assert_eq!(expects(&build(|b| b.literal("a")), "1"), [r#""a""#]);
     assert_eq!(
         expects(&build(|b| b.literal("a\"b\nc")), "1"),
@@ -1108,7 +1108,7 @@ fn literals_are_written_as_javascript_writes_them() {
 }
 
 #[test]
-fn bounds_are_written_as_javascript_writes_them() {
+fn bounds_are_written_as_js_writes_them() {
     let schema = build(|b| {
         let number = b.number();
         let min = b.min_value(-0.0);
@@ -1276,10 +1276,10 @@ fn paths_tell_a_key_from_an_index() {
 }
 
 /// The interchange form a TypeScript schema serializes to has its
-/// entries in JavaScript's order already. One written by hand need not,
+/// entries in JS's order already. One written by hand need not,
 /// and reports in that order all the same.
 #[test]
-fn a_schema_loaded_out_of_key_order_reports_in_javascript_order() {
+fn a_schema_loaded_out_of_key_order_reports_in_js_order() {
     let number = r#"{"kind":"number"}"#;
     let schema = Schema::from_json(&format!(
             r#"{{"schema":{{"kind":"object","def":{{"b":{number},"10":{number},"a":{number},"2":{number},"01":{number}}}}}}}"#
@@ -1299,11 +1299,11 @@ fn a_schema_loaded_out_of_key_order_reports_in_javascript_order() {
     );
 }
 
-/// The entries of a schema built out of JavaScript's key order run in
+/// The entries of a schema built out of JS's key order run in
 /// it all the same, whichever object schema they are of: what
 /// `Object.keys` gives of the same entries.
 #[test]
-fn a_schema_built_out_of_key_order_reports_in_javascript_order() {
+fn a_schema_built_out_of_key_order_reports_in_js_order() {
     let keys = ["b", "10", "a", "2", "01", "4294967295", "0"];
     let entries = [
         "0: number received Undefined",

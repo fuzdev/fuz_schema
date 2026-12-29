@@ -22,7 +22,7 @@
 //! ```
 //!
 //! The TypeScript library is the reference for what matches. It validates
-//! what `JSON.parse` returns, so the semantics are JavaScript's: a string's
+//! what `JSON.parse` returns, so the semantics are JS's: a string's
 //! length is in UTF-16 code units, a number is a double and is tested as
 //! one, and a key written twice has its last value.
 //!

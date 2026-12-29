@@ -2,7 +2,7 @@
 //!
 //! The kinds are those of the TypeScript library's `SchemaDefs` contract that
 //! can be carried across: everything but `regex`, `check`, `transform`, and
-//! `with_default_fn`, which hold JavaScript values, and `object_with_rest`,
+//! `with_default_fn`, which hold JS values, and `object_with_rest`,
 //! `keyed_record`, and `to_integer`, which the crate doesn't carry yet.
 
 use std::fmt;
@@ -217,7 +217,7 @@ impl fmt::Display for SchemaKind {
     }
 }
 
-/// A value a `literal` or `literals` matches by JavaScript's `===`.
+/// A value a `literal` or `literals` matches by JS's `===`.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub enum SchemaLiteral {
@@ -357,7 +357,7 @@ pub enum SchemaNode {
     /// digits or none, and `Z`.
     IsoDatetime,
     /// A string, which the steps of the `pipe` after it are given lowercase,
-    /// as JavaScript's `toLowerCase` makes it. It never fails.
+    /// as JS's `toLowerCase` makes it. It never fails.
     ToLowerCase,
 }
 
@@ -440,7 +440,7 @@ impl WithDefaultDef {
 }
 
 /// The entries of an object schema, in the order they run: the order the
-/// keys were given in, with array indices first, as JavaScript orders them.
+/// keys were given in, with array indices first, as JS orders them.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct SchemaEntries {
     pub(crate) keys: Box<[Box<str>]>,
@@ -463,7 +463,7 @@ impl SchemaEntries {
         }
     }
 
-    /// Puts the entries in JavaScript's order and builds the lookup index.
+    /// Puts the entries in JS's order and builds the lookup index.
     pub(crate) fn finish(&mut self) {
         let keys = std::mem::take(&mut self.keys).into_vec();
         let schemas = std::mem::take(&mut self.schemas).into_vec();
@@ -873,7 +873,7 @@ mod tests {
     }
 
     #[test]
-    fn entries_run_in_javascript_order() {
+    fn entries_run_in_js_order() {
         let schema = built(|b| {
             let s = b.string();
             b.object([("b", s), ("10", s), ("a", s), ("2", s), ("01", s)])

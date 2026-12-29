@@ -1,4 +1,4 @@
-//! `fuz_schema`'s verdict on a JSON text, for JavaScript: a schema loaded
+//! `fuz_schema`'s verdict on a JSON text, for JS: a schema loaded
 //! once from its interchange form into a handle, and whether a text matches.
 //!
 //! A verdict is a `bool`. Everything `fuz_schema::Schema::matches_json` reports as
@@ -7,7 +7,7 @@
 //!
 //! The input crosses into the module's memory one of three ways:
 //!
-//! - `CompiledSchema::matches_json` takes a JavaScript string, which the glue
+//! - `CompiledSchema::matches_json` takes a JS string, which the glue
 //!   transcodes to UTF-8 on every call.
 //! - `CompiledSchema::matches_json_bytes` takes a `Uint8Array`, which the glue
 //!   copies in.
@@ -15,7 +15,7 @@
 //!   buffer the handle owns, which the caller fills through a view over the
 //!   module's memory, so a source that can write into a view is never copied.
 //!
-//! A JavaScript string can hold half a surrogate pair, and UTF-8 cannot. The
+//! A JS string can hold half a surrogate pair, and UTF-8 cannot. The
 //! glue writes U+FFFD in its place, so `matches_json` reads a text with one as
 //! though U+FFFD were there, and can accept what `JSON.parse` followed by the
 //! TypeScript library would reject.

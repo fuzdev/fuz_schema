@@ -1,7 +1,7 @@
-//! The JavaScript semantics both evaluators share.
+//! The JS semantics both evaluators share.
 //!
 //! The TypeScript library validates what `JSON.parse` returns, so a verdict
-//! here depends on how JavaScript measures a string, tests a number, and
+//! here depends on how JS measures a string, tests a number, and
 //! orders the keys of an object, and the text of an issue on how it writes a
 //! number and quotes a string. Each of those lives in this module and nowhere
 //! else.
@@ -16,7 +16,7 @@ const MAX_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
 /// form of an integer up to this is ordered as a number.
 const MAX_ARRAY_INDEX: u32 = u32::MAX - 1;
 
-/// The `length` of `text` as a JavaScript string: its UTF-16 code units.
+/// The `length` of `text` as a JS string: its UTF-16 code units.
 pub fn utf16_len(text: &str) -> usize {
     // one unit per character, counted by its first byte, and a second unit for
     // the characters outside the basic plane, whose first byte is `0xF0` or more
@@ -101,7 +101,7 @@ pub fn to_lower_case(text: &str) -> String {
     lower
 }
 
-/// A length as the number JavaScript compares it as.
+/// A length as the number JS compares it as.
 #[expect(
     clippy::cast_precision_loss,
     reason = "exact below 2^53, and no input is that long"
@@ -124,7 +124,7 @@ pub fn is_safe_integer(value: f64) -> bool {
 /// `===` between two numbers that are not `NaN`: `-0` equals `0`.
 #[expect(
     clippy::float_cmp,
-    reason = "a literal matches by JavaScript's `===`, which is exact equality of doubles"
+    reason = "a literal matches by JS's `===`, which is exact equality of doubles"
 )]
 pub const fn number_equals(a: f64, b: f64) -> bool {
     a == b
@@ -147,7 +147,7 @@ pub fn array_index(key: &str) -> Option<u32> {
         .filter(|&index| index <= MAX_ARRAY_INDEX)
 }
 
-/// Orders entries as JavaScript lists an object's own keys: array indices
+/// Orders entries as JS lists an object's own keys: array indices
 /// first, ascending, then the rest in the order given.
 ///
 /// The keys must be distinct.
@@ -171,10 +171,10 @@ pub fn key_order<T>(entries: Vec<(Box<str>, T)>) -> Vec<(Box<str>, T)> {
         .collect()
 }
 
-/// `String(value)`: JavaScript's `Number::toString`, in base ten.
+/// `String(value)`: JS's `Number::toString`, in base ten.
 ///
 /// The digits are the fewest that read back as `value`, see
-/// `shortest_digits`. JavaScript writes them plainly when the decimal point
+/// `shortest_digits`. JS writes them plainly when the decimal point
 /// falls within twenty-one digits of the first, with up to six zeros before
 /// them, and with an exponent otherwise. `-0` is `0`.
 pub fn number_to_string(value: f64) -> String {
@@ -224,11 +224,11 @@ fn scientific_digits(scientific: &str) -> (String, i32) {
 const MAX_SIGNIFICANT_DIGITS: usize = 767;
 
 /// The fewest digits that read back as `value`, which is positive and finite,
-/// and the exponent of the first of them: the digits JavaScript writes.
+/// and the exponent of the first of them: the digits JS writes.
 ///
 /// Where more than one run of that many digits reads back, both languages
 /// take the one nearest `value`, which is what `{:e}` gives. They differ when
-/// two are equally near: JavaScript takes the one whose last digit is even,
+/// two are equally near: JS takes the one whose last digit is even,
 /// and `{:e}` the higher.
 fn shortest_digits(value: f64) -> (String, i32) {
     let (digits, exponent) = scientific_digits(&format!("{value:e}"));
@@ -324,7 +324,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn to_lower_case_is_javascripts() {
+    fn to_lower_case_is_that_of_js() {
         // what `toLowerCase` gives each in Node
         let cases = [
             ("", ""),
@@ -529,9 +529,9 @@ mod tests {
         assert_eq!(ordered, [(Box::from("b"), 1), (Box::from("a"), 2)]);
     }
 
-    /// Doubles by their bits, each with what JavaScript's `String` gives.
+    /// Doubles by their bits, each with what JS's `String` gives.
     #[test]
-    fn number_to_string_is_javascripts() {
+    fn number_to_string_is_that_of_js() {
         let cases: &[(u64, &str)] = &[
             (0x3ff0_0000_0000_0000, "1"),
             (0xbff0_0000_0000_0000, "-1"),
@@ -605,7 +605,7 @@ mod tests {
     }
 
     /// Doubles that are exactly halfway between the two shortest runs of
-    /// digits that read back as them, where JavaScript takes the even one:
+    /// digits that read back as them, where JS takes the even one:
     /// some the lower of the two, some the higher.
     #[test]
     fn number_to_string_breaks_a_tie_to_the_even_digit() {
@@ -678,7 +678,7 @@ mod tests {
         }
     }
 
-    /// Every power of ten a double reaches, by the form JavaScript writes it in.
+    /// Every power of ten a double reaches, by the form JS writes it in.
     #[test]
     fn number_to_string_writes_every_power_of_ten() {
         for exponent in -323..=308 {
